@@ -1,0 +1,4 @@
+# Windows batch files must keep Windows line endings, even in GitHub's ZIP downloads
+*.bat text eol=crlf
+# Everything else: let git handle line endings normally
+* text=auto
