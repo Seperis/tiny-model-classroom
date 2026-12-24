@@ -100,17 +100,19 @@ const startedNote=(name,lesson,err)=>{$('#bgnote')?.remove();
   $('#bgx').onclick=()=>$('#bgnote').remove();if($('#bggo'))$('#bggo').onclick=()=>{$('#bgnote').remove();openRun(name)}};
 async function beginRun(failed){const g=gen,lesson=pick.name;
   try{const r=await api('start',{...cfg,profile:pick.id,name:pick.name,watch:pick.watch});
-    if(g===gen){run=r.run;R=null;view=0;go(WATCH)}else{S.running=r.run;nav();startedNote(r.run,lesson)}}
+    S.running=r.run;if(g===gen){run=r.run;R=null;view=0;go(WATCH)}else{nav();startedNote(r.run,lesson)}}
   catch(e){if(g===gen)failed(e.message);else startedNote(null,lesson,e.message)}}
 const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
 /* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
    Only openRun() keeps one, because there the run IS what you chose. */
 function choose(p,keepRun){if(p.kind==='good'||p.kind==='broken')lessonKind=p.kind;pick=p;cfg={size:p.size,data:p.data,set:{...p.set}};
-  if(!keepRun){clearInterval(timer);timer=null;run=null;R=null;view=0}}
+  if(!keepRun){if(R?.live||(run&&run===S.running))S.running=run;clearInterval(timer);timer=null;run=null;R=null;view=0}}   /* a run still training is never forgotten (2026-12-24) */
 
 const PAGES=[
 // The mission statement gets a page of its own (split from the lesson picker 2026-12-23)
 function welcome(){
+  /* Ask the classroom every time (2026-12-24): the page may not know a run is training, or that it has finished. */
+  const g=gen+1,had=S.running||null;api('state').then(s=>{S=s;if(gen===g&&step===0&&!hist&&(S.running||null)!==had)welcome()}).catch(()=>{});
   main(`<h1 class="hero">Train a Language Model From Nothing</h1>
   <p>You're about to make a tiny version of the same kind of thing that powers ChatGPT and Claude. It starts out knowing nothing at all, not even what a word is. By the end you'll have watched it learn, and you'll know why it did.</p>
   <p>What you'll be doing has a name: <b>pretraining</b>. It's the very first stage of making any language model, the part where it reads a lot of text and slowly works out how language goes, one guess at a time. Every chatbot you've heard of started out this way. Later, people can teach a pretrained model to follow instructions or be helpful (that's called <b>fine-tuning</b>), but that only works because pretraining gave it something to build on. Here, you get to watch that very first part happen.</p>
@@ -356,6 +358,7 @@ function guess(){  if(!need())return;
   $('#start').onclick=()=>{$('#start').disabled=true;beginRun(msg=>{$('#ge').textContent=msg;$('#start').disabled=false})};
 },
 function watch(){
+  if(!run&&S.running){main(`<h1>Watch it learn</h1><p>A model is still training. <button class="link" id="gorun">Go watch it</button>.</p>`);$('#gorun').onclick=()=>openRun(S.running);return}
   if(!run){main(`<h1>Watch it learn</h1><p>Nothing is training yet. Pick a lesson and press Start training, or open an earlier run from Run history.</p><div class="row"><button class="btn go" data-step="${STEPS.indexOf('Pick a lesson')}">Pick a lesson</button><button class="btn" data-history>Go to Run history</button></div>`);return}
   main(`<h1 id="wt">Watch it learn</h1><p id="ww"></p><div id="lvA"></div>
   <div id="lvB"></div>
