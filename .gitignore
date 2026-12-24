@@ -33,3 +33,6 @@ classroom.future-own-number.html
 
 # Backups and old copies kept on this computer only
 _backups/
+
+# Runs you deleted: kept until you empty the trash
+trash/

@@ -359,7 +359,7 @@ function talk(){
   <div class="panel" id="gu"></div>
   ${next('Continue')}`);
   $('#te').oninput=()=>$('#tv').textContent=$('#te').value;
-  $('#wr').onclick=async()=>{const b=$('#wr');b.disabled=true;$('#tx').textContent='Writing…';try{const r=await api('talk',{run,prompt:$('#pr').value,temp:$('#te').value});$('#tx').innerHTML=`<span class="soft">${esc(r.prompt)}</span>${esc(r.text)}`}catch(e){$('#tx').textContent=e.message}b.disabled=false};
+  $('#wr').onclick=async()=>{const b=$('#wr');b.disabled=true;$('#tx').textContent='Writing…';try{const r=await api('talk',{run,prompt:$('#pr').value,temp:Number($('#te').value)});$('#tx').innerHTML=`<span class="soft">${esc(r.prompt)}</span>${esc(r.text)}`}catch(e){$('#tx').textContent=e.message}b.disabled=false};
   let t;const f=async()=>{try{const r=await api('guesses',{run,prompt:$('#pr').value});const g=$('#gu');if(!g)return;
     g.innerHTML=r.top.map((x,i)=>`<button class="guess" data-i="${i}" aria-label="${esc(x.end?'the end':say(x.text))}, ${x.p<.01?'less than 1':Math.round(x.p*100)} percent"><span class="gt">${esc(x.text.replace(/ /g,'·').replace(/\n/g,'↵'))}</span><span class="bar"><i style="width:${x.p*100}%"></i></span><span>${x.p<.01?'<1':Math.round(x.p*100)}%</span></button>`).join('');
     g.onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!r.top[b.dataset.i].end){$('#pr').value+=r.top[b.dataset.i].text;f()}}}catch(e){if($('#gu'))$('#gu').textContent=e.message}};
@@ -492,34 +492,47 @@ async function poll(){
   $('#lvC').innerHTML=`${sm?`<h2 aria-labelledby="sayh"><span id="sayh">What it's saying at step <span class="c-live">${num(sm.step)}</span></span>${tip(DEF.step,'What does the step number mean?')}</h2>${writing(sm,true)}`:''}
   ${R.console?`<details class="why"><summary>Technical details</summary><pre class="story">${esc(R.console)}</pre></details>`:''}
   ${R.live?'<button class="btn" id="stp">Stop this run</button>':''}`;
-  if($('#stp'))$('#stp').onclick=()=>api('stop').then(poll);
+  if($('#stp'))$('#stp').onclick=()=>api('stop',{run}).then(poll);   /* names its run (Iso #2) */
   $('#wn').innerHTML=R.live?'':next('Continue',!recs('sample').length);
 }
 // Run history: a page of its own, reached from the sidebar but outside the step-by-step workflow (2026-12-23)
 /* Run history (2026-12-24): the newest 15 runs, with Show 15 more, and a line that says how many are kept in all.
-   Delete moves a run's folder to the Recycle Bin, after asking. Print builds that run's report. */
+   Delete moves a run into the classroom's own trash folder (Iso #1): one quick move, never a permanent delete.
+   "What's in the trash?" lists them with Restore, and Empty trash is the only thing that deletes for good, after asking. */
 let histShown=15;
 const mb=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
 function runHistory(){
-  const all=S.runs,shown=all.slice(0,histShown),tests=all.filter(r=>r.lesson.name.startsWith('TEST: ')&&r.run!==S.running),del=S.can_recycle;
+  const all=S.runs,shown=all.slice(0,histShown),tests=all.filter(r=>r.lesson.name.startsWith('TEST: ')&&r.run!==S.running);
   const when=r=>new Date(r.lesson.started*1000).toLocaleString();
   main(`<h1>Run History</h1>
-  <p>Every model you've trained is kept here, finished or not. Open one to go back to its training charts, its exams, and what it learned to say. Finished runs also have <b>Print</b>, which opens your browser&rsquo;s print window with that run&rsquo;s full report; choose <b>Save as PDF</b> there to keep a copy.${del?' <b>Delete</b> moves a run to your Recycle Bin.':''}</p>
-  ${all.length?`<div class="scroll"><table><tr><th>Lesson</th><th>Started</th><th>Final loss on unseen text</th><th></th></tr>${shown.map(r=>`<tr><td>${esc(r.lesson.name)}</td><td>${when(r)}</td><td>${r.summary?(+r.summary.final_dev_loss).toFixed(2):r.run===S.running?'training now':"didn't finish"}</td><td><div class="row m-0"><button class="btn" data-run="${esc(r.run)}">Open</button>${r.summary?`<button class="btn" data-print="${esc(r.run)}" aria-label="Print the report for ${esc(r.lesson.name)}, ${when(r)}">Print</button>`:''}${del&&r.run!==S.running?`<button class="btn" data-del="${esc(r.run)}" aria-label="Delete ${esc(r.lesson.name)}, ${when(r)}">Delete</button>`:''}</div></td></tr>`).join('')}</table></div>
-  <p class="soft">${all.length>shown.length?`Showing last ${shown.length} of ${all.length} runs.`:`Showing all ${all.length} run${all.length===1?'':'s'}.`} All existing runs are located in the ${openLink('runs','runs folder','the runs folder')}.</p>
-  <div class="row">${all.length>shown.length?`<button class="btn" id="more">Show ${Math.min(15,all.length-shown.length)} more</button>`:''}${del&&tests.length?`<button class="btn" id="deltests">Delete all ${tests.length} test runs</button>`:''}<span id="hm" class="soft" role="status"></span></div>`:`<p class="soft">No runs yet. Your first one will show up here as soon as it starts training.</p>`}
-  <dialog id="delask" aria-labelledby="delq"><p id="delq"><b>You sure?</b></p><p id="delwhat"></p><p>It goes to your <b>Recycle Bin</b>. You can get it back from there until you empty it.</p><div class="row row-end mb-0"><button class="btn" id="delno" autofocus>Keep it</button><button class="btn" id="delyes">Yes, delete</button></div></dialog>`);
-  const ask=$('#delask');
+  <p>Every model you've trained is kept here, finished or not. Open one to go back to its training charts, its exams, and what it learned to say. Finished runs also have <b>Print</b>, which opens your browser&rsquo;s print window with that run&rsquo;s full report; choose <b>Save as PDF</b> there to keep a copy. <b>Delete</b> moves a run into the classroom&rsquo;s trash, where you can still restore it.</p>
+  ${all.length?`<div class="scroll"><table><tr><th>Lesson</th><th>Started</th><th>Final loss on unseen text</th><th></th></tr>${shown.map(r=>`<tr><td>${esc(r.lesson.name)}</td><td>${when(r)}</td><td>${r.summary?(+r.summary.final_dev_loss).toFixed(2):r.run===S.running?'training now':"didn't finish"}</td><td><div class="row m-0"><button class="btn" data-run="${esc(r.run)}">Open</button>${r.summary?`<button class="btn" data-print="${esc(r.run)}" aria-label="Print the report for ${esc(r.lesson.name)}, ${when(r)}">Print</button>`:''}${r.run!==S.running?`<button class="btn" data-del="${esc(r.run)}" aria-label="Delete ${esc(r.lesson.name)}, ${when(r)}">Delete</button>`:''}</div></td></tr>`).join('')}</table></div>
+  <p class="soft">${all.length>shown.length?`Showing last ${shown.length} of ${all.length} runs.`:`Showing all ${all.length} run${all.length===1?'':'s'}.`} All existing runs are located in the ${openLink('runs','runs folder','the runs folder')}.</p>`:`<p class="soft">No runs yet. Your first one will show up here as soon as it starts training.</p>`}
+  <div class="row">${all.length>shown.length?`<button class="btn" id="more">Show ${Math.min(15,all.length-shown.length)} more</button>`:''}${tests.length?`<button class="btn" id="deltests">Delete all ${tests.length} test runs</button>`:''}<span id="hm" class="soft" role="status"></span></div>
+  ${S.trash?`<details class="why" id="trash"><summary>What's in the trash? (${S.trash} run${S.trash===1?'':'s'})</summary><div id="trashlist"><p>Looking&hellip;</p></div></details>`:''}
+  <dialog id="delask" aria-labelledby="delq"><p id="delq"><b>You sure?</b></p><p id="delwhat"></p><p>It goes to the classroom&rsquo;s <b>trash</b>. You can restore it from this page until you empty the trash.</p><div class="row row-end mb-0"><button class="btn" id="delno" autofocus>Keep it</button><button class="btn" id="delyes">Yes, delete</button></div></dialog>
+  <dialog id="emptyask" aria-labelledby="emptyq"><p id="emptyq"><b>Delete these for good?</b></p><p id="emptywhat"></p><p>This can&rsquo;t be undone. Restore anything you want to keep first.</p><div class="row row-end mb-0"><button class="btn" id="emptyno" autofocus>Keep them</button><button class="btn" id="emptyyes">Yes, empty the trash</button></div></dialog>`);
+  const ask=$('#delask'),empty=$('#emptyask'),say=t=>{const h=$('#hm');if(h)h.textContent=t};
+  const after=async msg=>{S=await api('state');nav();runHistory();say(msg)};
+  const outcome=(r,did,verb)=>{const n=r[did].length,f=r.failed.length;return `${n} run${n===1?'':'s'} ${verb}.`+(f?` ${f} couldn't be: ${r.failed.map(x=>x.run).join(', ')}.`:'')};
   const confirmDelete=async(names,what)=>{let size='';try{size=', '+mb((await api('run_size',{runs:names})).bytes)}catch(e){}
     $('#delwhat').innerHTML=what+size+'.';ask.showModal();
     $('#delno').onclick=()=>ask.close();
-    $('#delyes').onclick=async()=>{ask.close();try{const r=await api('delete_runs',{runs:names});if(names.includes(run)){R=null;run=null;clearInterval(timer);timer=null}
-      S=await api('state');nav();runHistory();$('#hm').textContent=`Moved ${r.deleted} run${r.deleted===1?'':'s'} to the Recycle Bin.`}catch(e){$('#hm').textContent=e.message}}};
-  $('#main').onclick=e=>{const r=e.target.closest('[data-run]');if(r)openRun(r.dataset.run);
+    $('#delyes').onclick=async()=>{ask.close();try{const r=await api('delete_runs',{runs:names});if(r.moved.includes(run)){R=null;run=null;clearInterval(timer);timer=null}
+      await after(outcome(r,'moved','moved to the trash'))}catch(e){say(e.message)}}};
+  const showTrash=async()=>{const box=$('#trashlist');if(!box)return;try{const {items}=await api('trash_list',{});const total=items.reduce((s,x)=>s+x.bytes,0);
+    box.innerHTML=items.length?`<p>Runs here can be restored to Run history. Everything in the trash takes ${mb(total)}. It lives in the ${openLink('trash','trash folder','the trash folder')}.</p><ul class="p-0">${items.map(x=>`<li class="row m-0"><span class="grow">${esc(x.lesson.name)}, started ${when(x)} (${mb(x.bytes)})</span><button class="btn" data-restore="${esc(x.run)}" aria-label="Restore ${esc(x.lesson.name)}, ${when(x)}">Restore</button></li>`).join('')}</ul><div class="row"><button class="btn" id="emptytrash">Empty trash</button></div>`:'<p>The trash is empty.</p>';
+    box.dataset.count=items.length;box.dataset.bytes=total}catch(e){box.textContent=e.message}};
+  const tr=$('#trash');if(tr)tr.ontoggle=()=>{if(tr.open)showTrash()};
+  $('#main').onclick=async e=>{const r=e.target.closest('[data-run]');if(r)openRun(r.dataset.run);
     const pr=e.target.closest('[data-print]');if(pr)printRun(pr.dataset.print);
     const d=e.target.closest('[data-del]');if(d){const x=all.find(a=>a.run===d.dataset.del);confirmDelete([x.run],`<b>${esc(x.lesson.name)}</b>, started ${when(x)}`)}
+    const rs=e.target.closest('[data-restore]');if(rs){try{const o=await api('restore_run',{runs:[rs.dataset.restore]});await after(outcome(o,'restored','restored'))}catch(err){say(err.message)}}
+    if(e.target.id==='emptytrash'){const b=$('#trashlist');$('#emptywhat').textContent=`The trash holds ${b.dataset.count} run${b.dataset.count==='1'?'':'s'} (${mb(+b.dataset.bytes)}).`;empty.showModal()}
     if(e.target.id==='more'){histShown+=15;runHistory()}
     if(e.target.id==='deltests')confirmDelete(tests.map(x=>x.run),`All <b>${tests.length} test runs</b> (the ones named &ldquo;TEST:&rdquo;, made by the test suite)`)};
+  $('#emptyno').onclick=()=>empty.close();
+  $('#emptyyes').onclick=async()=>{empty.close();try{const o=await api('empty_trash',{confirm:true});await after(`Deleted ${o.deleted} run${o.deleted===1?'':'s'} for good.`+(o.failed.length?` ${o.failed.length} couldn't be deleted.`:''))}catch(e){say(e.message)}};
 }
 async function openRun(name){run=name;view=0;try{R=await api('run',{run})}catch(e){alertBox(e.message);return}
   const l=R.lesson;choose({id:l.profile,name:l.name,watch:l.watch,size:l.size,data:l.data,set:l.set},true);cfg.guess=l.guess||cfg.guess;go(WATCH)}
@@ -527,7 +540,7 @@ async function openRun(name){run=name;view=0;try{R=await api('run',{run})}catch(
 async function printRun(name){const keep={R,run};try{R=await api('run',{run:name});run=name;printReport()}catch(e){alertBox(e.message)}finally{R=keep.R;run=keep.run}}
 function alertBox(m){$('#main').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
 // Every refresh starts fresh (2026-12-23): no lesson, no choices, Welcome page. A run that is still training keeps going and is offered on Welcome.
-const NEEDS_SERVER=4; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const NEEDS_SERVER=5; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
 const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};
 /* Closing the black window closes the class (2026-12-24). Browsers won't let a page close a tab it didn't open itself,
    so the page checks every 3 seconds whether the classroom is still there. Two misses in a row and the page says it's

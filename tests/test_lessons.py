@@ -39,7 +39,7 @@ def test(p):
         if not r["live"]:
             break
         if time.time() - t0 > LIMIT:
-            api("stop"); fails.append("took longer than 45 minutes; stopped"); break
+            api("stop", dict(run=run)); fails.append("took longer than 45 minutes; stopped"); break
     mins = (time.time() - t0) / 60
     recs = r.get("records", []); kinds = {}
     for x in recs: kinds[x.get("type")] = kinds.get(x.get("type"), 0) + 1

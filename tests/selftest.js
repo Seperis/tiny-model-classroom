@@ -114,12 +114,12 @@
     histShown = 15; runHistory(); await wait(500);
     const shownRows = document.querySelectorAll('#main tr').length - 1, countLine = [...document.querySelectorAll('#main p.soft')].at(-1)?.textContent || '';
     check('shows at most 15 runs, and says how many there are', shownRows === Math.min(15, S.runs.length) && countLine.includes(String(S.runs.length)), countLine);
-    if (S.can_recycle) {
+    {
       const db = document.querySelector('#main [data-del]'); db?.click(); await wait(800);          // opens the "You sure?" popup, then backs out
       const open = document.getElementById('delask')?.open, said = document.getElementById('delwhat')?.textContent || '';
       document.getElementById('delno')?.click();
       check('Delete asks first, naming the run and its size, and Keep it backs out', open && /\d (KB|MB|GB)\./.test(said) && !document.getElementById('delask').open, said);
-    } else check('Delete asks first', null, 'no Recycle Bin on this computer, so Delete is hidden');
+    }
     const pb = document.querySelector('#main [data-print]');
     if (!pb) check('Print button on finished runs', null, 'no finished runs yet');
     else {

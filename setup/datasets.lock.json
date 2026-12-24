@@ -1,5 +1,5 @@
 {
-  "about": "Fingerprints (SHA-256) of the datasets Tiny Model Classroom was built and tested with, and the prep settings that make them. Setup.bat rebuilds each one and checks it against this file.",
+  "about": "Fingerprints (SHA-256) of the datasets Tiny Model Classroom was built and tested with, and the prep settings that make them. For each split: sha256 = the token array's raw bytes (uint16, as numpy's tobytes()); text_sha256 = the split's .txt file. tokenizer_sha256 = tokenizer.json's bytes. Setup rebuilds each dataset and recomputes all of these from the files themselves.",
   "datasets": {
     "storytime": {
       "prep": [
@@ -11,17 +11,20 @@
         "train": {
           "docs": 20000,
           "tokens": 4974499,
-          "sha256": "1ca911f2e76f36e2cd2d5cfce498dd0ed5acebe55ab7bbd9adbeea3b7106cf67"
+          "sha256": "1ca911f2e76f36e2cd2d5cfce498dd0ed5acebe55ab7bbd9adbeea3b7106cf67",
+          "text_sha256": "8e5346040bcca937f999d090876a4e85ae63d3f47d2ae6b9e6a9c9fd525bba71"
         },
         "dev": {
           "docs": 1000,
           "tokens": 243388,
-          "sha256": "0267fec88dff0f874d578a394f17de2d9f4b879b98be23be5eea59ef7e628232"
+          "sha256": "0267fec88dff0f874d578a394f17de2d9f4b879b98be23be5eea59ef7e628232",
+          "text_sha256": "2cd60a2e35c077c427f84ff3ea4688142fcddef69fb8adf39c2ea48a7bf0ba14"
         },
         "test": {
           "docs": 1000,
           "tokens": 243200,
-          "sha256": "7905d924b6300395605b696b90951861c850c34824de0882dd26df36070ee639"
+          "sha256": "7905d924b6300395605b696b90951861c850c34824de0882dd26df36070ee639",
+          "text_sha256": "a587f2a3897b78231d4bd1db031c5e5dac5150be0734354fccb1603c1627e8dc"
         }
       }
     },
@@ -37,17 +40,20 @@
         "train": {
           "docs": 200,
           "tokens": 49252,
-          "sha256": "f9ac18476e2ff4b8aaa9898d7832cf1a1d77284e3f9cbca21f5fb7799667d781"
+          "sha256": "f9ac18476e2ff4b8aaa9898d7832cf1a1d77284e3f9cbca21f5fb7799667d781",
+          "text_sha256": "fe24b607d381a19390d700f42585e94027bf79d1663b250084187e7db0a58953"
         },
         "dev": {
           "docs": 1000,
           "tokens": 243388,
-          "sha256": "0267fec88dff0f874d578a394f17de2d9f4b879b98be23be5eea59ef7e628232"
+          "sha256": "0267fec88dff0f874d578a394f17de2d9f4b879b98be23be5eea59ef7e628232",
+          "text_sha256": "2cd60a2e35c077c427f84ff3ea4688142fcddef69fb8adf39c2ea48a7bf0ba14"
         },
         "test": {
           "docs": 1000,
           "tokens": 243200,
-          "sha256": "7905d924b6300395605b696b90951861c850c34824de0882dd26df36070ee639"
+          "sha256": "7905d924b6300395605b696b90951861c850c34824de0882dd26df36070ee639",
+          "text_sha256": "a587f2a3897b78231d4bd1db031c5e5dac5150be0734354fccb1603c1627e8dc"
         }
       }
     },
@@ -65,17 +71,20 @@
         "train": {
           "docs": 3000,
           "tokens": 737121,
-          "sha256": "fc8ff9c3682bba2933ca6141d3d9c595aeb170deaca981f7499d95b06bfb78ac"
+          "sha256": "fc8ff9c3682bba2933ca6141d3d9c595aeb170deaca981f7499d95b06bfb78ac",
+          "text_sha256": "a63f6f907e9ab84d9125815afe4ee77bf05765e673d8cafc4030ef88745191e9"
         },
         "dev": {
           "docs": 200,
           "tokens": 48439,
-          "sha256": "f303e0fcbfc99ff01b1f1b1d351cba7807f9e40b7e634bcb5869eb96e346fd8c"
+          "sha256": "f303e0fcbfc99ff01b1f1b1d351cba7807f9e40b7e634bcb5869eb96e346fd8c",
+          "text_sha256": "ca83c5ebc574ebeda14f7a9efe7ea167e4ba116a788c98c64ae7baebe53ac7fc"
         },
         "test": {
           "docs": 200,
           "tokens": 50025,
-          "sha256": "9d88e4247119ef80f43263233b6f2e67e8f0b210f7b93af573b78a9cb1fc7185"
+          "sha256": "9d88e4247119ef80f43263233b6f2e67e8f0b210f7b93af573b78a9cb1fc7185",
+          "text_sha256": "d21c04ec06a6e59cf3e309016755baef3da9e1ae9aa2a638072bc31107b5763e"
         }
       }
     },
@@ -95,17 +104,20 @@
         "train": {
           "docs": 6428,
           "tokens": 341326,
-          "sha256": "38faea3fc513a7a3867195674bd2eb8defffe8a1476bce69dd5ea626d2ab85fb"
+          "sha256": "38faea3fc513a7a3867195674bd2eb8defffe8a1476bce69dd5ea626d2ab85fb",
+          "text_sha256": "ed8fa83dbc41c30ea6602de9912cfdd0f1089275179251987271aa80b6c9e54c"
         },
         "dev": {
           "docs": 360,
           "tokens": 18586,
-          "sha256": "85cb1dae874ee969d40ca3edeca99b0302d63118f9f01f6ebf49c6144b680df3"
+          "sha256": "85cb1dae874ee969d40ca3edeca99b0302d63118f9f01f6ebf49c6144b680df3",
+          "text_sha256": "01135f7357f24d130171dcebb23eb88bf5d484cdfab3db998fc87c893a3d69b2"
         },
         "test": {
           "docs": 360,
           "tokens": 21047,
-          "sha256": "c6efbeaa9716ff88a871771aa783e0093f7608ef5c095346d0ddd54593f47915"
+          "sha256": "c6efbeaa9716ff88a871771aa783e0093f7608ef5c095346d0ddd54593f47915",
+          "text_sha256": "7e5de668002f85abae28f00cd2febfbd608740ed3b554e26b6019277fd53d392"
         }
       }
     }

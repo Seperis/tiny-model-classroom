@@ -5,12 +5,13 @@ Setup.bat runs this for you after installing Python packages. You can also run i
     .venv\\Scripts\\python.exe setup\\setup.py       build any missing datasets, then check all of them
     .venv\\Scripts\\python.exe setup\\setup.py --check only check the ones you have
     .venv\\Scripts\\python.exe setup\\setup.py --as zz- build fresh copies named zz-storytime etc. (for testing setup itself)
+    add --quiet to print only problems (Open Classroom.bat does this every time it starts)
 
 Each dataset is built from Hugging Face at a pinned version, then its fingerprint (SHA-256) is compared with
 datasets.lock.json: the exact data the classroom was tested with. A match means your classroom is the same
 classroom, byte for byte. A mismatch is reported plainly and nothing is trusted silently.
 """
-import json, pathlib, subprocess, sys
+import hashlib, json, pathlib, subprocess, sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent      # setup/
@@ -19,28 +20,54 @@ DATA = ROOT / "data"
 LOCK = json.loads((HERE / "datasets.lock.json").read_text(encoding="utf-8"))["datasets"]
 
 
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
 def check(folder, want):
-    """Compare one built dataset with its expected fingerprints. Returns a list of problems (empty = match)."""
-    mf = folder / "manifest.json"
-    if not mf.exists():
+    """Compare one built dataset with the fingerprints in datasets.lock.json, by reading the files themselves:
+    every token array, every split's text and the tokenizer. The manifest is only a label; it's checked too,
+    but never trusted on its own (Iso #4). Returns a list of problems (empty = match)."""
+    import numpy as np
+    if not (folder / "manifest.json").exists():
         return ["not built"]
-    m = json.loads(mf.read_text(encoding="utf-8"))
     bad = []
-    if m.get("tokenizer_sha256") != want["tokenizer_sha256"]:
+    tok = folder / "tokenizer.json"
+    if not tok.is_file():
+        bad.append("tokenizer is missing")
+    elif sha(tok.read_bytes()) != want["tokenizer_sha256"]:
         bad.append("tokenizer differs")
     for split, w in want["splits"].items():
-        got = m.get("splits", {}).get(split, {})
-        if got.get("sha256") != w["sha256"]:
-            bad.append(f"{split} differs ({got.get('docs')} docs, {got.get('tokens')} tokens; expected {w['docs']} docs, {w['tokens']} tokens)")
+        arr_path, txt_path = folder / f"{split}.npy", folder / f"{split}.txt"
+        if not arr_path.is_file():
+            bad.append(f"{split} tokens are missing"); continue
+        try:
+            arr = np.load(arr_path, allow_pickle=False)
+        except Exception:
+            bad.append(f"{split} tokens can't be read"); continue
+        if arr.dtype != np.uint16 or arr.ndim != 1 or len(arr) != w["tokens"] or sha(arr.tobytes()) != w["sha256"]:
+            bad.append(f"{split} tokens differ ({len(arr)} tokens; expected {w['tokens']})")
+        if not txt_path.is_file():
+            bad.append(f"{split} text is missing")
+        elif "text_sha256" in w and sha(txt_path.read_bytes()) != w["text_sha256"]:
+            bad.append(f"{split} text differs")
+    try:
+        m = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        if m.get("tokenizer_sha256") != want["tokenizer_sha256"] or any(
+                m.get("splits", {}).get(s, {}).get("sha256") != w["sha256"] for s, w in want["splits"].items()):
+            bad.append("its manifest doesn't match its files")
+    except ValueError:
+        bad.append("its manifest can't be read")
     return bad
 
 
 def main():
     if sys.version_info < (3, 10):
         sys.exit(f"This needs Python 3.10 or newer (3.12 is what it was tested with). You have {sys.version.split()[0]}.")
-    if sys.version_info[:2] != (3, 12):
+    if sys.version_info[:2] != (3, 12) and "--quiet" not in sys.argv:
         print(f"Note: this was tested with Python 3.12. You have {sys.version.split()[0]}; it will probably work.\n")
     only_check = "--check" in sys.argv
+    quiet = "--quiet" in sys.argv                 # Open Classroom.bat: say nothing unless something is wrong
     prefix = sys.argv[sys.argv.index("--as") + 1] if "--as" in sys.argv else ""
     ok = True
     for name, want in LOCK.items():
@@ -59,10 +86,11 @@ def main():
         elif bad:
             ok = False
             print(f"  {target}: DOES NOT MATCH the tested dataset: " + "; ".join(bad))
-        else:
+        elif not quiet:
             print(f"  {target}: matches the dataset the classroom was tested with.")
-    print("\nAll datasets are ready and verified. Double-click Open Classroom.bat to start." if ok
-          else "\nSomething above needs attention before the classroom will behave as tested.")
+    if not quiet or not ok:
+        print("\nAll datasets are ready and verified. Double-click Open Classroom.bat to start." if ok
+              else "\nSomething above needs attention before the classroom will behave as tested.")
     sys.exit(0 if ok else 1)
 
 
