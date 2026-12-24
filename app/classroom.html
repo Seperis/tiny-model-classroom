@@ -76,7 +76,10 @@ document.addEventListener('click',e=>{
 });
 // Fields never get refilled by the browser: every value comes from the learner's choices in this visit.
 const main=h=>{$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
-function choose(p){if(p.kind==='good'||p.kind==='broken')lessonKind=p.kind;pick=p;cfg={size:p.size,data:p.data,set:{...p.set}}}
+/* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
+   Only openRun() keeps one, because there the run IS what you chose. */
+function choose(p,keepRun){if(p.kind==='good'||p.kind==='broken')lessonKind=p.kind;pick=p;cfg={size:p.size,data:p.data,set:{...p.set}};
+  if(!keepRun){clearInterval(timer);timer=null;run=null;R=null;view=0}}
 
 const PAGES=[
 // The mission statement gets a page of its own (split from the lesson picker 2026-12-23)
@@ -142,12 +145,12 @@ function split(){
   // Proportions (2026-12-24): each pile as a share of this lesson's dataset, worked out from the real counts
   const tot=s.train.docs+s.dev.docs+s.test.docs, pc=x=>{const p=x/tot*100;return (p<10?p.toFixed(1):String(Math.round(p))).replace(/\.0$/,'')+'%'};
   main(`<h1>Three Piles, Not One</h1>
-  <p>Before training starts, the text is split into three piles in fixed <b>proportions</b>: about <b>${pc(s.train.docs)}</b>, <b>${pc(s.dev.docs)}</b> and <b>${pc(s.test.docs)}</b> of the whole, and no story is ever in more than one. The model learns only from the first, the <b>training pile</b>. The second is a <b>practice exam</b>: every so often during training we grade the model on it, but it never gets to learn from those stories. The third, the <b>sealed exam</b>, stays locked away through all of training and every practice exam, and is opened just once, at the very end, for one honest final grade.</p>
+  <p>Before training starts, the text is split into three piles in fixed <b>proportions</b>: about <b>${pc(s.train.docs)}</b>, <b>${pc(s.dev.docs)}</b> and <b>${pc(s.test.docs)}</b> of the whole, and no story appears word for word in more than one. The model learns only from the first, the <b>training pile</b>. The second is a <b>practice exam</b>: every so often during training we grade the model on it, but it never gets to learn from those stories. The third, the <b>sealed exam</b>, is never opened in this classroom. It's held back for a separate final grade, so that nothing you decide here can be shaped by it.</p>
   ${why('Can you tell me more about how a dataset is proportioned and why?',[`In this lesson the split is about <b>${pc(s.train.docs)}</b> training, <b>${pc(s.dev.docs)}</b> practice exam and <b>${pc(s.test.docs)}</b> sealed exam. A common starting point is 80/10/10, and plenty of projects use 70/15/15 or 90/5/5. There's no magic number.`,'The real question is how big the exams must be to give a trustworthy grade. A grade on 10 stories bounces around by luck; a grade on 1,000 is steady. Past that point, extra exam stories just take reading material away from the model. So the bigger the dataset, the smaller the share that goes to the exams.','That\'s why huge datasets hold back tiny slices. ImageNet, a famous collection of photos used to train image models, has about 1.28 million training pictures and sets aside just 50,000 for validation.',/official validation/.test(d.source||'')?`${esc(dname(cfg.data))}'s two exam piles come from a separate test set that the dataset's authors published alongside the training stories, so the exams were never part of the training pile to begin with. Even so, a few stories turned up in both, which is why there's a leak check.`:`${esc(dname(cfg.data))}'s three piles were all divided out of one collection of text, before training ever started.`,'One rule never bends: decide the split <i>before</i> you look at any results. Moving stories between piles after you\'ve seen the grades is like rewriting the exam once you already know the answers.'])}
   <div class="stats"><div class="stat"><b>${num(s.train.docs)}</b><span><b class="pile c-seen">Training &middot; ${pc(s.train.docs)}</b> The model reads these and learns from them.</span></div>
   <div class="stat"><b>${num(s.dev.docs)}</b><span><b class="pile c-unseen">Practice exam &middot; ${pc(s.dev.docs)}</b> Never learned from. We use them to check progress.</span></div>
-  <div class="stat"><b>${num(s.test.docs)}</b><span><b class="pile c-ink">Sealed exam &middot; ${pc(s.test.docs)}</b> Saved for one final grade, so nobody can study for it.</span></div></div>
-  ${why('Why hide some of the text from the model?',['If you give students the exam questions the night before, a good score tells you nothing. Same here. The only way to know that a model learned <i>how stories work</i>, and not just <i>these particular stories</i>, is to grade it on ones it never read.','The usual names are <b>train</b>, <b>validation</b> (or <b>dev</b>), and <b>test</b>.',d.train_docs_removed_as_leaks?`This one bites real projects. When this dataset was prepared, ${num(d.train_docs_removed_as_leaks)} of the ${num(s.dev.docs+s.test.docs)} exam texts turned out to have an exact copy in the training pile as it was downloaded. Those copies were removed from training.`:'Exact copies are checked for and removed when a dataset is prepared.'])}
+  <div class="stat"><b>${num(s.test.docs)}</b><span><b class="pile c-ink">Sealed exam &middot; ${pc(s.test.docs)}</b> Held back. The classroom never grades on it.</span></div></div>
+  ${why('Why hide some of the text from the model?',['If you give students the exam questions the night before, a good score tells you nothing. Same here. The only way to know that a model learned <i>how stories work</i>, and not just <i>these particular stories</i>, is to grade it on ones it never read.','The usual names are <b>train</b>, <b>validation</b> (or <b>dev</b>), and <b>test</b>.',d.train_docs_removed_as_leaks?`This one bites real projects. When this dataset was prepared, ${num(d.train_docs_removed_as_leaks)} of the ${num(s.dev.docs+s.test.docs)} exam texts turned out to have an exact copy in the training pile as it was downloaded. Those copies were removed from training.`:'Exact copies are checked for and removed when a dataset is prepared.','One honest limit: the check finds <i>exact</i> copies. A story that differs by a word or two from one in training would slip through, so &ldquo;never seen&rdquo; really means &ldquo;never trained on, word for word&rdquo;.'])}
   ${next('Continue')}`);
 },
   function tokens(){
@@ -184,8 +187,8 @@ function size(){
 },
 function settings(){
   if(!need())return; const v=S.datasets[cfg.data].vocab,r=full();
-  // Time per step was measured at the standard batch size; bigger batches mean more reading per step, so scale by batch size (an estimate)
-  const sec=S.speed[cfg.size]?S.speed[cfg.size]*r.steps*(r.batch_size/S.recipe.batch_size):null, toks=r.steps*r.batch_size*r.block_size, n=S.datasets[cfg.data].splits.train.tokens;
+  // Time estimate (Iso #12, 2026-12-24): the server gives seconds per snippet per step for this size, measured from recent runs, so steps x batch is the whole job
+  const sec=S.speed[cfg.size]?S.speed[cfg.size]*r.steps*r.batch_size:null, toks=r.steps*r.batch_size*r.block_size, n=S.datasets[cfg.data].splits.train.tokens;
   // name, number box, short definition, then any elaboration on its own line
   // Each setting: a box you can type in, plus a dropdown of three common values and two unusual-but-interesting ones
   const CHOICES={
@@ -220,8 +223,8 @@ function settings(){
   </div>
   <div class="row row-end inpage-row"><button class="btn btn-inpage" id="rs" ${locked?'disabled title="This lesson keeps its settings fixed"':same(cfg.set,pick.set)?'disabled title="Nothing changed yet"':''}>Reset hyperparameters</button></div>
   <p>The three boxes below show what your hyperparameters add up to: how much the model will read in total, how that compares with the size of its <b>training pile</b> (the part of the data it actually learns from, set aside on the Split the data page), and about how long it will take on this computer.${locked?'':' They change as soon as you change any of the hyperparameters above.'}</p>
-  <div class="stats totals"><div class="stat"><b>${num(toks)}</b><span>tokens of reading in total</span></div><div class="stat"><b>${(toks/n).toFixed(toks/n<10?1:0)}×</b><span>times through its whole training pile</span></div><div class="stat"><b>${sec==null?'?':'~ '+(sec<90?Math.ceil(sec)+' seconds':(sec/60).toFixed(1)+' minutes')}</b><span>${sec==null?'not timed on this computer yet':'time to train on this computer, plus a little extra for exams'}</span></div></div>
-  ${why('Can you tell me more about going through the pile more than once?',['One complete pass through the whole training pile is called an <b>epoch</b>. Under 1× means the model won\'t see every piece of text; well over 1× means it\'s rereading, which can tip into memorizing.',`The math behind the boxes is simple: ${num(r.steps)} steps × ${num(r.batch_size)} snippets per step × ${num(r.block_size)} tokens per snippet = ${num(toks)} tokens of reading. That\'s why only steps and batch size change these numbers. Learning rate and dropout don\'t: they change <i>how</i> it learns, not how much it reads.`,'Rereading isn\'t bad by itself. Image models are often trained for dozens of epochs over the same photos. Text is different, because a language model can memorize the exact words, so the big ones usually see most of their text only once, or even less.','When GPT-3 was trained, its builders gave the best text extra passes: Wikipedia was read about three times, while their enormous pile of web pages got less than half a pass. Even giant models get a reading list with favorites.'])}
+  <div class="stats totals"><div class="stat"><b>${num(toks)}</b><span>tokens of reading in total</span></div><div class="stat"><b>${(toks/n).toFixed(toks/n<10?1:0)}×</b><span>its training pile's worth of reading</span></div><div class="stat"><b>${sec==null?'?':'~ '+(sec<90?Math.ceil(sec)+' seconds':(sec/60).toFixed(1)+' minutes')}</b><span>${sec==null?'not timed on this computer yet':'time to train on this computer, plus a little extra for exams'}</span></div></div>
+  ${why('Can you tell me more about going through the pile more than once?',['One complete pass through the whole training pile is called an <b>epoch</b>. Under 1× means the model won\'t see every piece of text; well over 1× means it\'s rereading, which can tip into memorizing.','Strictly, the box counts <i>amount</i> of reading, not complete passes. Each step picks its snippets at random, so by the end some stories have been read more than others. 2× means as much reading as two full passes, not that every story was read exactly twice.',`The math behind the boxes is simple: ${num(r.steps)} steps × ${num(r.batch_size)} snippets per step × ${num(r.block_size)} tokens per snippet = ${num(toks)} tokens of reading. That\'s why only steps and batch size change these numbers. Learning rate and dropout don\'t: they change <i>how</i> it learns, not how much it reads.`,'Rereading isn\'t bad by itself. Image models are often trained for dozens of epochs over the same photos. Text is different, because a language model can memorize the exact words, so the big ones usually see most of their text only once, or even less.','When GPT-3 was trained, its builders gave the best text extra passes: Wikipedia was read about three times, while their enormous pile of web pages got less than half a pass. Even giant models get a reading list with favorites.'])}
   <p id="serr" class="err"></p>
   ${next('Continue')}`);
   $('#main').onclick=e=>{const b=e.target.closest('[data-size]');if(b){cfg.size=b.dataset.size;settings()}};
@@ -239,7 +242,7 @@ function settings(){
 // Review page (2026-12-23): everything the model will be built from, in one place, plus saving it as a profile.
 function review(){
   if(!need())return; const v=S.datasets[cfg.data].vocab,r=full(),n=S.datasets[cfg.data].splits.train.tokens,toks=r.steps*r.batch_size*r.block_size;
-  const sec=S.speed[cfg.size]?S.speed[cfg.size]*r.steps*(r.batch_size/S.recipe.batch_size):null;
+  const sec=S.speed[cfg.size]?S.speed[cfg.size]*r.steps*r.batch_size:null;
   const base=k=>(pick.set&&pick.set[k]!==undefined)?pick.set[k]:S.recipe[k];
   const from=`<span class="soft">From ${esc(pick.name)}</span>`, mine=o=>`<span class="c-unseen">Your change. ${esc(pick.name)} uses ${o}.</span>`;
   const row=(l,val,note)=>`<tr><th scope="row" class="tl">${l}</th><td>${val}</td><td>${note}</td></tr>`;
@@ -431,9 +434,10 @@ function printReport(){
   addEventListener('afterprint',()=>{document.title=was},{once:true});
   window.print();
 }
-function tryNext(){const p=R.lesson.profile;return {
+/* Try next (Iso #17, 2026-12-24): suggestions for switched-off lessons stay here for later, but only lessons that are switched on are suggested now. */
+function tryNext(){const p=R.lesson.profile,off=LESSONS_OFF.includes(p)||!S.profiles.some(x=>x.id===p);return off?'Change one setting, run it again, and compare.':{
  'first-look':'<b>Storyteller</b>: more parameters and ten times the steps. Then set the two side by side.',
- storyteller:'<b>Bigger Brain</b>, to see what size alone buys you. Or <b>Too Fast</b>, to watch the same model fall on its face.',
+ storyteller:'<b>Bard in Training</b>: the same settings, reading Shakespeare instead. Then give both models the same opening line.',
  'bigger-brain':'<b>The Memorizer</b>: this same model with hardly anything to read.',
  memorizer:'Run it again with <b>dropout</b> at 0.2, or with fewer steps. Do either of them delay the split?',
  'too-fast':'<b>Too Slow</b>, for the opposite mistake. Then hunt for the fastest learning rate that still works.',
@@ -444,18 +448,25 @@ function coach(end){
   if(R.console!==undefined)return{bad:1,text:recs('note').some(n=>/number/.test(n.text))?'<b>It blew up.</b> The adjustments got so big that the numbers inside overflowed. That is what a learning rate that is far too high can do.':'<b>The run stopped before it finished.</b> If you pressed Stop, that\'s why.'};
   if(!e.length)return{text:'Waking up. Nothing has been measured yet.'};
   const z=e.at(-1),v=z.val_loss,t=z.extra?.train_loss_eval,best=Math.min(...e.map(x=>+x.val_loss||99)),b=e.find(x=>x.val_loss===best),start=e[0].val_loss;
+  if(typeof v!=='number'||!isFinite(v))return{bad:1,text:'<b>The loss stopped being a number.</b> The numbers inside the model overflowed. A learning rate that is far too high is the usual cause.'};
+  const num2=x=>typeof x==='number'&&isFinite(x),tb=b?.extra?.train_loss_eval;   /* Iso #9: both lines checked, not just one */
   if(z.step===0)return{text:`<b>Newborn.</b> Its loss is about ${fx(v)}, almost exactly what blind guessing among ${num(V)} tokens gives (${Math.log(V).toFixed(2)}). That's a good sign. If a brand-new model started far from there, you'd suspect a bug.`};
-  if(v>best*1.03&&t<v-.15)return{bad:1,text:`<b>It's memorizing.</b> On unseen text it was at its best back at step ${num(b.step)} (${fx(best)}). Since then it has kept improving on text it practiced on (${fx(t)}) while getting worse on new text (${fx(v)}). This is called <b>overfitting</b>. The best version is the one from step ${num(b.step)}, not the last one.`};
+  if(v>best*1.03&&num2(t)&&num2(tb)&&t<tb-.02&&t<v-.15)return{bad:1,text:`<b>Signs of overfitting.</b> On unseen text it was at its best back at step ${num(b.step)} (${fx(best)}). Since then it has kept improving on text it practiced on (${fx(tb)} to ${fx(t)}) while getting worse on new text (${fx(v)}). That pattern is called <b>overfitting</b>: it's fitting these particular stories more than stories in general. For a score on new text, the version from step ${num(b.step)} is the better one.`};
+  if(v>best*1.03)return{bad:1,text:`<b>Getting worse on new text.</b> It was at its best on unseen text back at step ${num(b.step)} (${fx(best)}), and it's at ${fx(v)} now. Watch whether that keeps happening.`};
   if(v>start*.62&&z.step>=250)return{bad:1,text:`<b>It isn't getting very far.</b> After ${num(z.step)} steps its loss is still ${fx(v)}. When that happens, the first suspect is the learning rate: too high, and it can't settle; too low, and it barely moves.`};
-  const p=e.at(-2),d=p?(p.val_loss-v)/Math.max(1,(z.step-p.step))*100:0;
+  const p=e.at(-2),d=p?(p.val_loss-v)/Math.max(1,(z.step-p.step))*100:0,dt=p&&num2(t)&&num2(p.extra?.train_loss_eval)?(p.extra.train_loss_eval-t)/Math.max(1,(z.step-p.step))*100:null;
+  if(end&&v>start-.3)return{bad:1,text:`<b>It barely improved.</b> Its loss on unseen text went from ${fx(start)} to ${fx(v)}, which is not much. Try more steps, or a different learning rate.`};
+  if(end&&!num2(t))return{text:`<b>It learned.</b> Its loss on unseen text went from ${fx(start)} to ${fx(v)}.`};
   if(end)return{text:t<v-.25?`<b>It learned, with a little memorizing.</b> It does better on text it practiced on (${fx(t)}) than on new text (${fx(v)}). Some gap is normal. It only hurts when the unseen line turns upward.`:`<b>It learned, and what it learned carries over.</b> It does almost as well on new text (${fx(v)}) as on text it practiced on (${fx(t)}).`};
   if(z.step<=100)return{text:'<b>The easy lessons.</b> Right now it is mostly learning which tokens are common. That alone removes a lot of the surprise, which is why the line drops so steeply.'};
-  if(d>.15)return{text:'<b>Learning quickly.</b> Both lines are falling. It is picking up which tokens tend to follow which.'};
-  if(z.step/(R.lesson.set.steps??S.recipe.steps)>.7)return{text:'<b>Settling down.</b> The learning rate has been eased down on purpose, so the dials now make small, careful moves. That is a big part of why the line looks flat here. A flat ending does <b>not</b> prove it has learned all it can.'};
+  if(d>.15&&dt!==null&&dt>0)return{text:'<b>Learning quickly.</b> Both lines are falling. It is picking up which tokens tend to follow which.'};
+  if(d>.15)return{text:'<b>Learning quickly.</b> Its loss on new text is falling fast. It is picking up which tokens tend to follow which.'};
+  const lrs=recs('step').map(x=>x.lr).filter(num2),lrNow=lrs.at(-1),lrTop=lrs.length?Math.max(...lrs):null;
+  if(z.step/(R.lesson.set.steps??S.recipe.steps)>.7&&lrTop&&lrNow<lrTop*.5)return{text:'<b>Settling down.</b> The learning rate has been eased down on purpose (the training log shows it), so the dials now make small, careful moves. That is likely a big part of why the line looks flat here. A flat ending does <b>not</b> prove it has learned all it can.'};
   return{text:'<b>The slower part.</b> The easiest wins are used up. Each bit of improvement now takes many more steps, which is normal for models of every size.'};
 }
 /* Alt text for the live chart (2026-12-24): says in words what the two lines show, from the same numbers the chart is drawn with. */
-function chartAlt(e,max){const a=e[0],z=e.at(-1),tr=r=>r.extra?.train_loss_eval??r.val_loss,low=e.reduce((m,r)=>r.val_loss<m.val_loss?r:m,e[0]);let s=`Line chart of loss over ${num(max)} steps, with ${e.length} exam${e.length===1?'':'s'} so far. Gold line, text it has never seen: ${fx(a.val_loss)} at step ${num(a.step)}, now ${fx(z.val_loss)} at step ${num(z.step)}. Teal line, text it has practiced on: ${fx(tr(a))}, now ${fx(tr(z))}.`;if(low!==z&&z.val_loss-low.val_loss>0.05)s+=` The gold line was lowest at step ${num(low.step)} (${fx(low.val_loss)}) and has risen since.`;const gap=z.val_loss-tr(z);s+=gap>0.3?' The two lines have pulled apart, with the gold line higher.':' The two lines are close together.';return s}
+function chartAlt(e,max){const a=e[0],z=e.at(-1),tr=r=>r.extra?.train_loss_eval,low=e.reduce((m,r)=>r.val_loss<m.val_loss?r:m,e[0]);let s=`Line chart of loss over ${num(max)} steps, with ${e.length} exam${e.length===1?'':'s'} so far. Gold line, text it has never seen: ${fx(a.val_loss)} at step ${num(a.step)}, now ${fx(z.val_loss)} at step ${num(z.step)}. Teal line, text it has practiced on: ${typeof tr(z)==='number'?`${typeof tr(a)==='number'?fx(tr(a)):'not measured'}, now ${fx(tr(z))}`:'not measured in this run'}.`;if(low!==z&&z.val_loss-low.val_loss>0.05)s+=` The gold line was lowest at step ${num(low.step)} (${fx(low.val_loss)}) and has risen since.`;if(typeof tr(z)==='number'){const gap=z.val_loss-tr(z);s+=gap>0.3?' The two lines have pulled apart, with the gold line higher.':gap<-0.3?' The two lines have pulled apart, with the teal line higher, which is unusual: it is doing worse on text it practiced on.':' The two lines are close together.'}return s}
 function chart(){
   const e=recs('eval').filter(r=>typeof r.val_loss==='number'),W=780,H=170, /* shorter chart (2026-12-24) so the boxes, the chart and the latest writing fit on one screen */L=46,B=34,max=Math.max(1,R.lesson.set.steps??S.recipe.steps);
   if(!e.length)return'';
@@ -511,12 +522,12 @@ function runHistory(){
     if(e.target.id==='deltests')confirmDelete(tests.map(x=>x.run),`All <b>${tests.length} test runs</b> (the ones named &ldquo;TEST:&rdquo;, made by the test suite)`)};
 }
 async function openRun(name){run=name;view=0;try{R=await api('run',{run})}catch(e){alertBox(e.message);return}
-  const l=R.lesson;choose({id:l.profile,name:l.name,watch:l.watch,size:l.size,data:l.data,set:l.set});go(WATCH)}
+  const l=R.lesson;choose({id:l.profile,name:l.name,watch:l.watch,size:l.size,data:l.data,set:l.set},true);cfg.guess=l.guess||cfg.guess;go(WATCH)}
 /* Print from Run history (2026-12-24): borrows the run just long enough to build its report, then puts back whatever you had open. */
 async function printRun(name){const keep={R,run};try{R=await api('run',{run:name});run=name;printReport()}catch(e){alertBox(e.message)}finally{R=keep.R;run=keep.run}}
 function alertBox(m){$('#main').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
 // Every refresh starts fresh (2026-12-23): no lesson, no choices, Welcome page. A run that is still training keeps going and is offered on Welcome.
-const NEEDS_SERVER=3; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const NEEDS_SERVER=4; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
 const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};
 /* Closing the black window closes the class (2026-12-24). Browsers won't let a page close a tab it didn't open itself,
    so the page checks every 3 seconds whether the classroom is still there. Two misses in a row and the page says it's

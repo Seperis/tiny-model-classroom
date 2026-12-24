@@ -13,7 +13,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 3   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 4   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
 job = {"proc": None, "run": None}
@@ -57,7 +57,12 @@ def state(_):
     speed = {}
     if tb.RESULTS.exists():
         for r in csv.DictReader(open(tb.RESULTS, encoding="utf-8")):
-            speed[r["size"]] = float(r["train_seconds"]) / max(1, int(r["steps"]))
+            try:                              # seconds per snippet per step, from this run's own batch size (Iso #12)
+                batch = json.loads(r.get("changed") or "{}").get("batch_size", tb.RECIPE["batch_size"])
+                speed.setdefault(r["size"], []).append(float(r["train_seconds"]) / max(1, int(r["steps"])) / max(1, int(batch)))
+            except (ValueError, TypeError):
+                pass
+    speed = {k: sorted(v[-5:])[len(v[-5:]) // 2] for k, v in speed.items()}   # middle of the last five, so one odd run can't skew it
     runs = []
     for p in sorted(tb.RUNS.glob("*/lesson.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         s = p.parent / "summary.json"
@@ -88,7 +93,7 @@ def check_settings(q):
         raise Oops("Pick one of the listed sizes.")
     if safe(q.get("data")) not in datasets():
         raise Oops("That dataset hasn't been prepared.")
-    limits = dict(steps=(10, 20000), lr=(1e-7, 1.0), min_lr=(0, 1.0), dropout=(0, 0.6),
+    limits = dict(steps=(10, 20000), lr=(1e-7, 1.0), min_lr=(0, 1.0), dropout=(0, 0.9),
                   batch_size=(1, 256), warmup=(1, 5000), eval_every=(10, 5000))
     out = {}
     for k, v in (q.get("set") or {}).items():

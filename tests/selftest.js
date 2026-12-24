@@ -103,8 +103,11 @@
       check(L + 'Print or save as PDF builds the full report', asked === 1 && pr.querySelectorAll('h2').length === 7 && prText.includes(fl) && pr.querySelectorAll('svg circle').length === ev.length * 2 && !/\$\{|undefined|NaN|\[object /.test(prText),
         `${pr?.querySelectorAll('h2').length} sections, ${pr?.querySelectorAll('svg circle').length} chart dots`);
       go(STEPS.indexOf('Talk to it')); await wait(1000);
-      const before = visibleText().length; document.getElementById('wr')?.click(); await wait(6000);
-      check(L + 'Talk to it: "Let it write" answers', visibleText().length > before + 5, `page grew by ${visibleText().length - before} characters`);
+      // Iso #18: check the writing box itself, not whether the page grew (a short answer can be shorter than the placeholder)
+      const tx = () => document.getElementById('tx')?.textContent || '', placeholder = tx(), prompt = document.getElementById('pr')?.value || '';
+      document.getElementById('wr')?.click();
+      for (let i = 0; i < 40 && (tx() === placeholder || /^Writing/.test(tx())); i++) await wait(250);
+      check(L + 'Talk to it: "Let it write" answers', tx() !== placeholder && tx().startsWith(prompt) && tx().length > prompt.length, JSON.stringify(tx().slice(0, 60)));
     }
 
     head('Run history');
