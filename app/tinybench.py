@@ -14,7 +14,7 @@ Why bits per character (bpc)? Raw loss is "per token", so it changes when the
 tokenizer changes. bpc divides the same total by the characters in the text, so
 models with different tokenizers can be compared on the same text. Lower is better.
 """
-import argparse, csv, hashlib, json, math, os, pathlib, random, sys, time
+import argparse, csv, hashlib, json, math, os, pathlib, random, re, shutil, sys, time
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")   # needed for repeatable GPU math
 import numpy as np
 import torch
@@ -195,6 +195,11 @@ def cmd_prep(a):
     if tok.token_to_id(END) != 0:
         die("tokenizer's end marker is not id 0")
 
+    # Iso #14 (2026-12-24): build in a hidden folder and move it into place in one step at the end,
+    # so an interrupted build never leaves a half-made dataset under the real name.
+    final, out = out, DATA / f".building-{a.name}"
+    if out.exists():
+        shutil.rmtree(out)                 # left behind by a build that was interrupted
     out.mkdir(parents=True)
     man = dict(name=a.name, version=VERSION, source=source, split_seed=a.split_seed,
                vocab=tok.get_vocab_size(), tokenizer=tok_note,
@@ -214,6 +219,7 @@ def cmd_prep(a):
     tok.save(str(out / "tokenizer.json"))
     man["tokenizer_sha256"] = sha((out / "tokenizer.json").read_bytes())
     (out / "manifest.json").write_text(json.dumps(man, indent=2), encoding="utf-8")
+    os.replace(out, final)
     print(json.dumps(man, indent=2))
 
 
@@ -270,14 +276,33 @@ def write_text(model, tok, prompt, device, seed=7, n=120, temp=0.8):
     return tok.decode(ids[1:start]), tok.decode(ids[start:])
 
 
+def _flat(s):
+    """Spaces and single line breaks count as one space. A blank line (between stories or paragraphs)
+    becomes a wall, \x00, that no match may cross."""
+    return re.sub(r"\s+", " ", re.sub(r"\n[^\S\n]*\n\s*", "\x00", s))
+
+
+def copy_corpus(text):
+    """The training text, ready for longest_copy: flattened, walls padded, a space at each end."""
+    return " " + _flat(text).replace("\x00", " \x00 ") + " "
+
+
 def longest_copy(prompt, new, corpus):
-    """Longest run of words, touching the generated part, that appears word for word
-    in the training text. Long run = reciting. Short run = composing."""
+    """Longest run of words, touching the generated part, that appears word for word in the training
+    text (corpus = copy_corpus(train text)). Long run = reciting. Short run = composing.
+    Iso #11 (2026-12-24): a match must be whole words (space or a wall on each side, so "the ca" no
+    longer matches inside "the cat"), and must sit inside one stretch of text: never across a blank
+    line, which is where one story ends and the next begins."""
     words, first_new = (prompt + new).split(" "), len(prompt.split(" "))
+
+    def found(phrase):
+        p = _flat(phrase).strip()
+        return bool(p) and "\x00" not in p and f" {p} " in corpus
+
     best = (0, "")
     for i in range(len(words)):
         j = max(i + best[0] + 1, first_new + 1)
-        while j <= len(words) and " ".join(words[i:j]) in corpus:
+        while j <= len(words) and found(" ".join(words[i:j])):
             best = (j - i, " ".join(words[i:j]))
             j += 1
     return best
@@ -379,14 +404,14 @@ def train_one(a, seed, r):
                 log.step(i, loss=loss.item(), lr=lr, grad_norm=gn.item(), tokens_seen=(i + 1) * B * T)
         secs = time.time() - t0 - paused
         save("final.pt", r["steps"], db)
-        corpus = (DATA / a.data / "train.txt").read_text(encoding="utf-8")
+        corpus = copy_corpus((DATA / a.data / "train.txt").read_text(encoding="utf-8"))
         copies, quotes = [], []
         for p in PROMPTS:
             q, new = write_text(model, tok, p, device)
             n, words = longest_copy(q, new, corpus)
             copies.append(n)
             quotes.append(dict(prompt=p, text=q + new, run=n, words=words))
-            print(f"\n> {q}{new}\n  (longest word-for-word run from training: {n} words: \"{words}\")")
+            print(f"\n> {q}{new}\n  (longest word-for-word match with the training text: {n} words: \"{words}\")")
         row = dict(run=run, data=a.data, size=a.size, params=n_params, tag=a.tag, seed=seed,
                    steps=r["steps"], final_dev_loss=round(dl, 5), final_dev_bpc=round(db, 5),
                    best_dev_bpc=round(best[0], 5), best_step=best[1], final_train_bpc=round(tb, 5),

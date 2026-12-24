@@ -30,7 +30,7 @@ const dname=k=>NAMES[k]||String(k).replace(/[-_]+/g,' ').replace(/^./,c=>c.toUpp
 const DOORS_ON=false;
 // FUTURE VERSION (switched off 2026-12-24, Jenn): these lessons show on the lesson page but are disabled. Remove an id to turn it back on.
 const LESSONS_OFF=['bigger-brain','longer-practice','hard-book'];
-let door=false,lessonKind='good',hist=false,S,step=0,pick=null,cfg=null,run=null,R=null,timer=null,view=0;
+let door=false,lessonKind='good',hist=false,gen=0,pollN=0,S,step=0,pick=null,cfg=null,run=null,R=null,timer=null,view=0;
 // Writing panel (2026-12-24): the prompt alone on line one in bold (it never changes), a blank line, then what the model wrote.
 // Only leading spaces are trimmed; the model's own line breaks are kept.
 const writing=(r,tips)=>`<div class="panel story"><span class="prompt-label">Prompt:</span> <b class="prompt">${esc(r.prompt)}</b>\n\n${esc(r.text.slice(r.prompt.length).replace(/^[ \t]+/,''))}</div>`;
@@ -75,7 +75,10 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-history]')){hist=true;nav();runHistory();scrollTo(0,0)} else if(s&&!s.disabled)go(+s.dataset.step); else if(g&&!g.disabled)go(step+ +g.dataset.go);
 });
 // Fields never get refilled by the browser: every value comes from the learner's choices in this visit.
-const main=h=>{$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
+/* Iso #8 (2026-12-24): every new page bumps gen, and a reply that comes back after the page changed,
+   or after a newer request of the same kind, is dropped instead of being written onto the wrong page. */
+const latest=()=>{let n=0;return()=>{const m=++n,g=gen;return()=>m===n&&g===gen}};
+const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
 /* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
    Only openRun() keeps one, because there the run IS what you chose. */
 function choose(p,keepRun){if(p.kind==='good'||p.kind==='broken')lessonKind=p.kind;pick=p;cfg={size:p.size,data:p.data,set:{...p.set}};
@@ -137,7 +140,7 @@ async function data(){
   <div class="row"><button class="btn" id="more">Show me another</button><span class="soft" id="cnt"></span></div>
   ${cfg.data==='shakespeare'?'':why('Seeing junk like â€œ in a story?',['Good eye. That was once a curly quotation mark. Computers store a curly quote as three small numbers. At some point, a program read those numbers using the wrong code chart, and each one turned into its own strange character. This kind of damage is called <b>mojibake</b>.','It was already in the dataset when we downloaded it. About 6 in every 100 of the Storytime stories have some.','The model has no idea it\'s a mistake. To the model, it\'s just how some stories are written, so it learns to write it too. <b>A model learns your data\'s mistakes as faithfully as everything else.</b> That\'s why you look at the pile first.'])}
   ${next('Continue')}`);
-  const f=async()=>{try{const r=await api('peek',{data:cfg.data});$('#st').textContent=r.text;$('#cnt').innerHTML=`${num(r.tokens)} tokens long.${tip('A <b>token</b> is a small piece of text: a whole word, part of a word, or a bit of punctuation. The next page shows how text gets chopped into them.','What is a token?')}`}catch(e){$('#st').textContent=e.message}};
+  const fresh=latest(),f=async()=>{const ok=fresh();try{const r=await api('peek',{data:cfg.data});if(!ok())return;$('#st').textContent=r.text;$('#cnt').innerHTML=`${num(r.tokens)} tokens long.${tip('A <b>token</b> is a small piece of text: a whole word, part of a word, or a bit of punctuation. The next page shows how text gets chopped into them.','What is a token?')}`}catch(e){if(ok())$('#st').textContent=e.message}};
   $('#more').onclick=f;f();
 },
 function split(){
@@ -166,9 +169,9 @@ function split(){
   <p>Where do these tokens come from? The tokenizer started with single characters, then kept gluing together the pair that showed up most often in the training text, until it had ${num(v)} tokens. This is called <b>byte-pair encoding</b>. That's why common words get a single token and rare words are built from several. It also means the tokenizer learns from the data: one made from Shakespeare chops up "refrigerator" differently from one made from children's stories. (A dot marks a space, which belongs to the token after it.)</p>
   ${why('What are the little numbers under each token?',[`It\'s the token\'s ID: its spot in the tokenizer\'s dictionary of ${num(v)}. The number itself means nothing. Token 500 isn\'t bigger or better than token 5, just as a locker number tells you nothing about what\'s in the locker.`,'Inside the model, each ID opens a locker: a row in a big table, holding a list of values the model is free to adjust. That row becomes the model\'s idea of that token. Nobody fills the table in. At the start it\'s random, and training shapes it.'])}
   ${next('Continue')}`);
-  let t;const f=async()=>{try{const r=await api('tokenize',{data:cfg.data,text:$('#ti').value});
+  let t;const fresh=latest(),f=async()=>{const ok=fresh();try{const r=await api('tokenize',{data:cfg.data,text:$('#ti').value});if(!ok())return;
     $('#tk').setAttribute('role','list');$('#tk').setAttribute('aria-label',`The text cut into ${r.pieces.length} tokens`);$('#tk').innerHTML=r.pieces.map((p,i)=>`<span class="tok" role="listitem" aria-label="${esc(say(p.text))}, number ${p.id}">${esc(p.text.replace(/ /g,'·').replace(/\n/g,'↵')).replace(/\uFFFD/g,'▯')}<small>${p.id}</small></span>`).join('');
-    $('#tc').textContent=`${num(r.chars)} characters became ${num(r.pieces.length)} tokens.`+(r.pieces.some(p=>p.text.includes('\uFFFD'))?' A ▯ is part of a character too rare to have its own token.':'')}catch(e){$('#tc').textContent=e.message}};
+    $('#tc').textContent=`${num(r.chars)} characters became ${num(r.pieces.length)} tokens.`+(r.pieces.some(p=>p.text.includes('\uFFFD'))?' A ▯ is part of a character too rare to have its own token.':'')}catch(e){if(ok())$('#tc').textContent=e.message}};
   $('#ti').oninput=()=>{clearTimeout(t);t=setTimeout(f,150)};f();
   // Reset (2026-12-24): puts the example back and redraws its tokens right away
   $('#tireset').onclick=()=>{clearTimeout(t);$('#ti').value=EX;f()};
@@ -359,10 +362,10 @@ function talk(){
   <div class="panel" id="gu"></div>
   ${next('Continue')}`);
   $('#te').oninput=()=>$('#tv').textContent=$('#te').value;
-  $('#wr').onclick=async()=>{const b=$('#wr');b.disabled=true;$('#tx').textContent='Writing…';try{const r=await api('talk',{run,prompt:$('#pr').value,temp:Number($('#te').value)});$('#tx').innerHTML=`<span class="soft">${esc(r.prompt)}</span>${esc(r.text)}`}catch(e){$('#tx').textContent=e.message}b.disabled=false};
-  let t;const f=async()=>{try{const r=await api('guesses',{run,prompt:$('#pr').value});const g=$('#gu');if(!g)return;
+  $('#wr').onclick=async()=>{const b=$('#wr'),g=gen;b.disabled=true;$('#tx').textContent='Writing…';try{const r=await api('talk',{run,prompt:$('#pr').value,temp:Number($('#te').value)});if(g!==gen)return;$('#tx').innerHTML=`<span class="soft">${esc(r.prompt)}</span>${esc(r.text)}`}catch(e){if(g!==gen)return;$('#tx').textContent=e.message}b.disabled=false};
+  let t;const fresh=latest(),f=async()=>{const ok=fresh();try{const r=await api('guesses',{run,prompt:$('#pr').value});const g=$('#gu');if(!g||!ok())return;
     g.innerHTML=r.top.map((x,i)=>`<button class="guess" data-i="${i}" aria-label="${esc(x.end?'the end':say(x.text))}, ${x.p<.01?'less than 1':Math.round(x.p*100)} percent"><span class="gt">${esc(x.text.replace(/ /g,'·').replace(/\n/g,'↵'))}</span><span class="bar"><i style="width:${x.p*100}%"></i></span><span>${x.p<.01?'<1':Math.round(x.p*100)}%</span></button>`).join('');
-    g.onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!r.top[b.dataset.i].end){$('#pr').value+=r.top[b.dataset.i].text;f()}}}catch(e){if($('#gu'))$('#gu').textContent=e.message}};
+    g.onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!r.top[b.dataset.i].end){$('#pr').value+=r.top[b.dataset.i].text;f()}}}catch(e){if(ok()&&$('#gu'))$('#gu').textContent=e.message}};
   $('#pr').oninput=()=>{clearTimeout(t);t=setTimeout(f,250)};f();
 },
 function recap(){
@@ -374,7 +377,7 @@ function recap(){
   <div class="coach ${coach().bad?'bad':''}"><p class="m-0">${coach(true).text}</p></div>
   ${R.lesson.watch?`<p><b>This lesson was about:</b> ${esc(R.lesson.watch)}</p>`:''}
   ${R.lesson.guess?`<p class="gap-above"><b>Your guess was:</b> ${esc(R.lesson.guess)}. Here's its final work. You be the judge.</p>`:'<h2>Its final work</h2>'}
-  ${q.map(x=>`<div class="panel"><div class="story">${hi(x)}</div><p class="soft mt-4">Longest stretch copied word for word from training: ${x.run} words (highlighted).</p></div>`).join('')}
+  ${q.map(x=>`<div class="panel"><div class="story">${hi(x)}</div><p class="soft mt-4">Longest word-for-word match with its training text: ${x.run} words (highlighted).</p></div>`).join('')}
   ${why('Is it copying or composing?',['Short matches are normal. "Once upon a time there was a" is in thousands of stories. If the highlight covers a whole sentence or more, and it isn\'t a stock phrase, it is probably reciting something it memorized.'])}
   <h2>What this doesn't show</h2><p>One run is one roll of the dice. A different random start would give a slightly different score, so a small gap between two runs may just be luck. To claim that one setting beats another, run each several times. The <b>sealed exam</b> is also still sealed: nothing here has used it.</p>
   <h2>Try next</h2><p>${tryNext()}</p>
@@ -426,7 +429,7 @@ function printReport(){
   <h2>How its writing grew up</h2>
   ${pickAges.map(st=>`<div class="keep"><p><b>Step ${num(st)}</b></p>${sm.filter(x=>x.step===st).slice(0,1).map(story).join('')}</div>`).join('')}
   <h2>Its final work</h2>
-  ${(s.quotes||[]).map(x=>`<div class="keep"><div class="story">${hi(x)}</div><p class="soft">Longest stretch copied word for word from training: ${x.run} words (highlighted).</p></div>`).join('')}
+  ${(s.quotes||[]).map(x=>`<div class="keep"><div class="story">${hi(x)}</div><p class="soft">Longest word-for-word match with its training text: ${x.run} words (highlighted).</p></div>`).join('')}
   <h2>What this doesn't show</h2>
   <p>One run is one roll of the dice. A different random start would give a slightly different score, so a small gap between two runs may just be luck. To claim that one setting beats another, run each several times.</p>
   <p class="soft">Made on this computer by the Tiny Model Classroom. Printed ${new Date().toLocaleString()}.</p>`;
@@ -476,10 +479,12 @@ function chart(){
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(chartAlt(e,max))}">${ty.map(v=>`<line x1="${L}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" class="gridline"/><text x="${L-10}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}${[0,.25,.5,.75,1].map(f=>`<text x="${X(max*f)}" y="${H-10}" text-anchor="${f===1?'end':'middle'}">${num(Math.round(max*f))}</text>`).join('')}${line(r=>r.extra?.train_loss_eval??r.val_loss,'var(--seen)',9)}${line(r=>r.val_loss,'var(--unseen)')}</svg>`;
 }
 async function poll(){
-  let r;try{r=await api('run',{run})}catch(e){const l=$('#lvA');if(l)l.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
+  const mine=run,n=++pollN;let r;try{r=await api('run',{run:mine})}catch(e){if(run!==mine||n!==pollN)return;const l=$('#lvA');if(l)l.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
+  if(run!==mine||n!==pollN)return;
   const ended=R?.live&&!r.live,first=!R,done=!R?.summary&&!!r.summary;R=r;if(first||ended||done)nav();
   if(!R.live){clearInterval(timer);api('state').then(s=>S=s).catch(()=>{})}
-  if(step!==WATCH){if(ended&&step>WATCH)PAGES[step]();return}
+  if(hist||step!==WATCH){if(ended&&!hist&&step>WATCH)PAGES[step]();return}
+  if(!$('#lvA'))return;
   const st=recs('step').at(-1),e=recs('eval'),z=e.at(-1),max=R.lesson.set.steps??S.recipe.steps,c=coach(),sm=recs('sample').at(-3)||recs('sample').at(-1),now=Math.max(st?.step||0,z?.step||0);
   $('#wt').textContent=R.lesson.name+(R.live?' is learning':R.summary?' has finished':' stopped early');
   $('#ww').innerHTML=R.lesson.watch?`<b>Watch for:</b> ${esc(R.lesson.watch)}`:'';
@@ -513,9 +518,9 @@ function runHistory(){
   <dialog id="delask" aria-labelledby="delq"><p id="delq"><b>You sure?</b></p><p id="delwhat"></p><p>It goes to the classroom&rsquo;s <b>trash</b>. You can restore it from this page until you empty the trash.</p><div class="row row-end mb-0"><button class="btn" id="delno" autofocus>Keep it</button><button class="btn" id="delyes">Yes, delete</button></div></dialog>
   <dialog id="emptyask" aria-labelledby="emptyq"><p id="emptyq"><b>Delete these for good?</b></p><p id="emptywhat"></p><p>This can&rsquo;t be undone. Restore anything you want to keep first.</p><div class="row row-end mb-0"><button class="btn" id="emptyno" autofocus>Keep them</button><button class="btn" id="emptyyes">Yes, empty the trash</button></div></dialog>`);
   const ask=$('#delask'),empty=$('#emptyask'),say=t=>{const h=$('#hm');if(h)h.textContent=t};
-  const after=async msg=>{S=await api('state');nav();runHistory();say(msg)};
+  const after=async msg=>{S=await api('state');nav();if(hist){runHistory();say(msg)}};
   const outcome=(r,did,verb)=>{const n=r[did].length,f=r.failed.length;return `${n} run${n===1?'':'s'} ${verb}.`+(f?` ${f} couldn't be: ${r.failed.map(x=>x.run).join(', ')}.`:'')};
-  const confirmDelete=async(names,what)=>{let size='';try{size=', '+mb((await api('run_size',{runs:names})).bytes)}catch(e){}
+  const confirmDelete=async(names,what)=>{const g=gen;let size='';try{size=', '+mb((await api('run_size',{runs:names})).bytes)}catch(e){}if(g!==gen)return;
     $('#delwhat').innerHTML=what+size+'.';ask.showModal();
     $('#delno').onclick=()=>ask.close();
     $('#delyes').onclick=async()=>{ask.close();try{const r=await api('delete_runs',{runs:names});if(r.moved.includes(run)){R=null;run=null;clearInterval(timer);timer=null}
@@ -534,10 +539,12 @@ function runHistory(){
   $('#emptyno').onclick=()=>empty.close();
   $('#emptyyes').onclick=async()=>{empty.close();try{const o=await api('empty_trash',{confirm:true});await after(`Deleted ${o.deleted} run${o.deleted===1?'':'s'} for good.`+(o.failed.length?` ${o.failed.length} couldn't be deleted.`:''))}catch(e){say(e.message)}};
 }
-async function openRun(name){run=name;view=0;try{R=await api('run',{run})}catch(e){alertBox(e.message);return}
+async function openRun(name){run=name;view=0;let r;try{r=await api('run',{run:name})}catch(e){if(run===name)alertBox(e.message);return}
+  if(run!==name)return;R=r;
   const l=R.lesson;choose({id:l.profile,name:l.name,watch:l.watch,size:l.size,data:l.data,set:l.set},true);cfg.guess=l.guess||cfg.guess;go(WATCH)}
 /* Print from Run history (2026-12-24): borrows the run just long enough to build its report, then puts back whatever you had open. */
-async function printRun(name){const keep={R,run};try{R=await api('run',{run:name});run=name;printReport()}catch(e){alertBox(e.message)}finally{R=keep.R;run=keep.run}}
+async function printRun(name){let r;try{r=await api('run',{run:name})}catch(e){alertBox(e.message);return}
+  const keep={R,run};R=r;run=name;try{printReport()}finally{R=keep.R;run=keep.run}}
 function alertBox(m){$('#main').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
 // Every refresh starts fresh (2026-12-23): no lesson, no choices, Welcome page. A run that is still training keeps going and is offered on Welcome.
 const NEEDS_SERVER=5; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */

@@ -11,7 +11,7 @@ Each dataset is built from Hugging Face at a pinned version, then its fingerprin
 datasets.lock.json: the exact data the classroom was tested with. A match means your classroom is the same
 classroom, byte for byte. A mismatch is reported plainly and nothing is trusted silently.
 """
-import hashlib, json, pathlib, subprocess, sys
+import hashlib, json, pathlib, subprocess, sys, time
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = pathlib.Path(__file__).resolve().parent      # setup/
@@ -73,6 +73,11 @@ def main():
     for name, want in LOCK.items():
         target = prefix + name
         folder = DATA / target
+        if folder.exists() and not (folder / "manifest.json").exists() and not only_check:
+            # Half-made by an older setup that was interrupted (Iso #14). Moved aside, never deleted.
+            aside = DATA / f"{target}.incomplete-{time.strftime('%Y%m%d-%H%M%S')}"
+            folder.rename(aside)
+            print(f"  {target} was only partly built, so it was moved aside to data\\{aside.name} and will be built again.")
         if not folder.exists() and not only_check:
             print(f"Building {name}" + (f" as {target}" if prefix else "") + ("... (this one downloads about 1 GB of stories the first time, so it can take a while)" if name == "storytime" else "..."), flush=True)
             args = [a.replace("storytime", prefix + "storytime") if prev == "--tokenizer-from" else a
