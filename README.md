@@ -1,5 +1,5 @@
 # Tiny Model Classroom
-Learn the basics of pretraining an LLM, the vocabulary needed to understand what's going on, and in the process, actually pretrain a tiny LLM of your very own.
+Learn the basics of pretraining an Large Language Model (LLM), the vocabulary needed to understand what's going on, and in the process, actually pretrain one of your very own.
 
 ![The Welcome page of Tiny Model Classroom: three choices (Just Watch, Create a Model, and Broken on Purpose), with the lesson steps listed down the left side](docs/images/welcome.png)
 <p align="center">
@@ -11,13 +11,15 @@ Learn the basics of pretraining an LLM, the vocabulary needed to understand what
 ## About
 You are my target audience if you:
 - have never taken Machine Learning and/or didn't even know Machine Learning was a thing (it happens)
-- *have* taken Machine Learning and forgot it/learned nothing/learned that Jupyter Notebook personally hated you and it left a scar (not uncommon)
-- have never trained a small LLM 
-- *have* trained a small LLM and you:
-	- have no idea what happened between it not existing and it existing (possible reasons: drugs, alcohol, way too many graphs, panic due to someone mentioning linear algebra)
-	- used straight up Python because people said it was easy and you haven't recovered yet (guess: they didn't tell you a Python version, did they?)
-	- used Jupyter Notebook because people said it was easy and you can't remember what happened after clicking Run All (exception: the sounds of someone hysterically sobbing)
-- like testing programs of random people; please test this one.  I do enterprise software testing for a living. Doing my day job on my hobbies is miserable and I need someone to break this please
+- *have* taken Machine Learning and you:
+  	- forgot it/learned nothing/learned that Jupyter Notebook personally hated you and it left a scar (not uncommon)
+  	- don't want to talk about it.  Ever. (understandable)
+- have never trained an LLM (super common)
+- *have* trained an LLM and you:
+	- have no idea what happened between it not existing and it existing (possible reasons: prevalence of unexplained scatter-graphs, panic due to someone mentioning linear algebra, 'stochastic' inexplicably paired with far too many nouns)
+	- used straight up Python because people said it was easy and you haven't recovered yet (guess: they didn't tell you the Python version, did they?)
+	- used Jupyter Notebook because people said it was easy and you can't remember anything after clicking Run All (exception: the sound of someone hysterically sobbing)
+- like testing programs of random people; please test until it breaks.  I will be grateful forever.
 
 ## Current status (v0.1.0)
 **Works now**
