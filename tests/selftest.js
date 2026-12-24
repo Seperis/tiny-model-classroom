@@ -7,13 +7,20 @@
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const errs = []; addEventListener('error', e => errs.push(String(e.message)));
+  addEventListener('unhandledrejection', e => errs.push('unhandled: ' + String(e.reason?.message || e.reason)));   // async errors too (Iso #18)
+  const RUN_ID = new URLSearchParams(location.search).get('selftest') || 'by hand';   // run_all gives each run its own ID, so an old report is never mistaken for this one
+  let finished = false;
   const rows = []; let section = '';
   const box = document.createElement('div');
   box.id = 'selftest-panel'; box.setAttribute('role', 'status');
   box.style.cssText = 'position:fixed;right:1rem;bottom:1rem;width:30rem;max-height:70vh;overflow:auto;z-index:999;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-4);font-size:var(--t-small);line-height:var(--lh);box-shadow:0 0.5rem 2rem rgba(0,0,0,.5)';
   document.body.append(box);
+  /* Rows are written as plain text, never as HTML, so a run's name can't put markup into the panel (Iso #18). */
+  const icon = r => r.ok === true ? '✅' : r.ok === false ? '❌' : '⏭️';
+  const lineOf = r => { const d = document.createElement('div'); d.textContent = `${icon(r)} ${r.name}${r.detail ? ` (${r.detail})` : ''}`; return d; };
+  const bold = t => { const b = document.createElement('b'); b.textContent = t; return b; };
   const show = () => { const p = rows.filter(r => r.ok === true).length, f = rows.filter(r => r.ok === false).length, s = rows.filter(r => r.ok === null).length;
-    box.innerHTML = `<b>Self-test</b> &nbsp; ${p} pass · ${f} fail · ${s} skipped<br>` + rows.slice(-14).map(r => `${r.ok === true ? '✅' : r.ok === false ? '❌' : '⏭️'} ${r.name}${r.detail ? ` <span style="color:var(--soft)">(${r.detail})</span>` : ''}`).join('<br>'); };
+    box.replaceChildren(bold('Self-test'), ` ${p} pass · ${f} fail · ${s} skipped`, ...rows.slice(-14).map(lineOf)); };
   const check = (name, ok, detail = '') => { rows.push({ section, name, ok: ok === null ? null : !!ok, detail: String(detail) }); show(); };
   const head = s => { section = s; };
   const visibleText = () => document.getElementById('main').innerText;
@@ -26,6 +33,7 @@
     /* 1. Every page before training, for each active lesson */
     head('Pages before training');
     const active = S.profiles.filter(p => p.kind === 'good' && !LESSONS_OFF.includes(p.id));
+    check('there are lessons to test', active.length > 0, active.map(l => l.name).join(', '));
     for (const lesson of active) {
       door = true; choose(lesson);
       for (let i = 0; i < WATCH; i++) {
@@ -132,15 +140,19 @@
 
     head('Errors');
     check('no errors in the page while testing', !errs.length, errs.join(' | '));
+    finished = true;
   } catch (e) {
     check('the self-test itself ran to the end', false, e.message);
   }
 
   /* Save the report through the classroom, so the test runner can collect it */
   const p = rows.filter(r => r.ok === true).length, f = rows.filter(r => r.ok === false).length, s = rows.filter(r => r.ok === null).length;
-  let text = `Browser self-test, ${new Date().toLocaleString()}\n${p} pass, ${f} fail, ${s} skipped\n`, last = '';
+  let text = `Browser self-test, ${new Date().toLocaleString()} (run ${RUN_ID})\n${p} pass, ${f} fail, ${s} skipped\n`
+    + `Status: ${finished ? 'complete' : 'INCOMPLETE: it stopped before the end, so this is not a pass'}\n`, last = '';
   for (const r of rows) { if (r.section !== last) { text += `\n== ${r.section}\n`; last = r.section; } text += `  ${r.ok === true ? 'PASS' : r.ok === false ? 'FAIL' : 'SKIP'}  ${r.name}${r.detail ? '   (' + r.detail + ')' : ''}\n`; }
   try { await api('selftest_save', { text }); } catch (e) { text += '\n(Could not save this report: ' + e.message + ')'; }
   window.SELFTEST = { pass: p, fail: f, skip: s, text };
-  box.innerHTML = `<b>Self-test finished:</b> ${p} pass · ${f} fail · ${s} skipped<br>${f ? rows.filter(r => r.ok === false).map(r => '❌ ' + r.name + (r.detail ? ` (${r.detail})` : '')).join('<br>') + '<br>' : ''}<br>The full list is saved in <code>tests\\results\\browser-latest.txt</code>.<br><b>Refresh the page</b> to use the classroom normally.`;
+  box.replaceChildren(bold(finished ? 'Self-test finished:' : 'Self-test stopped early:'), ` ${p} pass · ${f} fail · ${s} skipped`,
+    ...rows.filter(r => r.ok === false).map(lineOf),
+    Object.assign(document.createElement('p'), { textContent: 'The full list is saved in tests\\results\\browser-latest.txt. Refresh the page to use the classroom normally.' }));
 })();

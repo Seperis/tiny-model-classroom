@@ -5,16 +5,17 @@ Or:          python tests\\run_all.py           add --yes to skip the question a
 
 What it does, in order:
   1. File and server checks       (under a minute; changes nothing)
-  2. Lesson training test         (about 2 minutes; trains each active lesson once, as "TEST: ...")
-  3. Browser self-test            (about 2 minutes; opens the classroom in your browser and clicks through it)
+  2. Safety tests                 (seconds; a private classroom in a temporary folder, port 8772)
+  3. Lesson training test         (about 2 minutes; trains each active lesson once, as "TEST: ...")
+  4. Browser self-test            (about 2 minutes; opens the classroom in your browser and clicks through it)
 Then it writes tests\\results\\REPORT-latest.md, plus a dated copy so old reports are kept.
 """
-import datetime, json, pathlib, subprocess, sys, time, urllib.request, webbrowser
+import datetime, json, os, pathlib, subprocess, sys, time, urllib.request, webbrowser
 
 sys.stdout.reconfigure(encoding="utf-8")
 TESTS = pathlib.Path(__file__).resolve().parent
 OUT = TESTS / "results"; OUT.mkdir(exist_ok=True)
-URL = "http://127.0.0.1:8770"
+URL = os.environ.get("TMC_URL", "http://127.0.0.1:8770")   # TMC_URL points every test at another copy, like the other scripts
 PY = sys.executable
 
 def classroom_open():
@@ -43,8 +44,14 @@ def main():
         print(f"A model is training right now ({st['running']}). Let it finish first, then run the tests again.")
         sys.exit(2)
 
-    results = {}
+    results, notes = {}, []
     results["File and server checks"] = run("check_files.py")
+    print("\n######## test_server.py (safety tests)\n", flush=True)
+    r = subprocess.run([PY, "-m", "unittest", "-v", "tests.test_server"], cwd=TESTS.parent,
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    (OUT / "server-latest.txt").write_text(r.stdout + r.stderr, encoding="utf-8")
+    print((r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout + r.stderr).strip() else "(no output)")
+    results["Safety tests"] = r.returncode == 0
 
     train = "--yes" in sys.argv or input("\nAlso train each active lesson once? It takes about 2 minutes. [Y/n] ").strip().lower() in ("", "y", "yes")
     if train:
@@ -54,16 +61,21 @@ def main():
 
     print("\n######## browser self-test\n\nOpening the classroom in your browser with ?selftest on the end.")
     print("Leave that tab alone while it clicks through the pages (about 2 minutes). A panel in the corner shows progress.", flush=True)
-    webbrowser.open(URL + "/?selftest")
+    run_id = str(time.time_ns())               # this run's own ID: an older report can't be mistaken for it (Iso #18)
+    webbrowser.open(URL + f"/?selftest={run_id}")
     rep = OUT / "browser-latest.txt"
     for _ in range(360):                       # wait up to 6 minutes for the browser to report back
-        if rep.exists() and rep.stat().st_mtime > start:
+        if rep.exists() and f"(run {run_id})" in rep.read_text(encoding="utf-8").split("\n", 1)[0]:
             break
         time.sleep(1)
-    if rep.exists() and rep.stat().st_mtime > start:
-        first = rep.read_text(encoding="utf-8").splitlines()[1]
-        results["Browser self-test"] = " 0 fail" in f" {first}"
-        print("Browser self-test finished: " + first)
+    lines_ = rep.read_text(encoding="utf-8").splitlines() if rep.exists() else []
+    if lines_ and f"(run {run_id})" in lines_[0]:
+        first, complete = lines_[1], "Status: complete" in lines_[2:3]
+        results["Browser self-test"] = " 0 fail" in f" {first}" and complete   # stopping early is never a pass
+        skipped = first.split(",")[-1].strip()
+        if not skipped.startswith("0 "):
+            notes.append(f"Browser self-test: {skipped}. A skip is not a failure, but those checks didn't run.")
+        print("Browser self-test " + ("finished: " if complete else "STOPPED EARLY: ") + first)
     else:
         results["Browser self-test"] = False
         print("The browser never reported back. Is the tab still open? Was the classroom restarted after the tests were added?")
@@ -75,7 +87,9 @@ def main():
     lines += [f"| {k} | {'PASS' if v else 'FAIL'} |" for k, v in results.items()]
     if not train:
         lines.append("| Lesson training test | skipped |")
-    for title, name in (("File and server checks", "files-latest.txt"), ("Lesson training test", "lessons-latest.txt"), ("Browser self-test", "browser-latest.txt")):
+    if notes:
+        lines += [""] + [f"**Note:** {n}" for n in notes]
+    for title, name in (("File and server checks", "files-latest.txt"), ("Safety tests", "server-latest.txt"), ("Lesson training test", "lessons-latest.txt"), ("Browser self-test", "browser-latest.txt")):
         if title == "Lesson training test" and not train:
             continue
         lines += ["", f"## {title}", "", "```", read(name), "```"]

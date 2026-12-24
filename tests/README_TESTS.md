@@ -1,6 +1,6 @@
 # Testing the Tiny Model Classroom
 
-Three sets of tests, one button to run them all.
+Four sets of tests, one button to run them all.
 
 ## The quick way
 
@@ -15,11 +15,12 @@ The report is **tests\results\REPORT-latest.md**. Every run also leaves a dated 
 
 **PASS** means fine. **FAIL** means something to fix, and the line says what. **SKIP** means that check needs a tool this computer doesn't have, so it couldn't run (it isn't a failure).
 
-## The three sets
+## The four sets
 
 | Set | File | Time | What it checks | Changes anything? |
 |---|---|---|---|---|
 | File and server checks | `check_files.py` | under 1 minute | Code syntax, CSS validity, the style-guide rules (colors only from the scheme, font sizes only from the scale, no stray inline styles), wording rules (sentence-case slide-out questions, no "recipe"), accessibility rules (named tooltips, alt text on every graphic, progress bar in words), the lessons file and switches, and whether the running classroom answers | No |
+| Safety tests | `test_server.py` | a few seconds | The protections around your files and the server: run names and folder links that try to escape the classroom, Delete, Restore and Empty trash, Stop naming its run, settings that aren't real numbers, data fingerprints catching a doctored dataset, and the server refusing other websites, oversized requests and being framed | No. It works on a private copy in a temporary folder, on port 8772 |
 | Lesson training test | `test_lessons.py` | about 2 minutes | Trains every active lesson for real, checks that loss went down, that there are exam scores and writing samples, and that *Talk to it* answers | Adds 3 runs named **TEST: …** to Run history |
 | Browser self-test | `selftest.js` | about 2 minutes | Opens every page for every active lesson: titles, sideways scrolling, leaked code, empty fields; the tour pins (no overlaps, nothing covered); accessibility on every page; and, for each finished TEST run, that every number on screen matches what the server recorded. It also presses *Let it write*. | No (refresh the page afterwards) |
 
@@ -29,6 +30,7 @@ From the classroom's top folder, using the classroom's Python:
 
 ```
 .venv\Scripts\python.exe tests\check_files.py
+.venv\Scripts\python.exe -m unittest -v tests.test_server
 .venv\Scripts\python.exe tests\test_lessons.py
 ```
 
@@ -36,7 +38,8 @@ For the browser self-test alone, open **http://127.0.0.1:8770/?selftest** in you
 
 ## Things to know
 
-- **The classroom must be open** for all three sets. The tests refuse to start while a model is training.
+- **The classroom must be open** for the file checks, the training test and the browser test. The tests refuse to start while a model is training. The safety tests don't need it: they start their own private classroom.
+- **Each browser test has its own ID.** Run Tests.bat waits for the report with that ID, so an old report is never mistaken for a new one. If the browser test stops partway, its report says **INCOMPLETE**, and that counts as a fail.
 - **After the classroom's own code changes, restart it** (close the black window, double-click Open Classroom.bat again). Otherwise the tests talk to the old version. If you see `/selftest.js loads: FAIL (404)`, this is why.
 - **Node.js** is needed for two checks: code syntax and CSS validity. Without it those two say SKIP. Install it from nodejs.org if you want them.
 - **Test runs pile up** in Run history as *TEST: First Look* and so on. They're real runs in the `runs` folder and safe to delete there.
