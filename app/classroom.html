@@ -102,7 +102,18 @@ async function beginRun(failed){const g=gen,lesson=pick.name;
   try{const r=await api('start',{...cfg,profile:pick.id,name:pick.name,watch:pick.watch});
     S.running=r.run;if(g===gen){run=r.run;R=null;view=0;go(WATCH)}else{nav();startedNote(r.run,lesson)}}
   catch(e){if(g===gen)failed(e.message);else startedNote(null,lesson,e.message)}}
-const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
+const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'));lockPage()};
+/* Jenn (2026-12-24): while a model is training, every page before Watch it learn is read-only. You can read them
+   and move between them; every choice is switched off. Moving around, slide-outs, "Show me another" and the
+   tokenizer box still work, because they change nothing. The pages unlock by themselves when training ends. */
+const KEEP='[data-step],[data-go],[data-history],[data-open],[data-run],[data-kind]:not([data-kind="auto"]),.tip,.link,#more,#ti';
+let busyTimer=null;
+function lockPage(){if(!S?.running||hist||step>=WATCH)return;const m=$('#main');
+  m.querySelectorAll('button,input,select,textarea').forEach(x=>{if(!x.matches(KEEP)){x.disabled=true;x.setAttribute('aria-disabled','true')}});
+  m.querySelector('h1')?.insertAdjacentHTML('afterend','<p class="aside" id="busy">A model is training, so these pages are read-only until it finishes or you cancel it. <button class="link" id="gobusy">Go watch it</button></p>');
+  $('#gobusy').onclick=()=>openRun(S.running);
+  if(!busyTimer)busyTimer=setInterval(async()=>{try{const s=await api('state');if(s.running){S.running=s.running;return}
+    clearInterval(busyTimer);busyTimer=null;S=s;nav();if(!hist&&step<WATCH){PAGES[step]();tell('Training is over. These pages can be changed again.',true)}}catch(e){}},3000)}
 /* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
    Only openRun() keeps one, because there the run IS what you chose. */
 function choose(p,keepRun){if(p.kind==='good'||p.kind==='broken')lessonKind=p.kind;pick=p;cfg={size:p.size,data:p.data,set:{...p.set}};
