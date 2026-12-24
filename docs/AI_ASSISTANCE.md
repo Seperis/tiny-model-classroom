@@ -1,16 +1,25 @@
 # AI Assistance
-This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5 and ChatGPT-6.2 Sol.
+This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5 and ChatGPT-6.2 Sol.  Extra review provided by Gemini Auto (Neon/Helium; routing unconfirmed).
 
 ## Design/Code
 
 ### Drafting and Design
-- ChatGPT and I drafted the original concept and base requirements.
-- Claude and I drafted intermediate requirements and current requirements.
+- **Requirements**
+  - ChatGPT and I drafted the original concept and base requirements.
+  - Claude and I drafted intermediate requirements and current requirements.
 
 ### Coding
-- Claude created the base UI design and performed all coding.
-- I expanded and finalized UI design and approved all changes.  
-- ChatGPT performed final code review.
+
+#### UI
+- Claude created the base UI design.
+- I expanded and finalized UI design and approved all changes.
+
+#### Backend
+- Claude performed all coding.
+
+### Code Review
+- ChatGPT performed initial code review.
+- Gemini performed independent second code review.
 
 ### Workflow
 - Claude created initial workflow
