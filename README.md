@@ -1,6 +1,13 @@
 # Tiny Model Classroom
 Learn the basics of pretraining an LLM, the vocabulary needed to understand what's going on, and in the process, actually pretrain a tiny LLM of your very own.
 
+![The Welcome page of Tiny Model Classroom: three choices (Just Watch, Create a Model, and Broken on Purpose), with the lesson steps listed down the left side](docs/images/welcome.png)
+<p align="center">
+  <a href="docs/images/teach-model-write.png"><img src="docs/images/teach-model-write.png" width="32%" alt="Pick a lesson: three ready lessons (First Look, Storyteller and Bard in Training) and three marked Coming soon"></a>
+  <a href="docs/images/model-practice.png"><img src="docs/images/model-practice.png" width="32%" alt="How does it practice? Four hyperparameter settings with plain explanations, and what they add up to"></a>
+  <a href="docs/images/model-what-you-see.png"><img src="docs/images/model-what-you-see.png" width="32%" alt="What You'll See While It Learns: a numbered picture of the training page, with an explanation for each number"></a>
+</p>
+
 ## About
 You are my target audience if you:
 - have never taken Machine Learning and/or didn't even know Machine Learning was a thing (it happens)
