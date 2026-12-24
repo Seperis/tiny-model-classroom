@@ -21,26 +21,40 @@ You are my target audience if you:
 
 ## Current status (v0.1.0)
 **Works now**
-- Windows only
-- Create a Model workflow, with three lessons: First Look, Storyteller, and Bard in Training
-- The full walkthrough: meet the data, split it, see how a model reads, choose a size and settings, review, predict, then watch it train live
-- Watch it grow up: its writing at every stage of training
-- Talk to it, with a temperature setting, and see its top guesses for the next token
-- What happened?, plus a printable PDF report of any run
+- Support for Microsoft Windows
+- Create a Model workflow
+	- Beginner lessons
+		- First Look
+  		- Storyteller
+  		- Bard in Training
+	- The full walkthrough
+	  	- Lesson Selection: Pick a lesson
+		- Data exploration: Meet the data, Split the data, See like a model
+		- Model and training settings: Choose a size, Choose the settings, Review your choices
+		- Preview training: What you'll see, Make a guess
+		- Watch training (live): Watch it learn
+		- Review training: Watch it grow up, Talk to it
+		- Review and understand results: What happened? (printable PDF report of training run)
+- Review your choices: Save your customized model training profiles from Storyteller or Bard in Training lessons
 - Run history: open, print, or delete any past run
-- Save your own training profiles from Storyteller or Bard in Training
 - Built to work with screen readers and the keyboard
 
 **Coming soon**
-- Just Watch (auto mode)
-- Broken on Purpose lessons
-- Intermediate and Advanced lessons: *Bigger Brain*, *Longer Practice*, and *Bigger Brain, Hard Book*
+- Just Watch (auto mode) workflow: create a First Look model with one click
+- Broken on Purpose workflow and lessons: get familiar with common types of failure
+- Additional Create a Model lessons:
+  - Intermediate lessons: *Bigger Brain* and *Longer Practice*
+  - Advanced lesson: *Bigger Brain, Hard Book*
 
 **Currently planned**
 - Additional Beginner, Intermediate, Advanced, and Broken on Purpose lessons
-- Additional Just Watch (auto mode) model options
-- Additional tiny datasets
-- Option for user to use their own datasets
+- Additional Just Watch (auto mode) model training profiles
+- Additional training datasets
+- Additional model training profiles
+- Increase in size of models (maximum number of parameters)
+- Support for Just Watch (auto mode) user-created model training profiles
+- Support for user-provided/user-created model training datasets
+- Support for custom training settings (hyperparameter values)
 - Settings that are remembered between visits
 - Mac and Linux
 
