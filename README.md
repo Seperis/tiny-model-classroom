@@ -8,8 +8,18 @@ Learn the basics of pretraining an LLM, the vocabulary needed to understand what
   <a href="docs/images/model-what-you-see.png"><img src="docs/images/model-what-you-see.png" width="32%" alt="What You'll See While It Learns: a numbered picture of the training page, with an explanation for each number"></a>
 </p>
 
-## Current status (v0.1.0)
+## About
+You are my target audience if you:
+- have never taken Machine Learning and/or didn't even know Machine Learning was a thing (it happens)
+- *have* taken Machine Learning and forgot it/learned nothing/learned that Jupyter Notebook personally hated you and it left a scar (not uncommon)
+- have never trained a small LLM 
+- *have* trained a small LLM and you:
+	- have no idea what happened between it not existing and it existing (possible reasons: drugs, alcohol, way too many graphs, panic due to someone mentioning linear algebra)
+	- used straight up Python because people said it was easy and you haven't recovered yet (guess: they didn't tell you a Python version, did they?)
+	- used Jupyter Notebook because people said it was easy and you can't remember what happened after clicking Run All (exception: the sounds of someone hysterically sobbing)
+- like testing programs of random people; please test this one.  I do enterprise software testing for a living. Doing my day job on my hobbies is miserable and I need someone to break this please
 
+## Current status (v0.1.0)
 **Works now**
 - Windows only
 - Create a Model workflow, with three lessons: First Look, Storyteller, and Bard in Training
@@ -39,17 +49,6 @@ Learn the basics of pretraining an LLM, the vocabulary needed to understand what
 - Without an NVIDIA graphics card it still works, just more slowly.
 - Setup downloads about 1 GB of stories, plus PyTorch.
 
-## About
-You are my target audience if you:
-- have never taken Machine Learning and/or didn't even know Machine Learning was a thing (it happens)
-- *have* taken Machine Learning and forgot it/learned nothing/learned jupyter notebook personally hated you and it left a scar (not uncommon)
-- have never trained a small LLM 
-- *have* trained a small LLM and you:
-	- have no idea what happened between it not existing and it existing (possible reasons: drugs, alcohol, way too many graphs, panic due to someone mentioning linear algebra)
-	- used straight up python because people said it was easy and haven't recovered yet (guess: they didn't tell you a python version did they?)
-	- used jupyter notebook because people said it was easy and have no memory after clicking Run All (yep)
-- like testing programs of random people; please test this one, doing my day job on my hobbies is miserable and I need someone to break this please
-
 ## Installation
 - **Get the classroom:** 
 	- Download Zip: 
@@ -76,8 +75,30 @@ You are my target audience if you:
 	- double-click Open Classroom.bat.
 
 ## Usage
+**Starting and stopping**
+- Double-click `Open Classroom.bat`. Two things open:
+    - the classroom itself, in your default web browser
+    - a **terminal window**: a plain window of text, usually black, with **Tiny Model Classroom** in its title bar. You may also hear it called *Command Prompt*, the *command window*, or the *console*; they all mean this window.
+- The terminal window is the classroom's engine, and the browser tab is only its screen. Keep the terminal window open the whole time you're using the classroom. You can minimize it, but don't close it.
+- To stop, close the terminal window (or click into it and press **Ctrl+C**, then **Y**). The browser tab will say the classroom is closed within a few seconds.
+
+**Your first model**
+1. On the Welcome page, choose **Create a Model**.
+2. Choose **First Look**. It's the smallest, fastest lesson, and it finishes in under a minute on most computers.
+3. Follow the pages in order. Each one explains one idea, and **Continue** takes you to the next. If you want more detail, open the questions with ••• in front of them.
+4. Make a guess about what the model will write, then press **Start training** and watch it learn.
+5. When it's finished, **Talk to it**, then see **What happened?**
+6. You can print a PDF of your training run if you want to.
+
+**After that**
+- Try **Storyteller**: the same steps with a bigger model and more practice, where you can change the settings yourself.
+- **Run history** (in the sidebar) keeps every model you've trained. Open one to look at it again, print its report as a PDF, or delete it.
+- **Where everything is kept** (bottom of the sidebar) shows the folders for your models, datasets and saved profiles, with links that open them.
+
+**Testing**
+- Double-click `tests\Run Tests.bat` to run the automated tests. See [tests/README_TESTS.md](tests/README_TESTS.md) for what they check.
 
 ## Notes
 
 ## AI Assistance
-This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5 and ChatGPT-6.2 Sol. See docs/AI_ASSISTANCE.md for more information.
+This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5 and ChatGPT-6.2 Sol. See [docs/AI_Assistance.md](docs/AI_ASSISTANCE.md) for more information.
