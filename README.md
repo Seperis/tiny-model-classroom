@@ -8,6 +8,37 @@ Learn the basics of pretraining an LLM, the vocabulary needed to understand what
   <a href="docs/images/model-what-you-see.png"><img src="docs/images/model-what-you-see.png" width="32%" alt="What You'll See While It Learns: a numbered picture of the training page, with an explanation for each number"></a>
 </p>
 
+## Current status (v0.1.0)
+
+**Works now**
+- Windows only
+- Create a Model workflow, with three lessons: First Look, Storyteller, and Bard in Training
+- The full walkthrough: meet the data, split it, see how a model reads, choose a size and settings, review, predict, then watch it train live
+- Watch it grow up: its writing at every stage of training
+- Talk to it, with a temperature setting, and see its top guesses for the next token
+- What happened?, plus a printable PDF report of any run
+- Run history: open, print, or delete any past run
+- Save your own training profiles from Storyteller or Bard in Training
+- Works with screen readers and the keyboard
+
+**Coming soon**
+- Just Watch (auto mode)
+- Broken on Purpose lessons
+- Intermediate and Advanced lessons: *Bigger Brain*, *Longer Practice*, and *Bigger Brain, Hard Book*
+
+**Currently planned**
+- Additional Beginner, Intermediate, Advanced, and Broken on Purpose lessons
+- Additional Just Watch (auto mode) model options
+- Additional tiny datasets
+- Option for user to use their own datasets
+- Settings that are remembered between visits
+- Mac and Linux
+
+**Good to know**
+- Only one model trains at a time.
+- Without an NVIDIA graphics card it still works, just more slowly.
+- Setup downloads about 1 GB of stories, plus PyTorch.
+
 ## About
 You are my target audience if you:
 - have never taken Machine Learning and/or didn't even know Machine Learning was a thing (it happens)
