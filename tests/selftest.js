@@ -87,7 +87,7 @@
     for (const k of Object.keys(latest)) {
       const name = latest[k].run; await openRun(name); await wait(2500);
       const B = await api('run', { run: name }), ev = B.records.filter(x => x.type === 'eval' && typeof x.val_loss === 'number'), sm = B.records.filter(x => x.type === 'sample');
-      const z = ev.at(-1), stp = B.records.filter(x => x.type === 'step').at(-1), now = Math.max(stp?.step || 0, z?.step || 0), max = B.lesson.set.steps ?? S.recipe.steps, s3 = sm.at(-3) || sm.at(-1);
+      const z = ev.at(-1), stp = B.records.filter(x => x.type === 'step').at(-1), now = B.summary ? (B.lesson.set.steps ?? S.recipe.steps) : Math.max(stp?.step || 0, z?.step || 0),   /* a finished run did every step: worked out on its own, not copied from the page (Iso #18) */ max = B.lesson.set.steps ?? S.recipe.steps, s3 = sm.at(-3) || sm.at(-1);
       const L = k.replace('TEST: ', '') + ': ';
       check(L + 'title says it finished', $('#wt').textContent === B.lesson.name + ' has finished', $('#wt').textContent);
       const shown = [...document.querySelectorAll('#lvA .stat b')].map(b => b.textContent.trim()), want = [num(now), fx(z.val_loss), num(Math.max(1, Math.round(Math.exp(z.val_loss))))];

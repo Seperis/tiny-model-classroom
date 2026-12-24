@@ -402,7 +402,7 @@ function talk(){
 function recap(){
   if(!has())return; if(!R.summary){main("<h1>What happened?</h1><p>It hasn't finished training. If it's still running, this page will open by itself when it's done.</p>");return}
   const s=R.summary,e=recs('eval'),a=e[0],z=e.at(-1),q=s.quotes;
-  const hi=x=>{const i=x.words?x.text.indexOf(x.words):-1;return i<0?esc(x.text):esc(x.text.slice(0,i))+'<mark>'+esc(x.words)+'</mark>'+esc(x.text.slice(i+x.words.length))};
+  const hi=x=>{const i=!x.words?-1:Number.isInteger(x.start)&&x.start>=0&&x.text.startsWith(x.words,x.start)?x.start:x.text.indexOf(x.words);   /* the exact place it was found (Iso V5) */return i<0?esc(x.text):esc(x.text.slice(0,i))+'<mark>'+esc(x.words)+'</mark>'+esc(x.text.slice(i+x.words.length))};
   main(`<h1>What happened?</h1>
   <p>You trained <b>${num(s.params)}</b> parameters for <b>${num(s.steps)}</b> steps in about <b>${Math.round(s.train_seconds)} seconds</b>. Its loss on unseen text went from <b>${fx(a.val_loss)}</b> to <b>${fx(z.val_loss)}</b>: from as unsure as picking blindly among ${num(Math.round(Math.exp(a.val_loss)))} tokens, to as unsure as picking among about ${num(Math.max(1,Math.round(Math.exp(z.val_loss))))}.</p>
   <div class="coach ${coach().bad?'bad':''}"><p class="m-0">${coach(true).text}</p></div>
@@ -431,7 +431,7 @@ function printReport(){
   const row=(l,v,n='')=>`<tr><th scope="row">${l}</th><td>${v}</td><td class="soft">${n}</td></tr>`;
   const ages=[...new Set(sm.map(x=>x.step))],pickAges=[ages[0],ages[Math.floor((ages.length-1)/2)],ages.at(-1)].filter((x,i,arr)=>x!==undefined&&arr.indexOf(x)===i);
   const story=x=>`<div class="story"><b>${esc(x.prompt)}</b>${esc(x.text.slice(x.prompt.length))}</div>`;
-  const hi=x=>{const i=x.words?x.text.indexOf(x.words):-1;return i<0?esc(x.text):esc(x.text.slice(0,i))+'<mark>'+esc(x.words)+'</mark>'+esc(x.text.slice(i+x.words.length))};
+  const hi=x=>{const i=!x.words?-1:Number.isInteger(x.start)&&x.start>=0&&x.text.startsWith(x.words,x.start)?x.start:x.text.indexOf(x.words);   /* the exact place it was found (Iso V5) */return i<0?esc(x.text):esc(x.text.slice(0,i))+'<mark>'+esc(x.words)+'</mark>'+esc(x.text.slice(i+x.words.length))};
   let p=document.getElementById('printout');if(!p){p=document.createElement('div');p.id='printout';document.body.append(p)}
   p.innerHTML=`<h1>${esc(L.name)}</h1>
   <p class="soft">A training report from the Tiny Model Classroom. Trained ${day} at ${time}. Run folder: ${esc(run)}</p>
@@ -520,7 +520,7 @@ async function poll(){
   if(!R.live){clearInterval(timer);api('state').then(s=>S=s).catch(()=>{})}
   if(hist||step!==WATCH){if(ended&&!hist&&step>WATCH)PAGES[step]();return}
   if(!$('#lvA'))return;
-  const st=recs('step').at(-1),e=recs('eval'),z=e.at(-1),max=R.lesson.set.steps??S.recipe.steps,c=coach(),sm=recs('sample').at(-3)||recs('sample').at(-1),now=Math.max(st?.step||0,z?.step||0);
+  const st=recs('step').at(-1),e=recs('eval'),z=e.at(-1),max=R.lesson.set.steps??S.recipe.steps,c=coach(),sm=recs('sample').at(-3)||recs('sample').at(-1),now=Math.max(st?st.step+1:0,z?.step||0);   /* Iso V6: a step record is written after that update, so step 200 means 201 done; an exam at step N comes after N updates */
   const T=R.lesson.name+(R.live?' is learning':R.summary?' has finished':' stopped early');if($('#wt').textContent!==T)$('#wt').textContent=T;
   patch($('#ww'),R.lesson.watch?`<b>Watch for:</b> ${esc(R.lesson.watch)}`:'');
   if(!$('#lv-bar'))$('#lvA').innerHTML=`<div class="bar" id="lv-bar" role="progressbar" aria-label="Training progress" aria-valuemin="0"><i id="lv-fill"></i></div>

@@ -33,6 +33,7 @@ RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"
 MAX_MODELS = 3                                  # finished models kept loaded for Talk to it; older ones are let go (Iso #15)
 job = {"proc": None, "run": None}
 lock = threading.Lock()
+model_lock = threading.Lock()                   # one model is loaded or used at a time, so the limit below is real (Iso V7)
 cache = {}
 
 
@@ -242,7 +243,11 @@ def tokenize(q):
 def number(k, v, kind):
     """One setting from the page, strictly: a real finite number, and a whole number where one is needed.
     10.9 steps is refused, not quietly turned into 10 (Iso #15)."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+    try:
+        finite = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+    except OverflowError:                              # a whole number too big to be a float (Iso V7)
+        finite = False
+    if not finite:
         raise Oops(f"{k} has to be a number.")
     if kind is int:
         if v != int(v):
@@ -259,8 +264,10 @@ def check_settings(q):
         raise Oops("That dataset hasn't been prepared.")
     limits = dict(steps=(10, 20000), lr=(1e-7, 1.0), min_lr=(0, 1.0), dropout=(0, 0.9),
                   batch_size=(1, 256), warmup=(1, 5000), eval_every=(10, 5000))
-    sets = q.get("set") or {}
-    if not isinstance(sets, dict):
+    sets = q.get("set")
+    if sets is None:                                   # nothing changed: the lesson's own settings
+        sets = {}
+    if not isinstance(sets, dict):                     # "", 0, false and [] are refused, not read as "nothing" (Iso V7)
         raise Oops("The settings didn't arrive in a form the classroom understands.")
     out = {}
     for k, v in sets.items():
@@ -341,30 +348,34 @@ def model_for(q):
     path = leaf(folder, "best.pt" if q.get("which") == "best" else "final.pt")
     if not path:
         raise Oops("That model didn't finish, so there's nobody to talk to yet.")
-    key = ("model", str(path))
-    with lock:
-        if key not in cache:
-            loaded = [k for k in cache if isinstance(k, tuple) and k[0] == "model"]
-            for old in loaded[:max(0, len(loaded) - MAX_MODELS + 1)]:
-                cache.pop(old)                          # keep memory bounded: let the oldest loaded models go
-    m, ck = once(key, lambda: tb.load_ckpt(path, "cpu"))   # CPU: never fights a training run
+    key = ("model", str(path))                       # the caller holds model_lock (Iso V7)
+    if key in cache:
+        cache[key] = cache.pop(key)                     # just used: now the newest
+    else:
+        cache[key] = tb.load_ckpt(path, "cpu")          # CPU: never fights a training run
+        loaded = [k for k in cache if isinstance(k, tuple) and k[0] == "model"]
+        for old in loaded[:max(0, len(loaded) - MAX_MODELS)]:
+            cache.pop(old)                              # keep memory bounded: the least recently used go first
+    m, ck = cache[key]
     data = data_folder(ck["data"]); leaf(data, "tokenizer.json", True)
     return m, tb.load_tok(data.name)
 
 
 def talk(q):
-    m, tok = model_for(q)
     t = min(1.5, max(0.1, number("temperature", q.get("temp", 0.8), float)))
-    a, b = tb.write_text(m, tok, str(q.get("prompt", ""))[:400] or "Once", "cpu", seed=random.randrange(10**6), n=150, temp=t)
+    with model_lock:
+        m, tok = model_for(q)
+        a, b = tb.write_text(m, tok, str(q.get("prompt", ""))[:400] or "Once", "cpu", seed=random.randrange(10**6), n=150, temp=t)
     return dict(prompt=a, text=b)
 
 
 @torch.no_grad()
 def guesses(q):
     """What the model thinks comes next: the only thing it ever really does."""
-    m, tok = model_for(q)
-    ids = ([0] + tok.encode(str(q.get("prompt", ""))[:400]).ids)[-m.c["block_size"]:]
-    p = F.softmax(m(torch.tensor([ids]))[0, -1].float(), dim=-1)
+    with model_lock:
+        m, tok = model_for(q)
+        ids = ([0] + tok.encode(str(q.get("prompt", ""))[:400]).ids)[-m.c["block_size"]:]
+        p = F.softmax(m(torch.tensor([ids]))[0, -1].float(), dim=-1)
     top = torch.topk(p, 8)
     return dict(top=[dict(text="(the end)" if i == 0 else tok.decode([i]), p=v, end=i == 0)
                      for v, i in zip(top.values.tolist(), top.indices.tolist())])
@@ -386,7 +397,7 @@ def save_profile(q):
 
 def names_from(q):
     names = q.get("runs") if q.get("runs") is not None else [q.get("run")]
-    if not isinstance(names, list) or not names:
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
         raise Oops("No runs were named.")
     return list(dict.fromkeys(names))                  # the same run named twice counts once
 
@@ -413,7 +424,8 @@ def delete_runs(q):
         trash_root = home(TRASH)
         moved, failed = [], []
         for f in folders:
-            drop_cached_models(f)
+            with model_lock:                            # order is always lock, then model_lock: never the other way
+                drop_cached_models(f)
             dest = trash_root / f.name
             if os.path.lexists(dest):
                 dest = trash_root / f"{f.name}-{time.strftime('%H%M%S')}"

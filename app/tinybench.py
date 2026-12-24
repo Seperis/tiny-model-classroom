@@ -276,34 +276,30 @@ def write_text(model, tok, prompt, device, seed=7, n=120, temp=0.8):
     return tok.decode(ids[1:start]), tok.decode(ids[start:])
 
 
-def _flat(s):
-    """Spaces and single line breaks count as one space. A blank line (between stories or paragraphs)
-    becomes a wall, \x00, that no match may cross."""
-    return re.sub(r"\s+", " ", re.sub(r"\n[^\S\n]*\n\s*", "\x00", s))
+WORD = re.compile(r"(?:[^\W_]|')+")       # a word: letters, digits and apostrophes
 
 
 def copy_corpus(text):
-    """The training text, ready for longest_copy: flattened, walls padded, a space at each end."""
-    return " " + _flat(text).replace("\x00", " \x00 ") + " "
+    """The training text as words only, ready for longest_copy (Iso V5, 2026-12-24, Jenn approved).
+    A word is letters, digits and apostrophes. Capitals count ("Once" isn't "once"); punctuation and spacing
+    don't ("dog." is the word dog). A blank line ends one stretch of text, and no match may cross it."""
+    parts = re.split(r"\n[^\S\n]*\n", text)
+    return " " + " \x00 ".join(" ".join(WORD.findall(p)) for p in parts) + " "
 
 
 def longest_copy(prompt, new, corpus):
-    """Longest run of words, touching the generated part, that appears word for word in the training
-    text (corpus = copy_corpus(train text)). Long run = reciting. Short run = composing.
-    Iso #11 (2026-12-24): a match must be whole words (space or a wall on each side, so "the ca" no
-    longer matches inside "the cat"), and must sit inside one stretch of text: never across a blank
-    line, which is where one story ends and the next begins."""
-    words, first_new = (prompt + new).split(" "), len(prompt.split(" "))
-
-    def found(phrase):
-        p = _flat(phrase).strip()
-        return bool(p) and "\x00" not in p and f" {p} " in corpus
-
-    best = (0, "")
+    """Longest run of whole words, touching the generated part, that appears word for word in the training
+    text (corpus = copy_corpus(train text)). Long run = reciting. Short run = composing, or just a common
+    phrase. Returns (how many words, that stretch exactly as the model wrote it, where it starts)."""
+    text = prompt + new
+    spans = [m.span() for m in WORD.finditer(text)]
+    words = [text[s:e] for s, e in spans]
+    first_new = next((k for k, (s, e) in enumerate(spans) if e > len(prompt)), len(words))   # first word that's at least partly new
+    best = (0, "", -1)
     for i in range(len(words)):
         j = max(i + best[0] + 1, first_new + 1)
-        while j <= len(words) and found(" ".join(words[i:j])):
-            best = (j - i, " ".join(words[i:j]))
+        while j <= len(words) and f" {' '.join(words[i:j])} " in corpus:
+            best = (j - i, text[spans[i][0]:spans[j - 1][1]], spans[i][0])
             j += 1
     return best
 
@@ -408,9 +404,9 @@ def train_one(a, seed, r):
         copies, quotes = [], []
         for p in PROMPTS:
             q, new = write_text(model, tok, p, device)
-            n, words = longest_copy(q, new, corpus)
+            n, words, at = longest_copy(q, new, corpus)
             copies.append(n)
-            quotes.append(dict(prompt=p, text=q + new, run=n, words=words))
+            quotes.append(dict(prompt=p, text=q + new, run=n, words=words, start=at))
             print(f"\n> {q}{new}\n  (longest word-for-word match with the training text: {n} words: \"{words}\")")
         row = dict(run=run, data=a.data, size=a.size, params=n_params, tag=a.tag, seed=seed,
                    steps=r["steps"], final_dev_loss=round(dl, 5), final_dev_bpc=round(db, 5),
@@ -418,7 +414,9 @@ def train_one(a, seed, r):
                    longest_copy=max(copies), train_seconds=round(secs, 1),
                    changed=json.dumps(changed), init_from=a.init_from or "")
         append(RESULTS, row)
-        (folder / "summary.json").write_text(json.dumps(dict(row, quotes=quotes), indent=2), encoding="utf-8")
+        tmp = folder / "summary.json.tmp"          # whole file at once: the page never reads half a summary (Iso V7)
+        tmp.write_text(json.dumps(dict(row, quotes=quotes), indent=2), encoding="utf-8")
+        os.replace(tmp, folder / "summary.json")
         status = "finished"
         print(f"\nDONE seed {seed}: final {db:.4f} bpc, best {best[0]:.4f} at step {best[1]}, "
               f"{secs:.0f}s of training", flush=True)

@@ -229,6 +229,64 @@ class Settings(unittest.TestCase):
                 c.check_settings(q)
 
 
+class StrictInput(Sandbox):                                 # Iso V7
+    def test_wrong_shapes_refused(self):
+        base = dict(size=next(iter(tb.PRESETS)), data="shakespeare")
+        for bad in ("", 0, False, [], "steps=10"):
+            with self.assertRaises(c.Oops, msg=repr(bad)):
+                c.check_settings(dict(base, set=bad))
+        self.assertEqual(c.check_settings(dict(base, set=None))[2], {})
+        self.assertEqual(c.check_settings(base)[2], {})
+        with self.assertRaises(c.Oops):
+            c.check_settings(dict(base, set={"steps": 10 ** 400}))
+        for runs in ([["x"]], [{"a": 1}], [None], [5]):
+            with self.assertRaises(c.Oops, msg=repr(runs)):
+                c.names_from({"runs": runs})
+
+    def test_model_limit_holds_when_many_ask_at_once(self):   # Iso V7: five at once used to keep five
+        import threading as th
+        made = []
+        def fake_load(path, device):
+            time.sleep(0.2); made.append(path)
+            return object(), {"data": "shakespeare"}
+        old = (tb.load_ckpt, tb.write_text)
+        tb.load_ckpt, tb.write_text = fake_load, (lambda *a, **k: ("p", "t"))
+        try:
+            for k in range(5):
+                (self.make_run(f"m{k}") / "final.pt").write_bytes(b"x")
+            for k in [k for k in c.cache if isinstance(k, tuple) and k[0] == "model"]:
+                c.cache.pop(k)
+            threads = [th.Thread(target=c.talk, args=({"run": f"m{k}"},)) for k in range(5)]
+            [t.start() for t in threads]; [t.join() for t in threads]
+            self.assertEqual(len(made), 5)
+            self.assertLessEqual(len([k for k in c.cache if isinstance(k, tuple) and k[0] == "model"]), c.MAX_MODELS)
+        finally:
+            tb.load_ckpt, tb.write_text = old
+            for k in [k for k in c.cache if isinstance(k, tuple) and k[0] == "model"]:
+                c.cache.pop(k)
+
+
+class CopyMeasure(unittest.TestCase):                       # Iso V5: her table, plus the rules Jenn approved
+    def test_iso_cases(self):
+        for prompt, new, text, want in (
+                ("cat", " dog", "scatter dogmatic", 0),
+                ("cat", " dog", "cat\n\ndog", 1),
+                ("cat ", "dog", "cat dog", 2),
+                ("cat", " dog", "cat dog.", 2),
+                ("cat", " dog", "cat dog", 2),
+                ("cat", " dog\nfish", "cat dog\nfish", 3),
+                ("Once", " upon", "once upon", 1),           # capitals count
+                ("The", " ca", "The cat", 0)):               # half a word is no word
+            n, words, at = tb.longest_copy(prompt, new, tb.copy_corpus(text))
+            self.assertEqual(n, want, f"{prompt!r}+{new!r} in {text!r}: got {n} ({words!r})")
+            if n:
+                self.assertEqual((prompt + new)[at:at + len(words)], words, "the stretch is quoted exactly where it was written")
+
+    def test_must_touch_the_new_part(self):
+        n, words, at = tb.longest_copy("Once upon a time", " zzz", tb.copy_corpus("Once upon a time"))
+        self.assertEqual(n, 0)
+
+
 class Fingerprints(unittest.TestCase):                   # Iso #4: setup must read the real files
     def test_real_dataset_matches(self):
         self.assertEqual(st.check(ROOT / "data" / "shakespeare", st.LOCK["shakespeare"]), [])
