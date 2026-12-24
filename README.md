@@ -19,7 +19,17 @@ You are my target audience if you:
 	- have no idea what happened between it not existing and it existing (possible reasons: prevalence of unexplained scatter-graphs, panic due to someone mentioning linear algebra, 'stochastic' inexplicably paired with far too many nouns)
 	- used straight up Python because people said it was easy and you haven't recovered yet (guess: they didn't tell you the Python version, did they?)
 	- used Jupyter Notebook because people said it was easy and you can't remember anything after clicking Run All (exception: the sound of someone hysterically sobbing)
-- like testing programs of random people; please test until it breaks.  I will be grateful forever.
+- are reading this and realize you want to try and do it.
+- like testing the programs of random people you stumble across on Github; please test this until it breaks.  Please.  I will be grateful forever.
+
+## How it runs
+Tiny Model Classroom runs on your own computer and opens in your regular web browser. To start, simply double-click "Open Classroom.bat".
+- **Your browser:** displays the classroom, workflows, lessons, and training results using HTML, CSS, and JavaScript.
+- **Python:** works behind the scenes to run the classroom and train your model.
+
+Note: A terminal window will open when you start the program and stay open. That is normal. Leave it open. When you're finished training, learning, testing (please?), close the terminal window or press Ctrl-C inside it.  This will stop Tiny Model Classroom. If the classroom's browser tab is still open, you can close it too.
+
+That's it. You don't need to write any code, build any packages, type into a terminal, or start anything separately.
 
 ## Current status (v0.1.0)
 **Works now**
@@ -66,29 +76,46 @@ You are my target audience if you:
 - Setup downloads about 1 GB of stories, plus PyTorch.
 
 ## Installation
-- **Get the classroom:** 
+
+- **Install Python 3.12 (64-bit):**
+  - [Download the Python 3.12.10 Windows installer](https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe)
+  - - Open your Downloads folder (usually: `C:\Users\<your-username>\Downloads`)
+  - Double-click on the executable file python-3.12.10-amd64.exe
+  - A popup window with the title "Install Python 3.12.10 (64-bit)" displays
+  - WAIT
+  - At the bottom of the window, there should be two checkboxes
+	  	- "Use admin privileges when installing py.exe": checked - DO NOT CHANGE THIS
+		- "Add python.exe to PATH": not checked - CHECK THIS
+	- Click "Install Now", located just above midpoint, and finish the installation.
+	 - 
+- **Get Tiny Model Classroom:** 
 	- Download Zip: 
-		- click the green Code button above
-		- choose 'Download ZIP'
-		- navigate to location of zip file
-		- unzip (right-click → Extract All). Don't run anything from inside the ZIP.
-		- move contents of unzipped folder to installation location
-	- Clone: 
+		- Click on the green Code button on this page, just up and to the right of where your eyes are looking...now
+		- Select 'Download ZIP' from the drop down to download the zip file into your default folder for downloads (usually: Downloads)
+		- Go to that folder and verify the zip file is there (name: tiny-model-classroom-main.zip)
+		- Right-click on the zip file and select Extract All.
+		- A pop up window will appear. Click Extract. A new folder will be created (name: tiny-model-classroom-main)
+		- Open the new folder; it will contain another folder with the same name. Rename that folder to TinyModelClassroom
+		- Copy TinyModelClassroom to the location you want to install it/run it.
+		- See "Where to Install" if you're not sure where that should be
+	- Clone Repo: 
 		- in terminal, cd to installation location
 		- git clone https://github.com/Seperis/tiny-model-classroom.git
 	- Where to Install: 
 		- installation drive should have at least 10 GB free
 		- avoid Desktop and Documents folders if your computer syncs them to OneDrive
-		- use a short path (example: C:\TinyModelClassroom)
-		
-- **Install Python:**
-	- website: python.org:
-	- version: 3.12 
-	- tick "Add python.exe to PATH" during installation.
+		- use a short path
+		- if in doubt, default:
+		  	- click on This PC in Windows Explorer
+		  	- click on your C Drive (path: `C:\`)
+		  	- copy TinyModelClassroom to there (final location: `C:\TinyModelClassroom`)
+		- if it won't let you do that,
+		  	- click on Users, then on `<your-username>` (path: `C:\Users\<your-username>`)
+		   	- copy TinyModelClassroom to there (final location: `C:\Users\<your-username>\TinyModelClassroom`)
 
 - **Setup and Run:** 
-	- double-click Setup.bat. It takes 10 to 20 minutes the first time and tells you when it's done.
-	- double-click Open Classroom.bat.
+	- Double-click Setup.bat. Setup usually takes 10–20 minutes and will tell you when it's finished.
+	- Once setup completes successfully, double-click Open Classroom.bat.
 
 ## Usage
 **Starting and stopping**
