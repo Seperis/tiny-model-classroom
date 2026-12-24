@@ -5,7 +5,7 @@ Or:          python tests\\run_all.py           add --yes to skip the question a
 
 What it does, in order:
   1. File and server checks       (under a minute; changes nothing)
-  2. Safety tests                 (seconds; a private classroom in a temporary folder, port 8772)
+  2. Safety tests                 (seconds; a private classroom in a temporary folder, on any free port)
   3. Lesson training test         (about 2 minutes; trains each active lesson once, as "TEST: ...")
   4. Browser self-test            (about 2 minutes; opens the classroom in your browser and clicks through it)
 Then it writes tests\\results\\REPORT-latest.md, plus a dated copy so old reports are kept.

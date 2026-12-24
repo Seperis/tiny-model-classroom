@@ -347,10 +347,10 @@ class Http(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import http.server as hs
-        cls.port = 8772
-        c.PORT = cls.port
         hs.ThreadingHTTPServer.allow_reuse_address = False
-        cls.srv = hs.ThreadingHTTPServer(("127.0.0.1", cls.port), c.Handler)
+        cls.srv = hs.ThreadingHTTPServer(("127.0.0.1", 0), c.Handler)   # any free port: a busy 8772 can't make it fail
+        cls.port = cls.srv.server_address[1]
+        c.PORT = cls.port
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
 
     @classmethod
