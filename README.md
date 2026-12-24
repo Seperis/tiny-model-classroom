@@ -103,4 +103,4 @@ You are my target audience if you:
 - **Tiny Shakespeare:** Andrej Karpathy (char-rnn, 2015). MIT license. Downloaded from Hugging Face [Trelis/tiny-shakespeare](https://huggingface.co/datasets/Trelis/tiny-shakespeare), revision `2225a5674b252d623cfb151ef099d179629c2f49`.
 
 ## AI Assistance
-This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5 and ChatGPT-6.2 Sol. See [docs/AI_Assistance.md](docs/AI_ASSISTANCE.md) for more information.
+This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5, ChatGPT-6.2 Sol, and Gemini Auto (Neon/Helium; routing unconfirmed). See [docs/AI_Assistance.md](docs/AI_ASSISTANCE.md) for more information.
