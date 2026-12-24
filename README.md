@@ -27,9 +27,9 @@ Tiny Model Classroom runs on your own computer and opens in your regular web bro
 - **Your browser:** displays the classroom, workflows, lessons, and training results using HTML, CSS, and JavaScript.
 - **Python:** works behind the scenes to run the classroom and train your model.
 
-Note: A terminal window will open when you start the program and will stay open. That is normal. Leave it open. When you're finished training, learning, testing (please?), close the terminal window or press Ctrl+C inside it, then type Y.  This will stop Tiny Model Classroom. If the classroom's browser tab is still open, you can close it too.
+Note: A terminal window will open when you start the program and will stay open. That is normal. Leave it open. When you're finished training, learning, testing (please?), close the terminal window or click inside it, press **Ctrl+C**, then type **Y**, then press **Enter**.  This will stop Tiny Model Classroom. If the classroom's browser tab is still open, you can close it too.
 
-That's it. You don't need to write any code, build any packages, type into a terminal, or start anything separately.
+That's it. You don't need to write any code, build any packages, type a list of commands into a terminal window, or start anything separately.
 
 ## Current status (v0.1.0)
 **Works now**
@@ -49,6 +49,7 @@ That's it. You don't need to write any code, build any packages, type into a ter
 		- Review and understand results: What happened? (print a finished run's report, or save it as a PDF from your browser's print window)
 - Review your choices: Save your customized model training profiles from Storyteller or Bard in Training lessons
 - Run history: open or delete any past run, and print any finished one
+- Leave a lesson partway through and come back to it later, even after closing the classroom (except during training, which can't be paused yet)
 - Built to work with screen readers and the keyboard
 
 **Coming soon**
@@ -67,8 +68,7 @@ That's it. You don't need to write any code, build any packages, type into a ter
 - Support for Just Watch (auto mode) user-created model training profiles
 - Support for user-provided/user-created model training datasets
 - Support for custom training settings (hyperparameter values)
-- Leave a lesson partway through and come back to it later, even after closing the classroom (except during training, which can't be paused yet)
-- Mac and Linux
+- Support for Mac and Linux
 
 **Good to know**
 - Only one model trains at a time.
@@ -87,7 +87,7 @@ That's it. You don't need to write any code, build any packages, type into a ter
     - "Use admin privileges when installing py.exe": checked. DO NOT CHANGE THIS
     - "Add python.exe to PATH": not checked. CHECK THIS
   - Click "Install Now", located just above midpoint, and finish the installation.
-	 - 
+
 - **Get Tiny Model Classroom:** 
 	- Download Zip: 
 		- Click on the green Code button on this page, just up and to the right of where your eyes are looking...now
@@ -125,7 +125,7 @@ That's it. You don't need to write any code, build any packages, type into a ter
     - the classroom itself, in your default web browser
     - a **terminal window**: a plain window of text, usually black, with **Tiny Model Classroom** in its title bar. You may also hear it called *Command Prompt*, the *command window*, or the *console*; they all mean this window.
 - The terminal window is the classroom's engine, and the browser tab is only its screen. Keep the terminal window open the whole time you're using the classroom. You can minimize it, but don't close it.
-- To stop, close the terminal window (or click into it and press **Ctrl+C**, then **Y**). The browser tab will say the classroom is closed within a few seconds.
+- To stop, close the terminal window (or click into it and press **Ctrl+C**, then type **Y**, then press **Enter**). The browser tab will say the classroom is closed within a few seconds.
 
 **Your first model**
 1. On the Welcome page, choose **Create a Model**.
@@ -141,13 +141,14 @@ That's it. You don't need to write any code, build any packages, type into a ter
 
 **Testing**
 - With the classroom open, double-click `tests\Run Tests.bat` to run the automated tests. They take several minutes and open a test page in your browser. **Keep that tab in front until they finish:** browsers slow down tabs you aren't looking at, and the tests will crawl. Runs named `TEST:` in your Run history come from the tests, and you can delete them. See [tests/README_TESTS.md](tests/README_TESTS.md) for what they check.
+  
 ## Found a bug?
 Please tell me! [Open an issue](https://github.com/Seperis/tiny-model-classroom/issues) and include:
 - what you were doing
 - what you expected to happen
 - what happened instead
 - a screenshot, if you can
-- 
+  
 ## Who can talk to the classroom
 The classroom only listens to this computer, and it refuses requests from websites, so a page you visit can't start, stop or delete anything. Programs running on your computer can still reach it, the same way they can reach your files, so this isn't a lock against software you've installed.
 
