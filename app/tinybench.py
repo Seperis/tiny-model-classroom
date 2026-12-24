@@ -22,14 +22,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 VERSION = "0.1"
-HERE = pathlib.Path(__file__).resolve().parent
-DATA, RUNS = HERE / "data", HERE / "runs"
-RESULTS, TESTLOG = HERE / "results.csv", HERE / "test_ledger.csv"
+HERE = pathlib.Path(__file__).resolve().parent      # app/, where the code lives
+ROOT = HERE.parent                                   # the classroom's top folder, where your things are kept
+DATA, RUNS = ROOT / "data", ROOT / "runs"
+RESULTS, TESTLOG = ROOT / "results.csv", ROOT / "test_ledger.csv"
 from run_logger import RunLogger          # the classroom's own copy, next to this file
 
 # Where Hugging Face downloads go (2026-12-24). Normally Hugging Face's own default folder. To use another one,
 # put {"hf_cache": "D:\\somewhere"} in local_settings.json next to this file. That file is never uploaded.
-_LOCAL = HERE / "local_settings.json"
+_LOCAL = ROOT / "local_settings.json"
 HF_CACHE = json.loads(_LOCAL.read_text(encoding="utf-8")).get("hf_cache") if _LOCAL.exists() else None
 # The exact TinyStories the classroom was built and tested with. Pinned, so everyone gets the same stories.
 TINYSTORIES_REPO, TINYSTORIES_REV = "roneneldan/TinyStories", "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64"

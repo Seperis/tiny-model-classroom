@@ -2,9 +2,9 @@
 
 Setup.bat runs this for you after installing Python packages. You can also run it yourself:
 
-    .venv\\Scripts\\python.exe setup.py             build any missing datasets, then check all of them
-    .venv\\Scripts\\python.exe setup.py --check     only check the ones you have
-    .venv\\Scripts\\python.exe setup.py --as zz-    build fresh copies named zz-storytime etc. (for testing setup itself)
+    .venv\\Scripts\\python.exe setup\\setup.py       build any missing datasets, then check all of them
+    .venv\\Scripts\\python.exe setup\\setup.py --check only check the ones you have
+    .venv\\Scripts\\python.exe setup\\setup.py --as zz- build fresh copies named zz-storytime etc. (for testing setup itself)
 
 Each dataset is built from Hugging Face at a pinned version, then its fingerprint (SHA-256) is compared with
 datasets.lock.json: the exact data the classroom was tested with. A match means your classroom is the same
@@ -13,8 +13,9 @@ classroom, byte for byte. A mismatch is reported plainly and nothing is trusted 
 import json, pathlib, subprocess, sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-HERE = pathlib.Path(__file__).resolve().parent
-DATA = HERE / "data"
+HERE = pathlib.Path(__file__).resolve().parent      # setup/
+ROOT = HERE.parent
+DATA = ROOT / "data"
 LOCK = json.loads((HERE / "datasets.lock.json").read_text(encoding="utf-8"))["datasets"]
 
 
@@ -49,7 +50,7 @@ def main():
             print(f"Building {name}" + (f" as {target}" if prefix else "") + ("... (this one downloads about 1 GB of stories the first time, so it can take a while)" if name == "storytime" else "..."), flush=True)
             args = [a.replace("storytime", prefix + "storytime") if prev == "--tokenizer-from" else a
                     for prev, a in zip([""] + want["prep"], want["prep"])]
-            r = subprocess.run([sys.executable, str(HERE / "tinybench.py"), "prep", "--name", target, *args], cwd=HERE)
+            r = subprocess.run([sys.executable, str(ROOT / "app" / "tinybench.py"), "prep", "--name", target, *args], cwd=ROOT)
             if r.returncode:
                 print(f"  Building {name} failed. The messages above say why.\n"); ok = False; continue
         bad = check(folder, want)

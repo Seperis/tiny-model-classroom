@@ -47,7 +47,7 @@ if errorlevel 1 goto failed
 
 echo.
 echo Step 3 of 3: downloading and building the datasets, then checking them...
-"%V%" setup.py
+"%V%" setup\setup.py
 if errorlevel 1 goto failed
 echo.
 echo Setup is finished. Double-click Open Classroom.bat to start.

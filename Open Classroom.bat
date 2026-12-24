@@ -7,7 +7,7 @@ if exist "%~dp0.venv\Scripts\python.exe" set "V=%~dp0.venv\Scripts\python.exe"
 if not defined V if exist "%~dp0..\.venv\Scripts\python.exe" set "V=%~dp0..\.venv\Scripts\python.exe"
 if not defined V goto nosetup
 if not exist "data\storytime\manifest.json" goto nosetup
-"%V%" classroom.py
+"%V%" app\classroom.py
 pause
 exit /b
 

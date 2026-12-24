@@ -12,7 +12,7 @@ so they're easy to spot in Run history.
 import json, time, urllib.request, pathlib, sys
 sys.stdout.reconfigure(encoding="utf-8")
 
-BASE = "http://127.0.0.1:8770/api/"
+BASE = __import__("os").environ.get("TMC_URL", "http://127.0.0.1:8770") + "/api/"
 OFF = {"bigger-brain", "longer-practice", "hard-book"}      # lessons switched off in this version
 LOG = pathlib.Path(__file__).with_name("results") / "lessons-latest.txt"; LOG.parent.mkdir(exist_ok=True)
 LIMIT = 45 * 60                                              # give up on one lesson after 45 minutes

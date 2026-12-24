@@ -15,9 +15,10 @@ sys.stdout.reconfigure(encoding="utf-8")
 HERE = pathlib.Path(__file__).resolve().parent.parent
 OUT = HERE / "tests" / "results"; OUT.mkdir(parents=True, exist_ok=True)
 LOG = OUT / "files-latest.txt"
-BASE = "http://127.0.0.1:8770"
-html = (HERE / "classroom.html").read_text(encoding="utf-8")
-css = (HERE / "classroom.css").read_text(encoding="utf-8")
+BASE = __import__("os").environ.get("TMC_URL", "http://127.0.0.1:8770")   # TMC_URL lets the tests point at another copy
+APP = HERE / "app"
+html = (APP / "classroom.html").read_text(encoding="utf-8")
+css = (APP / "classroom.css").read_text(encoding="utf-8")
 script = html[html.find("<script>") + 8: html.rfind("</script>")]
 rows = []
 
@@ -54,7 +55,7 @@ if cmd:
     pathlib.Path(f.name).unlink()
 else:
     check("page code has no syntax errors", None, "needs Node.js")
-r = subprocess.run([sys.executable, "-m", "py_compile", str(HERE / "classroom.py"), str(HERE / "tinybench.py")], capture_output=True, text=True)
+r = subprocess.run([sys.executable, "-m", "py_compile", str(APP / "classroom.py"), str(APP / "tinybench.py"), str(HERE / "setup" / "setup.py")], capture_output=True, text=True)
 check("server code has no syntax errors", r.returncode == 0, r.stderr.strip()[-200:])
 steps = re.search(r"const STEPS=\[(.*?)\];", script)
 QUOTED = r"'(?:[^'\\]|\\.)*'"
@@ -64,7 +65,7 @@ check("sidebar step list found", bool(steps), f"{len(re.findall(QUOTED, steps.gr
 section("Stylesheet")
 cmd = node_tool("npx", "-y", "csstree-validator")
 if cmd:
-    r = subprocess.run(cmd + [str(HERE / "classroom.css")], capture_output=True, text=True, shell=sys.platform == "win32")
+    r = subprocess.run(cmd + [str(APP / "classroom.css")], capture_output=True, text=True, shell=sys.platform == "win32")
     out = (r.stdout + r.stderr).strip()
     check("CSS is valid (csstree-validator)", r.returncode == 0 and not out, out[:300])
 else:
@@ -118,7 +119,7 @@ check("the slide-out badge is silent for screen readers", re.search(r'content:"[
 # ---------------------------------------------------------------- lessons
 section("Lessons file")
 try:
-    prof = json.loads((HERE / "profiles.json").read_text(encoding="utf-8"))
+    prof = json.loads((APP / "profiles.json").read_text(encoding="utf-8"))
     check("lessons file is valid", True, f"{len(prof)} lessons")
     ids = {p["id"]: p for p in prof}
     check("First Look is locked", ids.get("first-look", {}).get("locked") is True)
@@ -128,7 +129,7 @@ try:
 except Exception as e:
     check("lessons file is valid", False, e)
 check("switches set for this version", "const DOORS_ON=false" in script and "const ALLOW_OWN=false" in script)
-for f in ("tests/selftest.js", "requirements.txt", "datasets.lock.json", "LICENSE"):
+for f in ("tests/selftest.js", "requirements.txt", "setup/datasets.lock.json", "LICENSE", "README.md", "Setup.bat", "Open Classroom.bat"):
     check(f"{f} is present", (HERE / f).exists())
 
 # ---------------------------------------------------------------- server

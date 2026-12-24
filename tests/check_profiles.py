@@ -1,7 +1,7 @@
 """Runs every built-in profile once, to check that each lesson really shows what it promises."""
 import json, pathlib, subprocess, sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-here = pathlib.Path(__file__).parent
+here = pathlib.Path(__file__).resolve().parents[1] / "app"      # the classroom's code folder
 for p in json.loads((here / "profiles.json").read_text(encoding="utf-8")):
     if len(sys.argv) > 1 and p["id"] not in sys.argv[1:]:
         continue

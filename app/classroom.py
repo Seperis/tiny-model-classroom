@@ -12,9 +12,9 @@ import torch
 import torch.nn.functional as F
 import tinybench as tb
 
-HERE, PORT = tb.HERE, 8770
+HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
 SERVER_VERSION = 3   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
-MINE = HERE / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
+MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 SAFE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
 job = {"proc": None, "run": None}
 lock = threading.Lock()
@@ -64,7 +64,7 @@ def state(_):
         runs.append(dict(run=p.parent.name, lesson=read(p), summary=read(s) if s.exists() else None))
     return dict(datasets=datasets(), profiles=profiles(), sizes=tb.PRESETS, recipe=tb.RECIPE,
                 speed=speed, runs=runs, running=running(), gpu=torch.cuda.is_available(),
-                server_version=SERVER_VERSION, base_dir=str(HERE), save_dir=str(MINE.parent), runs_dir=str(tb.RUNS), data_dir=str(tb.DATA), can_recycle=recycle_bin())   # where everything is kept, shown in the sidebar
+                server_version=SERVER_VERSION, base_dir=str(ROOT), save_dir=str(MINE.parent), runs_dir=str(tb.RUNS), data_dir=str(tb.DATA), can_recycle=recycle_bin())   # where everything is kept, shown in the sidebar
 
 
 def peek(q):
@@ -252,7 +252,7 @@ def open_folder(q):
     """Open one of the classroom's own places in File Explorer (2026-12-24). A web page isn't allowed to
     link straight to a folder on your computer, so the page asks the classroom to open it instead.
     Only these fixed places can be opened, never a path the page sends."""
-    places = dict(base=HERE, runs=tb.RUNS, data=tb.DATA, profiles=MINE.parent, profiles_file=MINE)
+    places = dict(base=ROOT, runs=tb.RUNS, data=tb.DATA, profiles=MINE.parent, profiles_file=MINE)
     what = q.get("which")
     if what not in places:
         raise Oops("That isn't one of the classroom's folders.")
@@ -279,7 +279,7 @@ def ping(_):
 
 def selftest_save(q):
     """Where the browser self-test leaves its report (tests/results/browser-latest.txt)."""
-    out = HERE / "tests" / "results"
+    out = ROOT / "tests" / "results"
     out.mkdir(parents=True, exist_ok=True)
     (out / "browser-latest.txt").write_text(str(q.get("text", ""))[:200_000], encoding="utf-8")
     return dict(ok=True)
@@ -305,7 +305,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.ours() and self.path.split("?")[0] == "/classroom.css":   # the stylesheet, in its own file since 2026-12-24
             return self.reply(200, (HERE / "classroom.css").read_bytes(), "text/css; charset=utf-8")
         if self.ours() and self.path.split("?")[0] == "/selftest.js":   # the browser self-test, loaded only with ?selftest
-            return self.reply(200, (HERE / "tests" / "selftest.js").read_bytes(), "text/javascript; charset=utf-8")
+            return self.reply(200, (ROOT / "tests" / "selftest.js").read_bytes(), "text/javascript; charset=utf-8")
         if self.ours() and self.path.split("?")[0] == "/before" and (HERE / "classroom.before.html").exists():   # only on the computer that keeps the old copy   # how the classroom looked before the 2026-12-23 design session
             return self.reply(200, (HERE / "classroom.before.html").read_bytes(), "text/html; charset=utf-8")
         if self.ours() and self.path.split("?")[0] == "/":

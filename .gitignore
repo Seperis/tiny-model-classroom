@@ -30,3 +30,6 @@ local_settings.json
 # Old design copies: kept on this computer, not part of the release
 classroom.before.html
 classroom.future-own-number.html
+
+# Backups and old copies kept on this computer only
+_backups/

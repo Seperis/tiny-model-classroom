@@ -25,11 +25,11 @@ The report is **tests\results\REPORT-latest.md**. Every run also leaves a dated 
 
 ## Running one set on its own
 
-From the `tinybench` folder, using the classroom's Python:
+From the classroom's top folder, using the classroom's Python:
 
 ```
-..\.venv\Scripts\python.exe tests\check_files.py
-..\.venv\Scripts\python.exe tests\test_lessons.py
+.venv\Scripts\python.exe tests\check_files.py
+.venv\Scripts\python.exe tests\test_lessons.py
 ```
 
 For the browser self-test alone, open **http://127.0.0.1:8770/?selftest** in your browser.
@@ -47,3 +47,13 @@ For the browser self-test alone, open **http://127.0.0.1:8770/?selftest** in you
 - **A rule about the files** (a word to ban, a new style rule): add a `check("what it checks", condition, "detail")` line to `check_files.py`, in the section it belongs to.
 - **Something you'd see on a page**: add a `check(...)` line to `selftest.js`, in the section it belongs to. The page's own functions (`go`, `choose`, `api`, `STEPS`) are all available there.
 - Name each check as a plain statement of what should be true, like *"every graphic has alt text"*, so a FAIL reads as the problem.
+
+## One more tool: check_profiles.py
+
+Trains **every** lesson in `app\profiles.json` once, all nine, including the switched-off and Broken on Purpose ones, straight through the training engine, and prints what each one wrote. Nothing passes or fails automatically: you read the output and judge whether each lesson shows what it promises. Use it before switching a lesson on. It takes much longer than the other tests.
+
+```n.venv\Scripts\python.exe tests\check_profiles.py              every lesson
+.venv\Scripts\python.exe tests\check_profiles.py too-fast     just one, by its id
+```
+
+To point any test at a second copy of the classroom, set `TMC_URL` first, e.g. `set TMC_URL=http://127.0.0.1:8771`.
