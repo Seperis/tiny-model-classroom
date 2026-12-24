@@ -24,46 +24,70 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
+def linked(p):
+    """A symbolic link, a Windows junction or any other reparse point (Iso R2-1). The same test the engine uses."""
+    import os, stat
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def readable(p, what, bad, plural=False):
+    """The bytes of a dataset file, or None with the problem added to `bad`: a link, a missing file, or one that
+    can't be read (no permission, locked by another program) is a plain problem, never a crash (Iso R2-1, R2-5)."""
+    if linked(p):
+        bad.append(f"{what} {'are' if plural else 'is'} a link to somewhere else, so {'they weren' if plural else 'it wasn'}'t trusted")
+        return None
+    if not p.is_file():
+        bad.append(f"{what} {'are' if plural else 'is'} missing")
+        return None
+    try:
+        return p.read_bytes()
+    except OSError as e:
+        bad.append(f"{what} can't be read ({type(e).__name__})")
+        return None
+
+
 def check(folder, want):
     """Compare one built dataset with the fingerprints in datasets.lock.json, by reading the files themselves:
     every token array, every split's text and the tokenizer. The manifest is only a label: its fingerprints and
     the numbers the classroom uses from it (vocabulary size, documents, tokens, characters) must agree with the
     files and the lock, but it's never trusted on its own (Iso #4, V3). Returns a list of problems (empty = match).
     Never raises on a damaged file: every odd shape becomes a plain problem instead."""
+    import io
     import numpy as np
+    if linked(folder):
+        return ["the dataset folder is a link to somewhere else, so it wasn't trusted"]
     if not (folder / "manifest.json").exists():
         return ["not built"]
     bad = []
     tok = folder / "tokenizer.json"
     vocab = None
-    if not tok.is_file():
-        bad.append("tokenizer is missing")
-    elif sha(tok.read_bytes()) != want["tokenizer_sha256"]:
+    raw_tok = readable(tok, "tokenizer", bad)
+    if raw_tok is not None and sha(raw_tok) != want["tokenizer_sha256"]:
         bad.append("tokenizer differs")
-    else:
+    elif raw_tok is not None:
         try:
             from tokenizers import Tokenizer
-            vocab = Tokenizer.from_file(str(tok)).get_vocab_size()
+            vocab = Tokenizer.from_str(raw_tok.decode("utf-8")).get_vocab_size()   # the very bytes that were checked
         except Exception:
             bad.append("tokenizer can't be read")
     chars = {}
     for split, w in want["splits"].items():
-        arr_path, txt_path = folder / f"{split}.npy", folder / f"{split}.txt"
-        if not arr_path.is_file():
-            bad.append(f"{split} tokens are missing")
-        else:
+        raw_arr = readable(folder / f"{split}.npy", f"{split} tokens", bad, plural=True)
+        if raw_arr is not None:
             try:
-                arr = np.load(arr_path, allow_pickle=False)
+                arr = np.load(io.BytesIO(raw_arr), allow_pickle=False)
                 if arr.dtype != np.uint16 or arr.ndim != 1:
                     bad.append(f"{split} tokens have the wrong shape ({arr.dtype}, {arr.ndim} dimensions; expected uint16, 1)")
                 elif len(arr) != w["tokens"] or sha(arr.tobytes()) != w["sha256"]:
                     bad.append(f"{split} tokens differ ({len(arr)} tokens; expected {w['tokens']})")
             except Exception:
                 bad.append(f"{split} tokens can't be read")
-        if not txt_path.is_file():
-            bad.append(f"{split} text is missing")
-        else:
-            raw_text = txt_path.read_bytes()
+        raw_text = readable(folder / f"{split}.txt", f"{split} text", bad)
+        if raw_text is not None:
             if "text_sha256" in w and sha(raw_text) != w["text_sha256"]:
                 bad.append(f"{split} text differs")
             else:
@@ -72,9 +96,12 @@ def check(folder, want):
                 except UnicodeDecodeError:
                     bad.append(f"{split} text can't be read")
     try:
-        m = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        raw_m = readable(folder / "manifest.json", "its manifest", bad)
+        m = json.loads(raw_m.decode("utf-8")) if raw_m is not None else None
         splits = m.get("splits") if isinstance(m, dict) else None
-        if not isinstance(splits, dict) or not all(isinstance(splits.get(s_), dict) for s_ in want["splits"]):
+        if raw_m is None:
+            pass                                       # already reported: missing, a link, or unreadable
+        elif not isinstance(splits, dict) or not all(isinstance(splits.get(s_), dict) for s_ in want["splits"]):
             bad.append("its manifest is the wrong shape")
         else:
             wrong = [k for k, ok in (

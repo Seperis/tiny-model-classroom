@@ -14,7 +14,7 @@ Why bits per character (bpc)? Raw loss is "per token", so it changes when the
 tokenizer changes. bpc divides the same total by the characters in the text, so
 models with different tokenizers can be compared on the same text. Lower is better.
 """
-import argparse, csv, hashlib, json, math, os, pathlib, random, re, shutil, sys, time
+import argparse, csv, hashlib, json, math, os, pathlib, random, re, shutil, stat, sys, tempfile, time
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")   # needed for repeatable GPU math
 import numpy as np
 import torch
@@ -55,6 +55,49 @@ PROMPTS = ["Once upon a time, there was a little dog",
 # only. It can NOT recognise untagged step-by-step reasoning, so still read samples.
 TRACE_MARKS = ["<think>", "</think>", "<|begin_of_thought|>", "<reasoning>",
                "<scratchpad>", "[THINK]"]
+
+
+def atomic_write(path, write):
+    """Write a whole file at once: readers see the old version or the new one, never half of one. The temporary
+    file gets a fresh, unguessable name made only for this write, in the same folder, and is closed before it
+    replaces the real one (Windows needs that). A link planted under a predictable temporary name can't
+    redirect the write (Iso R2-2). `write` is given the open file, in binary. The classroom and setup use this too."""
+    path = pathlib.Path(path)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            write(f)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def leads_elsewhere(p):
+    """A symbolic link, a Windows junction or any other reparse point: something that leads somewhere else."""
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def plain_file(path):
+    """A dataset file the engine is about to read, checked (Iso R2-1): a real file, not a link, junction or other
+    reparse point, in a folder that isn't one either, really sitting in that folder. Returns the path, or raises
+    OSError with a plain explanation. Hard links aren't links in this sense (Jenn's decision): they are the file."""
+    path = pathlib.Path(path)
+    for p in (path.parent, path):
+        if leads_elsewhere(p):
+            raise OSError(f"{p} is a link to somewhere else, so it wasn't used.")
+    if not path.is_file():
+        raise OSError(f"{path} is missing.")
+    if path.resolve().parent != path.parent.resolve():
+        raise OSError(f"{path} leads outside its folder, so it wasn't used.")
+    return path
 
 
 def sha(b):
@@ -224,8 +267,11 @@ def cmd_prep(a):
 
 
 def load_split(name, split, device):
-    man = json.loads((DATA / name / "manifest.json").read_text(encoding="utf-8"))
-    arr = np.load(DATA / name / f"{split}.npy")
+    try:                                       # only real files in the dataset's own folder (Iso R2-1)
+        man = json.loads(plain_file(DATA / name / "manifest.json").read_text(encoding="utf-8"))
+        arr = np.load(plain_file(DATA / name / f"{split}.npy"), allow_pickle=False)
+    except OSError as e:
+        die(f"{name}/{split} can't be used: {e}")
     if sha(arr.tobytes()) != man["splits"][split]["sha256"]:
         die(f"{name}/{split} no longer matches its manifest. Someone thawed it.")
     return torch.from_numpy(arr.astype(np.int64)).to(device), man
@@ -233,7 +279,7 @@ def load_split(name, split, device):
 
 def load_tok(name):
     from tokenizers import Tokenizer
-    return Tokenizer.from_file(str(DATA / name / "tokenizer.json"))
+    return Tokenizer.from_file(str(plain_file(DATA / name / "tokenizer.json")))   # never through a link (Iso R2-1)
 
 
 # ------------------------------------------------------------- measuring
@@ -352,11 +398,10 @@ def train_one(a, seed, r):
     print(f"\n== {run}: {n_params:,} parameters. A clueless model scores "
           f"{math.log(c['vocab']):.2f} = ln({c['vocab']}).", flush=True)
 
-    def save(name, step, bpc):
-        tmp = folder / (name + ".tmp")
-        torch.save(dict(model=model.state_dict(), optimizer=opt.state_dict(), cfg=c, step=step,
-                        dev_bpc=bpc, data=a.data, tokenizer_sha256=man["tokenizer_sha256"]), tmp)
-        os.replace(tmp, folder / name)       # a crash mid-save can't ruin a good file
+    def save(name, step, bpc):               # all at once: a crash mid-save can't ruin a good file
+        atomic_write(folder / name, lambda f: torch.save(dict(
+            model=model.state_dict(), optimizer=opt.state_dict(), cfg=c, step=step,
+            dev_bpc=bpc, data=a.data, tokenizer_sha256=man["tokenizer_sha256"]), f))
 
     # train is graded on a slice the size of dev, dropout off, so the two are comparable
     peek = train[:len(dev)]
@@ -400,7 +445,7 @@ def train_one(a, seed, r):
                 log.step(i, loss=loss.item(), lr=lr, grad_norm=gn.item(), tokens_seen=(i + 1) * B * T)
         secs = time.time() - t0 - paused
         save("final.pt", r["steps"], db)
-        corpus = copy_corpus((DATA / a.data / "train.txt").read_text(encoding="utf-8"))
+        corpus = copy_corpus(plain_file(DATA / a.data / "train.txt").read_text(encoding="utf-8"))
         copies, quotes = [], []
         for p in PROMPTS:
             q, new = write_text(model, tok, p, device)
@@ -414,9 +459,8 @@ def train_one(a, seed, r):
                    longest_copy=max(copies), train_seconds=round(secs, 1),
                    changed=json.dumps(changed), init_from=a.init_from or "")
         append(RESULTS, row)
-        tmp = folder / "summary.json.tmp"          # whole file at once: the page never reads half a summary (Iso V7)
-        tmp.write_text(json.dumps(dict(row, quotes=quotes), indent=2), encoding="utf-8")
-        os.replace(tmp, folder / "summary.json")
+        summary = json.dumps(dict(row, quotes=quotes), indent=2).encode("utf-8")
+        atomic_write(folder / "summary.json", lambda f: f.write(summary))   # whole file at once: never half a summary (Iso V7)
         status = "finished"
         print(f"\nDONE seed {seed}: final {db:.4f} bpc, best {best[0]:.4f} at step {best[1]}, "
               f"{secs:.0f}s of training", flush=True)

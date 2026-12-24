@@ -99,6 +99,16 @@ class Containment(Sandbox):
             self.skipTest("this computer doesn't allow file links without Developer Mode")
         with self.assertRaises(c.Oops):
             c.run_info({"run": "good-looking"})
+        # Iso R2-1, same kind of link, in a dataset: the engine, the classroom's tokenizer and setup all refuse it
+        ds = self.tmp / "data" / "linked-ds"; ds.mkdir(parents=True)
+        (ds / "tokenizer.json").symlink_to(outside / "secret.jsonl")
+        with self.assertRaises(OSError):
+            tb.plain_file(ds / "tokenizer.json")
+        (ds / "manifest.json").write_text("{}", encoding="utf-8")
+        old = tb.DATA; tb.DATA = self.tmp / "data"; self.addCleanup(setattr, tb, "DATA", old)
+        with self.assertRaises(c.Oops):
+            c.tokenizer(c.data_folder("linked-ds"))
+        self.assertIn("tokenizer is a link to somewhere else, so it wasn't trusted", st.check(ds, st.LOCK["storytime"]))
 
     def test_linked_runs_folder_refused(self):            # Iso V1: the runs folder itself leads elsewhere
         real = self.tmp / "elsewhere-runs"; real.mkdir(); self.make_run("r9", where=real)
@@ -115,6 +125,53 @@ class Containment(Sandbox):
         self._link(tb.RUNS / "alias-run", tb.RUNS / "real-run")
         with self.assertRaises(c.Oops):
             c.run_folder("alias-run")
+
+
+class LinkedDatasets(Sandbox):
+    """Iso R2-1 and R2-5 (round 3): dataset files are read only from real files in real folders, and a file that
+    can't be read is a plain problem, never a crash. Folder links (junctions) need no special permission on Windows."""
+
+    def test_R2_1_a_dataset_folder_that_leads_elsewhere_is_refused(self):
+        real = self.tmp / "elsewhere-ds"; real.mkdir()
+        for n in ("tokenizer.json", "manifest.json", "train.npy", "train.txt"):
+            (real / n).write_text("{}", encoding="utf-8")
+        (self.tmp / "data").mkdir(); link = self.tmp / "data" / "sneaky-ds"
+        Containment._link(self, link, real)
+        for n in ("tokenizer.json", "manifest.json", "train.npy", "train.txt"):
+            with self.assertRaises(OSError, msg=n):
+                tb.plain_file(link / n)
+        self.assertEqual(st.check(link, st.LOCK["storytime"]), ["the dataset folder is a link to somewhere else, so it wasn't trusted"])
+        self.assertEqual(tb.plain_file(real / "train.txt"), real / "train.txt")   # the real folder itself is fine
+
+    def test_R2_5_an_unreadable_file_is_a_problem_not_a_crash(self):
+        f = self.tmp / "tokenizer.json"; f.write_text("{}", encoding="utf-8")
+        real = pathlib.Path.read_bytes
+        def locked(self_):
+            if self_.name == "tokenizer.json":
+                raise PermissionError("pretend another program has it locked")
+            return real(self_)
+        self.addCleanup(setattr, pathlib.Path, "read_bytes", real); pathlib.Path.read_bytes = locked
+        bad = []
+        self.assertIsNone(st.readable(f, "tokenizer", bad))
+        self.assertEqual(bad, ["tokenizer can't be read (PermissionError)"])
+
+
+class Runner(unittest.TestCase):
+    """Iso R2-3 (round 3): the test runner's report never calls a part PASS when something in it was skipped."""
+
+    def test_R2_3_skips_are_counted_never_passed(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("run_all", ROOT / "tests" / "run_all.py")
+        ra = importlib.util.module_from_spec(spec); spec.loader.exec_module(ra)
+        self.assertEqual(ra.unittest_skips("t (x) ... skipped \"doesn't work here\"\n\nOK (skipped=1)\n"), ["doesn't work here"])
+        self.assertEqual(ra.unittest_skips("t (x) ... skipped 'no tool'\nOK (skipped=1)"), ["no tool"])
+        self.assertEqual(ra.unittest_skips("OK (skipped=2)"), ["no reason given", "no reason given"])
+        self.assertEqual(ra.unittest_skips("Ran 3 tests\n\nOK\n"), [])
+        ra.read = lambda name: "File and server checks: 30 pass, 0 fail, 2 skipped\n\n  SKIP ..."
+        self.assertEqual(ra.files_skipped(), 2)
+        ra.read = lambda name: "File and server checks: 37 pass, 0 fail, 0 skipped"
+        self.assertEqual(ra.files_skipped(), 0)
+        self.assertEqual(ra.label(None), "INCOMPLETE")
 
 
 class Trash(Sandbox):
@@ -430,15 +487,18 @@ class LessonStatuses(Sandbox):
         return c.status_of(c.run_folder(L["id"]))
     def current(self):
         return c.state({})["lesson"]
-    def in_progress(self, pid="storyteller"):
-        return self.save(self.new(pid), to="In Progress", page=6)
-    def training(self):
-        L = self.in_progress()
+    def in_progress(self, pid="storyteller"):          # reach Choose a size, then Continue (A2)
+        L = self.save(self.new(pid), page=5)
+        return self.save(L, to="In Progress", action="continue", page=6)
+    def training(self):                                # reach Make a guess, then Start training (A5)
+        L = self.save(self.in_progress(), page=9)
         return c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise")))["lesson"]
     def finish(self, L):
         (c.run_folder(L["id"]) / "summary.json").write_text("{}", encoding="utf-8"); c.job["proc"].code = 0
-    def wrapping(self):
-        L = self.training(); self.finish(L); return self.save(L, to="Wrapping Up", page=11)
+    def wrapping(self):                                # Continue on Watch it learn (A12)
+        L = self.training(); self.finish(L); return self.save(L, to="Wrapping Up", action="continue", page=11)
+    def complete(self, L):                             # reach Talk to it, then Continue (A16, A18)
+        return self.save(self.save(L, page=12), to="Complete", action="continue")
     def refused(self, call):
         with self.assertRaises(c.Oops):
             call()
@@ -483,10 +543,12 @@ class LessonStatuses(Sandbox):
         self.assertEqual((L["status"], L["reason"], self.current()), ("Canceled", "start_over", None))
 
     def test_A9_A10_back_from_paused_is_what_it_was(self):
-        for get, was in ((self.new, "Started"), (self.in_progress, "In Progress")):
+        # Coming back by an earlier page keeps the last page reached (Jenn, 17:39): Started had reached Meet the data,
+        # so page 3 is new ground; In Progress had reached Choose the settings, so rereading page 3 doesn't move it back.
+        for get, was, place in ((self.new, "Started", 3), (self.in_progress, "In Progress", 6)):
             self.clear()
             L = self.save(self.save(get(), to="Paused"), to=was, page=3)
-            self.assertEqual((L["status"], L["paused_from"], L["page"]), (was, None, 3))
+            self.assertEqual((L["status"], L["paused_from"], L["page"]), (was, None, place))
 
     def test_A12_continue_after_training(self):
         self.assertEqual(self.wrapping()["status"], "Wrapping Up")
@@ -511,11 +573,11 @@ class LessonStatuses(Sandbox):
         self.assertEqual(self.status(L)["reason"], "closed")
 
     def test_A16_A17_A18_finishing(self):
-        L = self.save(self.wrapping(), to="Complete")
+        L = self.complete(self.wrapping())
         self.assertEqual((L["status"], self.current()), ("Complete", None))
         L = self.save(self.wrapping(), to="Not Complete")
         self.assertEqual(self.current()["status"], "Not Complete")
-        self.assertEqual(self.save(L, to="Complete")["status"], "Complete")
+        self.assertEqual(self.complete(L)["status"], "Complete")
 
     # ---- B. changes that must not happen ----
     def test_B1_no_training_from_started(self):
@@ -561,7 +623,7 @@ class LessonStatuses(Sandbox):
         L = self.save(self.in_progress(), to="Canceled")
         for kw in (dict(to="In Progress"), dict(page=3), dict(choices=self.choices(L))):
             self.refused(lambda: self.save(L, **kw))
-        done = self.save(self.wrapping(), to="Complete")
+        done = self.complete(self.wrapping())
         self.refused(lambda: self.save(done, to="Not Complete"))
 
     def test_B12_choices_locked_from_in_training_on(self):
@@ -608,9 +670,121 @@ class LessonStatuses(Sandbox):
 
     def test_pages_are_checked(self):
         L = self.new()
-        for pg in (1, 13, True, "3", 2.5, None):
+        for pg in (1, 13, True, "3", 2.5, None, 6, 9):     # 6 and 9: past Choose a size while Started (B1)
             self.refused(lambda: self.save(L, page=pg))
         self.assertEqual(self.save(L, page=5)["page"], 5)
+        self.refused(lambda: self.save(L, action="sideways"))
+
+    # ---- Iso's round 3 (2026-12-24): each test reproduces her finding and checks it can't happen any more ----
+    def test_R3_1_B1_started_cannot_save_a_later_page(self):          # her first probe: page 9 while Started
+        L = self.new("storyteller")
+        self.refused(lambda: self.save(L, page=9))
+        self.assertEqual((self.status(L)["status"], c.reach(self.status(L))), ("Started", 2))
+
+    def test_R3_1_A2_only_continue_from_choose_a_size(self):
+        L = self.new()
+        self.refused(lambda: self.save(L, to="In Progress", page=6))                      # no Continue: the sidebar, a stale tab
+        self.refused(lambda: self.save(L, to="In Progress", action="continue", page=6))   # Continue, but Choose a size never reached
+        L = self.save(L, page=5)
+        self.assertEqual(self.save(L, to="In Progress", action="continue", page=6)["status"], "In Progress")
+
+    def test_R3_1_A12_A16_A18_need_continue(self):
+        L = self.training(); self.finish(L)
+        self.refused(lambda: self.save(L, to="Wrapping Up", page=11))
+        L = self.save(L, to="Wrapping Up", action="continue", page=11)
+        self.refused(lambda: self.save(L, to="Complete", action="continue"))    # Talk to it never reached
+        self.refused(lambda: self.save(self.save(L, page=12), to="Complete"))   # reached, but no Continue
+        self.assertEqual(self.save(L, to="Complete", action="continue")["status"], "Complete")
+
+    def test_R3_1_B18_E1_a_stale_page_never_moves_your_place(self):     # her second probe: page 3 during training
+        L = self.training()
+        self.assertEqual(self.save(L, page=3)["page"], 10)                    # rereading: your place stays on Watch it learn
+        self.refused(lambda: self.save(L, page=11))                           # past where In Training can be
+        self.assertEqual(c.reach(self.status(L)), 10)
+
+    def test_R3_1_E1_paused_keeps_its_place(self):                         # her third probe: a page save while Paused
+        L = self.save(self.save(self.in_progress(), page=8), to="Paused")
+        self.refused(lambda: self.save(L, page=9))
+        self.assertEqual((self.status(L)["status"], c.reach(self.status(L))), ("Paused", 8))
+        self.assertEqual(self.save(L, to="In Progress", page=3)["page"], 8)  # coming back: the last page you reached
+
+    def test_E1_last_page_reached_not_the_page_you_reread(self):          # Jenn's decision, 17:39
+        L = self.save(self.new(), page=4)
+        self.assertEqual(self.save(L, page=2)["page"], 4)
+
+    def test_R3_1_old_lessons_land_inside_their_status(self):             # saved before this rule: page 3 while In Progress
+        L = self.in_progress(); f = c.run_folder(L["id"])
+        c.write_status(f, dict(c.status_of(f), page=3))
+        self.assertEqual(self.current()["page"], 6)
+
+    def test_A5_training_starts_only_from_make_a_guess(self):
+        L = self.in_progress()
+        self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise"))))
+        self.assertIsNone(c.running())
+
+    def test_R3_2_B13_first_look_cannot_switch_to_an_unlocked_profile(self):
+        L = self.new("first-look")                                          # my-mine: saved by you, same dataset, unlocked
+        self.refused(lambda: self.save(L, choices=self.choices(L, profile="my-mine", size="small", set={})))
+        got = c.read(c.run_folder(L["id"]) / "lesson.json")
+        self.assertEqual((got["profile"], got["locked"], got["size"]), ("first-look", True, "tiny"))
+
+    def test_R3_3_a_broken_saved_profile_keeps_your_lesson(self):
+        self.PROFILES.append(dict(id="my-broken", name="Broken", kind="mine", size="huge", data="storytime", set={}))
+        self.addCleanup(self.PROFILES.pop)
+        L = self.in_progress()
+        self.refused(lambda: self.new("my-broken", cancel=L["id"]))
+        self.assertEqual((self.current()["id"], self.status(L)["status"]), (L["id"], "In Progress"))
+
+    def test_R3_3_a_failed_write_puts_the_old_lesson_back(self):
+        L = self.in_progress(); before = sorted(p.name for p in tb.RUNS.iterdir()); real = c.write_status
+        def flaky(folder, st):
+            if st.get("status") == "Started":
+                raise OSError("pretend the disk is full")
+            return real(folder, st)
+        self.addCleanup(setattr, c, "write_status", real); c.write_status = flaky
+        with self.assertRaises(OSError):
+            self.new("bard", cancel=L["id"])
+        c.write_status = real
+        self.assertEqual((self.current()["id"], self.status(L)["status"]), (L["id"], "In Progress"))
+        self.assertEqual(sorted(p.name for p in tb.RUNS.iterdir()), before)   # no half-made lesson left behind
+
+    def test_R3_3_training_that_its_lesson_cannot_record_is_stopped(self):
+        L = self.save(self.in_progress(), page=9); real = c.write_status
+        def flaky(folder, st):
+            if st.get("status") == "In Training":
+                raise OSError("pretend the disk is full")
+            return real(folder, st)
+        self.addCleanup(setattr, c, "write_status", real); c.write_status = flaky
+        with self.assertRaises(OSError):
+            c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise")))
+        c.write_status = real
+        self.assertIsNone(c.running())
+        self.assertEqual(self.status(L)["status"], "In Progress")
+
+    def test_R3_5_B7_too_late_to_stop(self):                               # summary written, program still tidying up
+        L = self.training(); (c.run_folder(L["id"]) / "summary.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(c.stop(dict(run=L["id"])), dict(stopped=False, finished=True))
+        self.assertIsNone(c.job["proc"].code)                                 # not killed
+        self.assertEqual(self.status(L)["status"], "In Training")
+
+    def test_R3_5_a_stop_that_times_out_cancels_nothing(self):
+        L = self.training()
+        class Stuck:
+            def poll(self): return None
+            def terminate(self): pass
+            def kill(self): pass
+            def wait(self, t=None): raise subprocess.TimeoutExpired("train", t)
+        c.job["proc"] = Stuck()
+        self.refused(lambda: c.stop(dict(run=L["id"])))
+        self.assertEqual(self.status(L)["status"], "In Training")             # truthful: it's still training
+
+    def test_R2_2_writes_never_use_a_predictable_temporary_name(self):
+        L = self.new(); f = c.run_folder(L["id"])
+        (f / "status.json.tmp").write_text("keep me", encoding="utf-8")       # the old fixed name: a planted link would sit here
+        self.save(L, page=3)
+        self.assertEqual((f / "status.json.tmp").read_text(encoding="utf-8"), "keep me")
+        self.assertEqual(c.status_of(f)["page"], 3)
+        self.assertEqual([p.name for p in f.iterdir() if p.name.endswith(".tmp") and p.name != "status.json.tmp"], [])
 
     def test_a_saved_profile_can_take_the_lesson_over(self):     # Save training profile on Review your choices
         L = self.in_progress()

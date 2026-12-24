@@ -26,9 +26,9 @@ Use a new folder, and a path with a space in it (for example `C:\Tiny Model Clas
 - [ ] With that tab still open, start the classroom again → the tab reloads to Welcome by itself.
 - [ ] In the terminal, press **Ctrl+C**, then **Y** → the window closes, and the tab says the classroom is closed.
 - [ ] Refresh the page mid-lesson (say, on Choose the settings after changing a setting) → the same page comes back, with your change (STATUS_MATRIX E1).
-- [ ] Go to Welcome, then refresh → Welcome, saying "You have a lesson going", and **Go back to it** opens the page you left (E2).
+- [ ] Go to Welcome, then refresh → Welcome, saying "You have a lesson going", and **Go back to it** opens the last page you reached (E2). Then go back two pages, leave for Welcome, and **Go back to it** again → still the last page you reached, not the one you were rereading (E5).
 - [ ] Close the terminal window mid-lesson (before training), start the classroom again → your lesson is still there, as above (E3).
-- [ ] Close the terminal window **during training**, start the classroom again → Run history says "Cancelled: the classroom was closed", and nothing is frozen (A15, E4).
+- [ ] Close the terminal window **during training**, start the classroom again → Run history says "Canceled: the classroom was closed", and nothing is frozen (A15, E4).
 
 ## 2a. Lesson statuses that need a person
 
@@ -36,6 +36,8 @@ The full list is `tests\STATUS_MATRIX.md`. Most of it is checked by the safety t
 
 - [ ] **Training breaks off by itself** (A14): start Storyteller training and stay on Watch it learn. In Task Manager, end the Python process whose command line has `tinybench.py train` (the classroom's own window stays open). The page says "This run stopped before it finished, so this lesson is over" with **Start over**, and the other pages unlock within about 3 seconds.
 - [ ] **Two tabs** (B18): open the classroom in two tabs. In tab 1, start a lesson and pick a size. In tab 2 (refreshed), pick a different lesson and say yes. Back in tab 1, press Continue → a plain message says the lesson isn't current any more, and the page catches up.
+- [ ] **Two tabs, same lesson** (B19, E6, Iso R3-1): in tab 1, a Storyteller lesson on Meet the data. In tab 2 (refreshed), Continue to Choose a size, then Continue to Choose the settings. In tab 1, click Choose the settings in the sidebar → it's off; refresh tab 1 → it opens on Choose the settings, In Progress.
+- [ ] **Stop at the very end** (B21, Iso R3-5): start First Look, open the Stop question, and press **Yes, cancel it** in the last second or two before it finishes. Either it stops (Run history: "Canceled: you stopped it") or the page says "Training had already finished, so there was nothing to stop." and the run is finished. It must never say it canceled a run that Run history then lists as finished.
 - [ ] **Keyboard and Narrator** on the new parts: the "Start a new lesson?" question (Tab between the two buttons, Escape closes it as "Keep my lesson"), the frozen-page notice and its link, the "You have a lesson going" link, and the past-run bar.
 
 ## 3. Each lesson, start to finish
@@ -59,7 +61,7 @@ Do this once each for **First Look**, **Storyteller** and **Bard in Training**. 
 - [ ] **Print or save as PDF** → the print window opens → **Save as PDF** → open the PDF: every section is there and readable, and the chart is lines, not blocks.
 
 Once per release:
-- [ ] **Stop this run** partway through training → the run stops; Run history lists it as "didn't finish".
+- [ ] **Stop this run** partway through training → the run stops; Run history lists it as "Canceled: you stopped it".
 - [ ] **Save a training profile** on Storyteller after changing one setting → it appears on the Pick a lesson page, and in `profiles\my_profiles.json`.
 - [ ] While a model is training, refresh the page → Welcome says a model is still training and offers to go watch it.
 

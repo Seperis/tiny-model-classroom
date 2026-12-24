@@ -1,4 +1,4 @@
-# Lesson status test matrix (2026-12-24)
+# Lesson status test matrix (2026-12-24, updated about 18:00 after Iso's round 3)
 
 Built from Jenn's status table (the spreadsheet "Tiny Model Classroom - Run history statuses", as of 13:31 on Dec 24) and the decisions made the same afternoon. Jenn's sheet and this matrix were checked against each other, row by row, at 14:24 on Dec 24, and agree. Each row has an ID that the tests quote, so a failure points straight back here.
 
@@ -23,12 +23,14 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 - **Paused** means leaving the lesson's pages for anywhere except Pick a lesson (Welcome, Run history). It remembers what it was paused from and goes back to exactly that.
 - **Point of No Return:** from In Training until Complete or Canceled, every page before Watch it learn is read-only.
 - When a lesson ends (Complete or Canceled), it isn't the current lesson any more. Anything still on screen from it is a past run.
-- Coming back to a Paused or Not Complete lesson opens **the page you left** (Claude's assumption; Jenn didn't pick one).
+- Coming back to a lesson opens **the last page in the workflow you reached**, not the page you happened to be rereading (Jenn, 17:39). Going back to an earlier page never moves your place back, and your place never goes past the pages your status allows (Started: Meet the data → Choose a size; In Progress: Choose the settings → Make a guess; In Training: Watch it learn; Wrapping Up and Not Complete: Watch it grow up → Talk to it).
+- **Only Continue moves a lesson on** (Iso R3-1). A2, A12, A16 and A18 happen only when Continue is pressed on their page, and only after that page has been reached. Arriving at the next page any other way (the sidebar, an old tab, a past run's sidebar) changes nothing, and the server checks the same thing.
+- **Changes reach the classroom in the order you made them** (Iso R3-4): one save waits for the one before, and a move you've already overtaken with a newer one never redraws the page.
 - Statuses are internal names. Students see the friendly labels in section F.
 
-**Where it's kept:** every lesson is a folder in `runs/` from Started on: `lesson.json` (the choices) and `status.json` (status, what it was paused from, why it was cancelled, the page you left). Training writes into the same folder. Trash, Restore and Empty trash work on these folders exactly as on runs. Runs from before this change have no `status.json`: finished ones count as Complete, the rest as Canceled.
+**Where it's kept:** every lesson is a folder in `runs/` from Started on: `lesson.json` (the choices) and `status.json` (status, what it was paused from, why it was canceled, the last page reached). Training writes into the same folder. Trash, Restore and Empty trash work on these folders exactly as on runs. Runs from before this change have no `status.json`: finished ones count as Complete, the rest as Canceled.
 
-**Why a lesson was cancelled** (stored, shown in Run history): `start_over` (Start over), `new_lesson` (picked another lesson), `stopped` (Stop this run), `broke_down` (training broke off, for example loss stopped being a number), `closed` (the classroom was closed during training).
+**Why a lesson was canceled** (stored, shown in Run history): `start_over` (Start over), `new_lesson` (picked another lesson), `stopped` (Stop this run), `broke_down` (training broke off, for example loss stopped being a number), `closed` (the classroom was closed during training).
 
 ## A. Changes that must happen
 
@@ -43,8 +45,8 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | A6 | In Progress → Paused | from Choose the settings → Make a guess (or back on Meet the data → Choose a size), go to Welcome or Run history | paused from In Progress | S B |
 | A7 | In Progress → Canceled | Review your choices → Start Over → "Yes, start over" | `start_over`; Welcome, no current lesson | S B |
 | A8 | In Progress → Canceled | sidebar → Pick a lesson → a lesson name → "Yes" | `new_lesson`; the new lesson Started (Claude's addition, follows the front-door rule) | S B |
-| A9 | Paused → Started | (paused from Started) back to a page from Meet the data to Choose a size: sidebar, "Go back to it", or its Run history entry | the page you left | S B |
-| A10 | Paused → In Progress | (paused from In Progress) the same ways | the page you left | S B |
+| A9 | Paused → Started | (paused from Started) back to a page from Meet the data to Choose a size: sidebar, "Go back to it", or its Run history entry | "Go back to it" and Run history: the last page you reached | S B |
+| A10 | Paused → In Progress | (paused from In Progress) the same ways | the same | S B |
 | A11 | Paused → Canceled | Pick a lesson → a lesson name → "Yes" | `new_lesson` | S B |
 | A12 | In Training → Wrapping Up | Watch it learn → Continue (on once training has finished) | Watch it grow up | S B |
 | A13 | In Training → Canceled | Watch it learn → Stop this run → "Yes, cancel it" | `stopped`; Welcome, no current lesson; the run stays in Run history | S B |
@@ -76,6 +78,10 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | B16 | any | open a past run from Run history | the current lesson's status, choices and page don't change | B |
 | B17 | any unfinished | delete the current lesson from Run history | it has no Delete button; the server refuses | S B |
 | B18 | any | a second tab tries a change the first tab has already made impossible | the server refuses with a plain message; the tab redraws from the real state | S M |
+| B19 | Started, In Training, Wrapping Up, Not Complete | make a Continue-only change (A2, A12, A16, A18) without Continue, or before its page was reached: the sidebar, an old tab, a past run's sidebar (Iso R3-1) | nothing changes; the sidebar entry is off, and the server refuses | S B |
+| B20 | Started, In Progress, Paused | pick a lesson whose saved profile is broken, or a write fails while the new lesson is being made (Iso R3-3) | the new lesson doesn't start, and the old one stays exactly as it was; no half-made lesson is left behind | S |
+| B21 | In Training, training finished, program still tidying up | Stop this run (Iso R3-5) | nothing is canceled: the server says it's too late, and the page says so instead of announcing a cancel | S |
+| B22 | In Training | Stop this run, but the training program won't end even when forced (Iso R3-5) | still In Training (that's the truth); the server says it couldn't stop it | S |
 
 ## D. The freeze (Point of No Return)
 
@@ -83,7 +89,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 |---|---|---|---|
 | D1 | In Training, still training | notice: training wording, with **Go watch it**. Every control off except moving around, slide-outs, tooltips, the Welcome doors, "Show me another", and the tokenizer box with its Reset textbox | B |
 | D2 | In Training, training finished, Continue not pressed yet | notice: finished-training wording, with **Go see it** (to Watch it learn) | B |
-| D3 | Not Complete | notice: "This lesson isn't finished yet. **Finish it**, then you can start another." Finish it opens the page you left | B |
+| D3 | Not Complete | notice: "This lesson isn't finished yet. **Finish it**, then you can start another." Finish it opens the last page you reached | B |
 | D4 | none, Started, In Progress, Paused | no notice; everything usable | B |
 | D5 | frozen, then Complete or Canceled (including A14 and A15 seen from a frozen page) | the pages unlock by themselves within about 3 seconds | B M |
 
@@ -95,14 +101,16 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | E2 | refresh while Paused or Not Complete | Welcome, with the way back to the lesson; status unchanged | B |
 | E3 | close and reopen the classroom: Started, In Progress, Wrapping Up, Not Complete | as E1 and E2 | M |
 | E4 | close and reopen during training | A15 | S M |
+| E5 | go back to reread an earlier page, then leave and come back | the last page you reached, not the page you were rereading (Jenn, 17:39) | S B |
+| E6 | a page save arrives late, out of order, or from an old tab (Iso R3-1, R3-4) | your place never moves back, never goes past what your status allows, and never changes while Paused | S B |
 
 ## F. Run history
 
 | ID | Expected | Check |
 |---|---|---|
 | F1 | every lesson from Started on is listed, newest first, 15 at a time; untrained ones too | S B |
-| F2 | each entry shows its current status as a friendly label (wording pending): current lesson, training now, trained but not finished, finished (with its loss), cancelled (with why) | B |
-| F3 | Open: the current lesson takes you back in (A9, A10, or the page you left for Not Complete); a finished or cancelled entry with training opens as a past run (G); a cancelled entry that never trained has no Open | B |
+| F2 | each entry shows its current status as a friendly label (wording in section H): current lesson, training now, trained but not finished, finished (with its loss), canceled (with why) | B |
+| F3 | Open: the current lesson takes you back in (A9, A10, or the last page you reached for Not Complete); a finished or canceled entry with training opens as a past run (G); a canceled entry that never trained has no Open | B |
 | F4 | Delete: never on the current lesson; anything else goes to the trash, and Restore brings it back with its status unchanged | S B |
 | F5 | runs made before this change show as Complete (finished) or Canceled (didn't finish) | S |
 
@@ -111,10 +119,11 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | ID | Expected | Check |
 |---|---|---|
 | G1 | a past run opens on Watch it learn with a bar saying it's a past run; the current lesson isn't touched | B |
-| G2 | the bar's **Back to your lesson** goes to the page you left, with A9/A10 for a Paused lesson | B |
-| G3 | going to any page before Watch it learn from a past run puts the current lesson back | B |
+| G2 | the bar's **Back to your lesson** goes to the last page you reached, with A9/A10 for a Paused lesson | B |
+| G3 | going to any page before Watch it learn from a past run puts the current lesson back; while a past run is open, the sidebar still follows the current lesson's status (Iso R3-1: it used to open Choose the settings while Started) | B |
 | G4 | with no current lesson, the bar offers **Back to Run history** instead | B |
 | G5 | Continue on a past run's pages only moves between pages; no status changes | B |
+| G6 | of two Opens clicked quickly, the newer one wins, whichever answer arrives first (Iso R2-4) | B |
 
 ## H. Wording (approved by Jenn, 2026-12-24 14:25)
 
@@ -129,13 +138,13 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 | Question, same lesson (A4a) | **Start Storyteller over?** This cancels your current lesson and clears the choices you've made for it. [Keep my lesson] [Yes, start over] |
 | Question, another lesson (A4b, A8, A11) | **Start a new lesson?** Picking **X** cancels your current lesson, **Y**, and clears the choices you've made for it. Your saved profiles and past runs stay safe. [Keep my lesson] [Yes, start X] |
 | Watch it learn after A14 | This run stopped before it finished, so this lesson is over. Its charts and writing stay in Run history. **Start over** |
-| Spoken, when frozen pages unlock after A14/A15 | Training stopped before it finished, so your lesson was cancelled. |
+| Spoken, when frozen pages unlock after A14/A15 | Training stopped before it finished, so your lesson was canceled. |
 | Sidebar tooltip, Choose the settings → Make a guess while Started (B1) | Continue from Choose a size first |
 | Sidebar tooltip, Watch it grow up and Talk to it while In Training | Press Continue on Watch it learn first (while still training: "Opens when training finishes", as before) |
 | Sidebar tooltip, What happened? during Wrapping Up and Not Complete | Press Continue on Talk to it first |
 | Past-run bar (G1, G4) | You're looking at a past run: **Storyteller**, started 12/24/2026, 2:05:00 PM (the computer's own date format). [Back to your lesson] or [Back to Run history] |
 | Run history intro, first sentence | Every lesson you've started is kept here, trained or not. |
-| Run history status labels (F2) | Your current lesson · Training now · Trained, not finished · Finished · Cancelled: you stopped it · Cancelled: you started over · Cancelled: you picked another lesson · Cancelled: training broke off · Cancelled: the classroom was closed · Cancelled before training |
+| Run history status labels (F2) | Your current lesson · Training now · Trained, not finished · Finished · Canceled: you stopped it · Canceled: you started over · Canceled: you picked another lesson · Canceled: training broke off · Canceled: the classroom was closed · Canceled before training |
 | Sidebar "Settings" note | now just "Coming soon.": the sentence "At this time, your choices reset each time the page loads" stops being true, so it's gone |
 | Pick a lesson question, the Yes button before it's filled in | Yes (only for screen readers; it's replaced before anyone sees it) |
 
@@ -143,8 +152,30 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 
 | Where | Wording |
 |---|---|
-| Stop question (A13) | **Stop training?** Stopping now will cancel this run. It can't pick up again where it left off. Like Start over, it clears your lesson and every choice you've made and takes you back to the Welcome page. The cancelled run stays in Run history, and your saved profiles and past runs stay safe. [Keep training] [Yes, cancel it] |
+| Stop question (A13) | **Stop training?** Stopping now will cancel this run. It can't pick up again where it left off. Like Start over, it clears your lesson and every choice you've made and takes you back to the Welcome page. The canceled run stays in Run history, and your saved profiles and past runs stay safe. [Keep training] [Yes, cancel it] |
 | Watch it learn, when a run outside your lesson is training | A model is still training. **Go watch it**. |
 | What stays usable while frozen (D1) | moving around, slide-outs, tooltips, the Welcome doors, "Show me another", and the tokenizer box with its Reset textbox |
 
 **Removed, because the table makes them untrue:** "Training is over. These pages can be changed again." (the pages stay frozen through Wrapping Up), and the Welcome sentence "A model is still training from before. Go watch it, or start something new above." (the freeze notice replaces it).
+
+**Decided by Jenn at 17:37 to 17:39, after Iso's round 3:**
+
+| What | Decision |
+|---|---|
+| Run history with nothing in it | No runs yet. Your first lesson will show up here as soon as you pick it. (Iso's wording; the old one said "as soon as it starts training", which F1 made untrue) |
+| Spelling | US spelling everywhere, on screen and in code: **Canceled**, canceling. Every "Cancelled" in the labels above is now "Canceled". |
+| Where coming back opens | The last page in the workflow you reached (the rule at the top of this file). It replaces "the page you left", which was Claude's assumption. |
+| Training outside a lesson (the test suite's way) | Stays, as a test hook only. The page always names its lesson. |
+
+**Drafts waiting for Jenn** (new since round 3; each is in the code now, so the tests can quote it, and changes if she rewords it):
+
+| Where | Draft |
+|---|---|
+| Stop pressed after training has already finished (B21) | Training had already finished, so there was nothing to stop. |
+| Stop pressed for a run that had already ended (an old tab) | That run had already stopped, so there was nothing to stop. |
+| Spoken after a real Stop (was "Training cancelled…") | Training canceled. You're back at the Welcome page. |
+| Stop that couldn't stop the program (B22) | The training program didn't stop when asked. Close the classroom's black window to stop it. |
+| A Continue-only change without Continue (B19; only an old tab or a hand-made request sees it) | That only happens with Continue, from the page before it. Refresh the page to catch up. |
+| A page past where the lesson can be (old tab) | That page isn't open yet. Refresh the page to catch up. |
+| A page save while Paused (old tab) | That lesson is paused. Refresh the page to catch up. |
+| Switching a lesson to a saved profile it can't use (unchanged text, now inaccurate) | Currently "A lesson can only switch to a training profile you saved from it." The rule is really "one you saved, for the same dataset" (Iso R3-2 asked to enforce or clarify; clarified). Suggested: A lesson can only switch to a training profile you saved for the same dataset. |

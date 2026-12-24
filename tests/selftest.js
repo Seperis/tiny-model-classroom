@@ -187,16 +187,16 @@
       const cur = document.querySelector(`#main [data-run="${L.id}"]`)?.closest('tr');
       check('F2 the current lesson says so', cur?.textContent.includes('Your current lesson'), cur?.textContent);
       check('B17 the current lesson has no Delete', !document.querySelector(`#main [data-del="${L.id}"]`));
-      const gone = [...document.querySelectorAll('#main tr')].find(tr => tr.textContent.includes('Cancelled: you picked another lesson'));
-      check('F2/F3 an untrained cancelled lesson says why, and has no Open', gone && !gone.querySelector('[data-run]'), gone?.textContent);
+      const gone = [...document.querySelectorAll('#main tr')].find(tr => tr.textContent.includes('Canceled: you picked another lesson'));
+      check('F2/F3 an untrained canceled lesson says why, and has no Open', gone && !gone.querySelector('[data-run]'), gone?.textContent);
       await click(`#main [data-run="${L.id}"]`, 1000);
-      check('A9 opening it goes back to the page you left, Started again', isNow('Started', 'Meet the data') && !L.paused_from, L?.status);
+      check('A9 opening it goes back to the last page you reached, Started again', isNow('Started', 'Meet the data') && !L.paused_from, L?.status);
       for (let i = 0; i < 4; i++) await cont();
       check('A2 Continue on Choose a size makes it In Progress', isNow('In Progress', 'Choose the settings'), L?.status);
       await side('Welcome');
       check('A6 Welcome pauses an In Progress lesson', L.status === 'Paused' && L.paused_from === 'In Progress' && !!document.getElementById('goback'));
       await click('#goback', 1000);
-      check('A10 Go back to it: In Progress, on the page you left', isNow('In Progress', 'Choose the settings'), L?.status);
+      check('A10 Go back to it: In Progress, on the last page you reached', isNow('In Progress', 'Choose the settings'), L?.status);
       await cont(); id = L.id;
       check('Review your choices keeps it In Progress', isNow('In Progress', 'Review your choices'));
       await click('#over', 500); await click('#overyes', 1200);
@@ -245,7 +245,7 @@
       await side('Choose the settings', 900);
       check('D3 the Finish it notice', /^This lesson isn.t finished yet\./.test($('#busy')?.textContent || ''), $('#busy')?.textContent);
       await click('#gobusy', 1500);
-      check('Finish it goes back to the page you left', step === STEPS.indexOf('Watch it grow up'));
+      check('Finish it goes back to the last page you reached', step === STEPS.indexOf('Watch it grow up'));
       check('B9 coming back keeps it Not Complete', L.status === 'Not Complete');
       await cont(); await until(() => step === STEPS.indexOf('Talk to it')); await wait(800); await cont(); await wait(800);
       check('A18 Continue on Talk to it: Complete, and What happened? opens', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
@@ -259,16 +259,19 @@
       door = true; nav(); await side('Pick a lesson'); await card('storyteller'); await cont(); id = L.id;
       await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500);
       check('G1 a past run opens without touching your lesson', V === trainId && L?.id === id && L.status === 'Paused' && $('#viewback')?.textContent === 'Back to your lesson');
+      check('B1/G3 with a past run open, Choose the settings stays off while your lesson is Started (Iso R3-1)', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose the settings')}"]`).disabled);
       await cont(); await wait(500);
       check('G5 Continue on a past run only moves between pages', step === WATCH + 1 && L?.status === 'Paused' && (await srv(trainId)).status === 'Complete');
       await click('#viewback', 1200);
-      check('G2 Back to your lesson: the page you left, Started again', !V && isNow('Started', 'Split the data'), L?.status);
+      check('G2 Back to your lesson: the last page you reached, Started again', !V && isNow('Started', 'Split the data'), L?.status);
       await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500); await side('Meet the data', 900);
       check('G3 a page before Watch it learn puts your lesson back', !V && isNow('Started', 'Meet the data'), L?.status);
       await side('Welcome', 800);
       check('D4 nothing frozen, and Welcome leads back to a paused lesson', !document.getElementById('busy') && !!document.getElementById('goback'));
       /* Clean up the normal way: Start over, then the TEST lessons this test made go to the trash (they can be restored from there). */
-      await click('#goback', 900); for (let i = 0; i < 5; i++) await cont();   // to Review your choices
+      await click('#goback', 900);
+      check('E1 coming back opens the last page you reached (Split the data), not the page you were rereading (Meet the data)', isNow('Started', 'Split the data'), `${L?.status}, ${STEPS[step]}`);
+      for (let i = 0; i < 8 && step !== STEPS.indexOf('Review your choices'); i++) await cont();   // to Review your choices
       await click('#over', 500); await click('#overyes', 1200);
       check('cleanup: no TEST lesson is left going', !L && !(await api('state')).lesson);
       S = await api('state');
@@ -276,6 +279,38 @@
       const out = made.length ? await api('delete_runs', { runs: made }) : { moved: [], failed: [] };
       check('cleanup: this test\'s lessons are in the trash', out.moved.length === made.length && !out.failed.length, `${out.moved.length} moved to the trash`);
       TESTING = false; S = await api('state');
+
+      /* Request order (Iso R3-4, R2-4): answers are held back and released in the worst order, so nothing here depends
+         on timing. Only lesson saves, Run history's list and Open are held; everything else goes to the classroom as usual. */
+      head('Request order');
+      const realApi = api, held = [], HOLD = ['lesson_save', 'state', 'run'];
+      api = (name, body) => HOLD.includes(name) ? new Promise((res, rej) => held.push({ name, body, res, rej })) : realApi(name, body);
+      const keptL = L;
+      try {
+        L = { id: 'order-test', status: 'Started', page: 2, lesson: {} };
+        const a = send({ lesson: 'order-test', page: 3 }), b = send({ lesson: 'order-test', page: 4 });
+        await wait(50);
+        check('R3-4 a second save waits for the first', held.length === 1 && held[0].body.page === 3, held.map(h => h.body.page).join(','));
+        held[0].res({ lesson: { id: 'order-test', page: 3 } }); await a; await wait(50);
+        check('R3-4 then the second one goes, after the first answer', held.length === 2 && held[1].body.page === 4);
+        held[1].res({ lesson: { id: 'order-test', page: 4 } }); await b.then(keepLesson);
+        check('R3-4 the newest answer lands last', L.page === 4, L.page);
+        L = null; held.length = 0;
+        goTo('history'); await wait(50); goTo(0); await wait(50);   // Run history's list is held; then you move on to Welcome
+        held.filter(h => h.name === 'state')[0]?.res(S); await wait(400);
+        check('R3-4 an older Run history answer doesn\'t pull you back from a newer move', !hist && step === 0, `hist=${hist}, step=${step}`);
+        held.length = 0;
+        openRun('order-a'); openRun('order-b'); await wait(50);
+        const opens = held.filter(h => h.name === 'run');
+        opens[1]?.res({ lesson: { name: 'B', set: {} }, records: [], status: {}, live: false });
+        opens[0]?.res({ lesson: { name: 'A', set: {} }, records: [], status: {}, live: false }); await wait(400);
+        check('R2-4 of two Opens, the newer one wins even when the older answer arrives last', V === 'order-b', V);
+      } finally {
+        api = realApi;
+        held.forEach(h => realApi(h.name, h.body).then(h.res, h.rej));   // release anything still held, with real answers
+        L = keptL; V = null; VB = false; run = null; R = null; clearInterval(timer); timer = null;
+        S = await api('state'); useLesson(S.lesson); go(0); await wait(500);
+      }
     }
 
     head('Errors');

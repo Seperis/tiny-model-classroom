@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 7   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 8   # 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -147,11 +147,11 @@ def read_in(folder, name, default=None):
 
 
 def write_atomic(path, text):
-    """Write a whole file at once: readers see the old version or the new one, never half of one (Iso #15)."""
+    """Write a whole file at once: readers see the old version or the new one, never half of one (Iso #15).
+    The engine's helper does it, with a fresh temporary name for every write, so a planted link can't redirect it (Iso R2-2)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    data = text.encode("utf-8")
+    tb.atomic_write(path, lambda f: f.write(data))
 
 
 def datasets():
@@ -198,6 +198,27 @@ STATUSES = set(PAGE_CHANGES) | FINISHED
 CHOICES_OPEN = {STARTED, IN_PROGRESS}                 # the Point of No Return: no choice changes from In Training on
 NEW_LESSON_CANCELS = {STARTED, IN_PROGRESS, PAUSED}   # picking a lesson cancels these (after the page asks); nothing else
 FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 12         # Meet the data, Watch it learn, Talk to it: the page's own numbering
+SIZE_PAGE, GUESS_PAGE = 5, 9                          # Choose a size, Make a guess
+# Where you come back to (Jenn, 2026-12-24 17:39): the last page in the workflow you reached, not the page you happened
+# to be reading. Each status has its own stretch of pages. The saved place never goes past its status's stretch, and
+# going back to reread a page never moves it back (Iso R3-1; STATUS_MATRIX E1). Paused keeps what it was paused from.
+REACH = {STARTED: (FIRST_PAGE, SIZE_PAGE), IN_PROGRESS: (SIZE_PAGE + 1, GUESS_PAGE), IN_TRAINING: (WATCH_PAGE, WATCH_PAGE),
+         WRAPPING_UP: (WATCH_PAGE + 1, LAST_PAGE), NOT_COMPLETE: (WATCH_PAGE + 1, LAST_PAGE)}
+# Changes only Continue makes, and the page you must have reached before it counts (Iso R3-1: arriving at a page,
+# from the sidebar or anywhere else, isn't proof that Continue was pressed). STATUS_MATRIX A2, A12, A16, A18.
+BY_CONTINUE = {(STARTED, IN_PROGRESS): SIZE_PAGE, (IN_TRAINING, WRAPPING_UP): WATCH_PAGE,
+               (WRAPPING_UP, COMPLETE): LAST_PAGE, (NOT_COMPLETE, COMPLETE): LAST_PAGE}
+
+
+def reach(st):
+    """The last page reached, kept inside the stretch its status allows (a lesson saved before this rule may say less)."""
+    span = REACH.get(st.get("paused_from") if st.get("status") == PAUSED else st.get("status"))
+    pg = st.get("page")
+    if span is None:
+        return pg
+    if isinstance(pg, bool) or not isinstance(pg, int):
+        pg = span[0]
+    return min(max(pg, span[0]), span[1])
 
 
 def status_of(folder):
@@ -221,7 +242,7 @@ def write_status(folder, st):
 
 
 def public(st):
-    return {k: st.get(k) for k in ("status", "reason", "paused_from", "page", "old")}
+    return dict({k: st.get(k) for k in ("status", "reason", "paused_from", "old")}, page=reach(st))
 
 
 def _settle(folder, st):
@@ -237,7 +258,8 @@ def _settle(folder, st):
 
 def _current():
     """The current lesson: the one lesson whose status isn't Complete or Canceled. (folder, status) or (None, None).
-    If there are ever two (only by moving folders by hand), the newest wins and the others are cancelled. Caller holds lock."""
+    If there are ever two (only by moving folders by hand), the newest wins and the others are canceled. Caller holds lock.
+    The classroom itself never leaves two behind: picking a lesson prepares the new one before it ends the old (Iso R3-3)."""
     found = []
     for p in home(tb.RUNS).glob("*/status.json"):
         try:
@@ -272,10 +294,14 @@ def from_profile(p):
 
 def _choices(L, c):
     """New choices for a lesson, checked: settings as strictly as at Start, the dataset fixed by the lesson,
-    a locked lesson (First Look) keeps its size and settings, and a newly saved profile can take the lesson over."""
+    a locked lesson (First Look) keeps its size and settings, and a training profile you saved, for the same
+    dataset, can take an unlocked lesson over (Save training profile on Review your choices)."""
     if not isinstance(c, dict):
         raise Oops("The choices didn't arrive in a form the classroom understands.")
+    locked = bool(L.get("locked"))          # decided from the lesson as it is, before anything can replace it (Iso R3-2)
     if c.get("profile") is not None and c["profile"] != L.get("profile"):
+        if locked:
+            raise Oops(f"{L.get('name', 'This lesson')} keeps its settings fixed.")
         p = profile_by_id(c["profile"])
         if p.get("kind") != "mine" or p.get("data") != L.get("data"):
             raise Oops("A lesson can only switch to a training profile you saved from it.")
@@ -283,7 +309,7 @@ def _choices(L, c):
     size, data, sets = check_settings(dict(size=c.get("size"), data=c.get("data"), set=c.get("set")))
     if data != L.get("data"):
         raise Oops("A lesson's dataset can't change.")
-    if L.get("locked") and (size != L.get("size") or sets != (L.get("set") or {})):
+    if locked and (size != L.get("size") or sets != (L.get("set") or {})):
         raise Oops(f"{L.get('name', 'This lesson')} keeps its settings fixed.")
     guess = c.get("guess", L.get("guess", ""))
     if guess is None:
@@ -306,11 +332,14 @@ def _new_folder(pid):
 
 def lesson_new(q):
     """Pick a lesson: a new lesson, Started, on Meet the data. If a lesson is going, the page asks first and names it in
-    `cancel`. Started, In Progress and Paused are cancelled; from In Training until Complete nothing new can start."""
+    `cancel`. Started, In Progress and Paused are canceled; from In Training until Complete nothing new can start.
+    Order matters (Iso R3-3): everything about the new lesson is checked and its folder made BEFORE the old lesson
+    is canceled, so a broken saved profile or a failed write never costs you the lesson you had."""
     p = profile_by_id(q.get("profile"))
     L = from_profile(p)
     if q.get("test") is True:                          # made by the browser self-test: named like the test suite's runs
         L["name"] = ("TEST: " + L["name"])[:60]
+    size, data, sets = check_settings(dict(size=p.get("size"), data=p.get("data"), set=p.get("set")))   # a saved profile is a file anyone can edit
     with lock:
         f, st = _current()
         if f is not None:
@@ -318,12 +347,21 @@ def lesson_new(q):
                 raise Oops("Your lesson isn't finished yet, so another one can't start.")
             if q.get("cancel") != f.name:
                 raise Oops("Another lesson is already going. Refresh the page to see it.")
-            write_status(f, dict(st, status=CANCELED, reason="new_lesson"))
-        size, data, sets = check_settings(dict(size=p.get("size"), data=p.get("data"), set=p.get("set")))   # a saved profile is a file anyone can edit
         folder, now = _new_folder(L["profile"]), time.time()
-        write_atomic(folder / "lesson.json", json.dumps(dict(L, size=size, data=data, set=sets, guess="", created=now)))
-        st = write_status(folder, dict(status=STARTED, page=FIRST_PAGE, created=now))
-    return dict(lesson=lesson_view(folder, st))
+        try:
+            write_atomic(folder / "lesson.json", json.dumps(dict(L, size=size, data=data, set=sets, guess="", created=now)))
+            if f is not None:                          # the new lesson is ready: now the old one ends
+                write_status(f, dict(st, status=CANCELED, reason="new_lesson"))
+            try:
+                new = write_status(folder, dict(status=STARTED, page=FIRST_PAGE, created=now))
+            except OSError:
+                if f is not None:
+                    write_status(f, st)                # put the old lesson back exactly as it was
+                raise
+        except OSError:
+            shutil.rmtree(folder, ignore_errors=True)  # the new lesson never started: leave no half of it behind
+            raise
+    return dict(lesson=lesson_view(folder, new))
 
 
 def _mine(q):
@@ -335,11 +373,16 @@ def _mine(q):
 
 
 def lesson_save(q):
-    """The page tells the classroom what changed: a new status (`to`), the page you're on (`page`), new `choices`.
-    Every status change is checked against Jenn's table; anything else is refused."""
+    """The page tells the classroom what changed: a new status (`to`), the page you've reached (`page`), new `choices`,
+    and `action: "continue"` when the change comes from a Continue button. Every status change is checked against
+    Jenn's table, the changes only Continue makes need Continue and the page before it (BY_CONTINUE), and the
+    saved place is checked against the status (REACH). Anything else is refused before anything is written."""
     with lock:
         f, st = _mine(q)
         status, L = st["status"], read_in(f, "lesson.json")
+        action = q.get("action")
+        if action not in (None, "continue"):
+            raise Oops("That request was malformed.")
         if "choices" in q:
             if status not in CHOICES_OPEN:
                 raise Oops("Your choices can't change once training has started.")
@@ -349,6 +392,9 @@ def lesson_save(q):
             allowed = PAGE_CHANGES.get(status, set()) | ({st.get("paused_from")} if status == PAUSED else set())
             if to not in allowed:
                 raise Oops(f"A lesson can't go from {status} to {to}.")
+            need = BY_CONTINUE.get((status, to))
+            if need is not None and (action != "continue" or reach(st) < need):
+                raise Oops("That only happens with Continue, from the page before it. Refresh the page to catch up.")
             if to in (WRAPPING_UP, COMPLETE) and not leaf(f, "summary.json"):
                 raise Oops("The model hasn't finished training yet.")
             st = dict(st, status=to)
@@ -362,7 +408,15 @@ def lesson_save(q):
             pg = q["page"]
             if isinstance(pg, bool) or not isinstance(pg, int) or not FIRST_PAGE <= pg <= LAST_PAGE:
                 raise Oops("That isn't one of the lesson's pages.")
-            st["page"] = pg
+            if st["status"] == PAUSED:                 # a paused lesson keeps its place until you go back to it (Iso R3-1)
+                raise Oops("That lesson is paused. Refresh the page to catch up.")
+            span = REACH.get(st["status"])
+            if span is not None:
+                if pg > span[1]:                       # past where this status can be: a stale tab or a skipped Continue (B1, B18)
+                    raise Oops("That page isn't open yet. Refresh the page to catch up.")
+                st["page"] = max(reach(st), pg)        # rereading an earlier page never moves your place back
+        elif st["status"] in REACH:
+            st["page"] = reach(st)                     # a new status starts at the first page of its own stretch
         if "choices" in q:
             write_atomic(f / "lesson.json", json.dumps(L))
         st = write_status(f, st)
@@ -385,7 +439,7 @@ def start_lesson(q):
     with the choices sent along so nothing saved a moment earlier can be lost."""
     with lock:
         f, st = _mine(q)
-        if st["status"] != IN_PROGRESS:
+        if st["status"] != IN_PROGRESS or reach(st) < GUESS_PAGE:
             raise Oops("Training starts from Make a guess, once your choices are made.")
         if running():
             raise Oops("A model is already training. Let it finish, or stop it first.")
@@ -395,7 +449,12 @@ def start_lesson(q):
         L["started"] = time.time()
         write_atomic(f / "lesson.json", json.dumps(L))
         _train(f, L["profile"], L["size"], L["data"], L["set"])
-        st = write_status(f, dict(st, status=IN_TRAINING, page=WATCH_PAGE))
+        try:
+            st = write_status(f, dict(st, status=IN_TRAINING, page=WATCH_PAGE))
+        except OSError:                                # a run that its lesson doesn't know about is worse than no run (Iso R3-3)
+            _stop_current()
+            job.update(proc=None, run=None)
+            raise
     return dict(run=f.name, lesson=lesson_view(f, st))
 
 
@@ -455,12 +514,17 @@ def peek(q):
     ends = once(("ends", folder.name), lambda: np.flatnonzero(arr == 0))
     i = random.randrange(len(ends) - 1)
     ids = arr[ends[i] + 1:ends[i + 1]].tolist()
-    return dict(text=once(("tok", folder.name), lambda: tb.load_tok(folder.name)).decode(ids), tokens=len(ids))
+    return dict(text=tokenizer(folder).decode(ids), tokens=len(ids))
+
+
+def tokenizer(folder):
+    """A dataset's tokenizer, only from a real file in its own folder (Iso R2-1: it used to follow a link)."""
+    return once(("tok", folder.name), lambda: (leaf(folder, "tokenizer.json", True), tb.load_tok(folder.name))[1])
 
 
 def tokenize(q):
     folder, text = data_folder(q.get("data")), str(q.get("text", ""))[:600]
-    tok = once(("tok", folder.name), lambda: tb.load_tok(folder.name))
+    tok = tokenizer(folder)
     e = tok.encode(text)
     return dict(pieces=[dict(id=i, text=tok.decode([i])) for i in e.ids], chars=len(text))
 
@@ -528,19 +592,46 @@ def start(q):
 
 
 def _stop_current():
-    if running():
-        job["proc"].terminate()
-        job["proc"].wait(10)
+    """Stop the training program and wait until it has really ended. True once it has; False if it won't end even
+    after being killed. A stop that times out is a failed stop, never a cancel (Iso R3-5)."""
+    p = job["proc"]
+    if not p or p.poll() is not None:
+        return True
+    p.terminate()
+    try:
+        p.wait(10)
+    except subprocess.TimeoutExpired:
+        p.kill()                                       # asked nicely for 10 seconds; now insist
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            return False
+    return True
+
+
+def _finished(name):
+    """Training counts as finished once its summary is written: the model is saved by then, and the program is
+    only tidying up (Iso R3-5; STATUS_MATRIX A12 and B7 use the same test)."""
+    try:
+        return leaf(run_folder(name), "summary.json") is not None
+    except (Oops, OSError):
+        return False
 
 
 def stop(q):
-    """Stop the run the page names, and only that one, so an old tab can't stop a newer run (Iso #2)."""
+    """Stop the run the page names, and only that one, so an old tab can't stop a newer run (Iso #2).
+    Too late to stop (training already finished) says so with finished=true, and changes nothing (B7)."""
     want = q.get("run")
     with lock:
         now = running()
         if not now or not isinstance(want, str) or want.lower() != now.lower():
             return dict(stopped=False, running=now)
-        _stop_current()
+        if _finished(now):
+            return dict(stopped=False, finished=True)
+        if not _stop_current():
+            raise Oops("The training program didn't stop when asked. Close the classroom's black window to stop it.")
+        if _finished(now):                             # it finished in the moment between: finished, not canceled
+            return dict(stopped=False, finished=True)
         try:                                           # the lesson it belonged to is Canceled: you stopped it
             f = run_folder(now)
             st = status_of(f)
