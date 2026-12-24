@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/classroom.css">
 </head>
 <body>
-<header class="topbar">Tiny Model Classroom</header><div class="wrap"><nav id="nav" aria-label="Lessons"></nav><main id="main" aria-live="off"></main></div>
+<header class="topbar">Tiny Model Classroom</header><div class="wrap"><nav id="nav" aria-label="Lessons"></nav><main id="main" aria-live="off"></main></div><p id="live" class="sr-only" role="status"></p>
 <script>
 const $=(s,r=document)=>r.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=n=>Number(n).toLocaleString('en-US');
@@ -68,16 +68,31 @@ function nav(){
   const lock=i=>i===0?'':i===1?(door||pick?'':'Choose Create a Model on the Welcome page first'):i<WATCH?(pick?'':'Pick a lesson first'):i<=WATCH+1?(run?'':'Start training first'):(R&&R.summary?'':'Opens when training finishes');
   $('#nav').innerHTML=STEPS.map((s,i)=>{const w=lock(i);return `<button data-step="${i}" ${i===step&&!hist?'aria-current="step"':''} ${w?`disabled aria-disabled="true" title="${w}"`:''}>${s}</button>`}).join('')+`<div class="navsep"></div><button data-history ${hist?'aria-current="step"':''}>Run history</button>`+saveInfo();
 }
-function go(i){hist=false;step=Math.max(0,Math.min(STEPS.length-1,i));nav();PAGES[step]();scrollTo(0,0)}
+function go(i){hist=false;step=Math.max(0,Math.min(STEPS.length-1,i));nav();PAGES[step]();scrollTo(0,0);if(booted)focusHeading()}
 document.addEventListener('click',e=>{
   const o=e.target.closest('[data-open]');if(o){api('open_folder',{which:o.dataset.open}).catch(err=>alertBox(err.message));return}
   const s=e.target.closest('[data-step]'),g=e.target.closest('[data-go]');
-  if(e.target.closest('[data-history]')){hist=true;nav();runHistory();scrollTo(0,0)} else if(s&&!s.disabled)go(+s.dataset.step); else if(g&&!g.disabled)go(step+ +g.dataset.go);
+  if(e.target.closest('[data-history]')){hist=true;nav();runHistory();scrollTo(0,0);focusHeading()} else if(s&&!s.disabled)go(+s.dataset.step); else if(g&&!g.disabled)go(step+ +g.dataset.go);
 });
 // Fields never get refilled by the browser: every value comes from the learner's choices in this visit.
 /* Iso #8 (2026-12-24): every new page bumps gen, and a reply that comes back after the page changed,
    or after a newer request of the same kind, is dropped instead of being written onto the wrong page. */
 const latest=()=>{let n=0;return()=>{const m=++n,g=gen;return()=>m===n&&g===gen}};
+/* Iso #16 (2026-12-24): keyboard focus and announcements.
+   patch: rewrite a box only when its contents really changed, keeping open slide-outs open and focus where it was.
+   keepFocus: rebuild a page and put focus back on the same control.
+   tell: a short spoken note in the status line, at most one every 8 seconds unless it matters.
+   focusHeading: on a new page, move focus to its heading, so keyboard and screen-reader users start at the top. */
+let booted=false,told={run:null,q:0},toldAt=0;
+const patch=(el,html)=>{if(!el)return;const key=html.replace(/\btip\d+\b/g,'tip');if(el._k===key)return;
+  const open=[...el.querySelectorAll('details')].map(d=>d.open),F='button,a,summary,input,select,textarea,[tabindex]',a=document.activeElement,fi=el.contains(a)?[...el.querySelectorAll(F)].indexOf(a):-1;
+  el.innerHTML=html;el._k=key;el.querySelectorAll('details').forEach((d,i)=>{if(open[i])d.open=true});
+  if(fi>=0){const b=el.querySelectorAll(F)[fi];if(b)b.focus({preventScroll:true})}};
+const focusHeading=()=>{const h=$('#main h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}};
+const keepFocus=fn=>{const a=document.activeElement,d=a?.dataset||{};
+  const sel=!a||a===document.body?null:a.id?'#'+CSS.escape(a.id):d.pick?`[data-pick="${d.pick}"]`:d.size?`[data-size="${d.size}"]`:d.k?`[data-k="${d.k}"]`:null;
+  fn();const b=sel&&$(sel);if(b&&!b.disabled)b.focus({preventScroll:true});else if(sel)focusHeading()};
+const tell=(msg,matters)=>{const now=Date.now();if(!matters&&now-toldAt<8000)return;toldAt=now;const l=$('#live');l.textContent='';setTimeout(()=>{l.textContent=msg},60)};
 const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
 /* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
    Only openRun() keeps one, because there the run IS what you chose. */
@@ -230,17 +245,17 @@ function settings(){
   ${why('Can you tell me more about going through the pile more than once?',['One complete pass through the whole training pile is called an <b>epoch</b>. Under 1× means the model won\'t see every piece of text; well over 1× means it\'s rereading, which can tip into memorizing.','Strictly, the box counts <i>amount</i> of reading, not complete passes. Each step picks its snippets at random, so by the end some stories have been read more than others. 2× means as much reading as two full passes, not that every story was read exactly twice.',`The math behind the boxes is simple: ${num(r.steps)} steps × ${num(r.batch_size)} snippets per step × ${num(r.block_size)} tokens per snippet = ${num(toks)} tokens of reading. That\'s why only steps and batch size change these numbers. Learning rate and dropout don\'t: they change <i>how</i> it learns, not how much it reads.`,'Rereading isn\'t bad by itself. Image models are often trained for dozens of epochs over the same photos. Text is different, because a language model can memorize the exact words, so the big ones usually see most of their text only once, or even less.','When GPT-3 was trained, its builders gave the best text extra passes: Wikipedia was read about three times, while their enormous pile of web pages got less than half a pass. Even giant models get a reading list with favorites.'])}
   <p id="serr" class="err"></p>
   ${next('Continue')}`);
-  $('#main').onclick=e=>{const b=e.target.closest('[data-size]');if(b){cfg.size=b.dataset.size;settings()}};
+  $('#main').onclick=e=>{const b=e.target.closest('[data-size]');if(b){cfg.size=b.dataset.size;keepFocus(settings)}};
   document.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>{const x=Number(i.value),k=i.dataset.k;
     if(!i.value.trim()||!isFinite(x)){$('#serr').textContent='That needs to be a number.';return}
     if(x===S.recipe[k])delete cfg.set[k];else cfg.set[k]=x;
     if(k==='lr'){const m=x/10;if(m===S.recipe.min_lr)delete cfg.set.min_lr;else cfg.set.min_lr=m}
     if(k==='steps'){const ev=Math.max(10,Math.min(250,Math.round(x/10)));if(ev===250)delete cfg.set.eval_every;else cfg.set.eval_every=ev}
-    settings()});
+    keepFocus(settings)});
   document.querySelectorAll('[data-pick]').forEach(s=>s.onchange=()=>{const k=s.dataset.pick;
-    if(s.value==='__own'){cfg.custom[k]=true;settings();const i=$('#f-'+k);i.focus();i.select();return}
+    if(s.value==='__own'){cfg.custom[k]=true;keepFocus(settings);const i=$('#f-'+k);i.focus();i.select();return}
     cfg.custom[k]=false;const i=$('#f-'+k);i.value=s.value;i.onchange()});
-  if($('#rs'))$('#rs').onclick=()=>{cfg.set={...(pick.set||{})};cfg.custom={};settings()};
+  if($('#rs'))$('#rs').onclick=()=>{cfg.set={...(pick.set||{})};cfg.custom={};settings();const f=$('[data-k]');if(f)f.focus();tell('Hyperparameters reset.',true)};
 },
 // Review page (2026-12-23): everything the model will be built from, in one place, plus saving it as a profile.
 function review(){
@@ -293,7 +308,7 @@ function preview(){
   </div><p class="soft mini-note">The writing in the picture is real, from a 345K-parameter model after 300 steps. The numbers are made up for the picture.</p>`;
   const ex=(n,html)=>`<p data-pin="${n}">${pin(n)} ${html}</p>`;
   main(`<h1>What You'll See While It Learns</h1>
-  <p>In a moment the model starts practicing, and the next page fills up live. Here's a quick tour first, so you know what you're looking at once everything starts moving. Point at a number to find it in the picture.</p>
+  <p>In a moment the model starts practicing, and the next page fills up live. Here's a quick tour first, so you know what you're looking at once everything starts moving. Point at or tap a note, or move through them with the Tab key, to find it in the picture.</p>
   <div class="tour"><div>${mini}</div><div>
   ${ex(1,'<b>Watch for</b> is a tip from the lesson about the one thing most worth noticing in this run.')}
   ${ex(2,'<b>The progress bar</b> fills up as the model works through its practice.')}
@@ -311,7 +326,10 @@ function preview(){
   ${uncertaintyNote(V)}
   ${why('Can you tell me more about the prompt?',['Every so often during training, we stop and hand the model the same three openings to continue: &ldquo;Once upon a time, there was a little dog&rdquo;, &ldquo;Lily was sad because&rdquo; and &ldquo;The little lantern&rdquo;. An opening like this is called a <b>prompt</b>.','The prompts never change, so the only thing that changes is the model. That&rsquo;s what makes the samples fair to compare: same start, older model.','Prompts aren&rsquo;t questions. This model was never taught to chat, only to continue text, so a prompt is the beginning of a story, not a request. On the Talk to it page, you&rsquo;ll get to write your own.'])}  ${next('Continue')}`);
   const lit=(n,on)=>document.querySelectorAll(`[data-part="${n}"],[data-pin="${n}"]`).forEach(x=>x.classList.toggle('lit',on));
-  document.querySelectorAll('[data-part],[data-pin]').forEach(x=>{const n=x.dataset.part||x.dataset.pin;x.onmouseenter=()=>lit(n,true);x.onmouseleave=()=>lit(n,false)});
+  const off=n=>{if(document.activeElement?.dataset?.pin!==n)lit(n,false)};
+  document.querySelectorAll('[data-part],[data-pin]').forEach(x=>{const n=x.dataset.part||x.dataset.pin;x.onmouseenter=()=>lit(n,true);x.onmouseleave=()=>off(n)});
+  document.querySelectorAll('[data-pin]').forEach(x=>{const n=x.dataset.pin;x.tabIndex=0;x.onfocus=()=>lit(n,true);x.onblur=()=>lit(n,false)});   /* tap or Tab lights it up too */
+  document.querySelectorAll('.mini [data-part]').forEach(x=>{x.onclick=()=>document.querySelector(`[data-pin="${x.dataset.part}"]`)?.focus()});
 },
 function guess(){  if(!need())return;
   const G=['Random noise','Real words in a jumble','Good sentences that don\'t add up','A story that makes sense','The same words, over and over',"No idea yet, and that's fine"];
@@ -482,23 +500,30 @@ async function poll(){
   const mine=run,n=++pollN;let r;try{r=await api('run',{run:mine})}catch(e){if(run!==mine||n!==pollN)return;const l=$('#lvA');if(l)l.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
   if(run!==mine||n!==pollN)return;
   const ended=R?.live&&!r.live,first=!R,done=!R?.summary&&!!r.summary;R=r;if(first||ended||done)nav();
+  if(done&&!first)tell(`${R.lesson.name} has finished training.`,true);else if(ended&&!R.summary)tell(`${R.lesson.name} stopped early.`,true);
   if(!R.live){clearInterval(timer);api('state').then(s=>S=s).catch(()=>{})}
   if(hist||step!==WATCH){if(ended&&!hist&&step>WATCH)PAGES[step]();return}
   if(!$('#lvA'))return;
   const st=recs('step').at(-1),e=recs('eval'),z=e.at(-1),max=R.lesson.set.steps??S.recipe.steps,c=coach(),sm=recs('sample').at(-3)||recs('sample').at(-1),now=Math.max(st?.step||0,z?.step||0);
-  $('#wt').textContent=R.lesson.name+(R.live?' is learning':R.summary?' has finished':' stopped early');
-  $('#ww').innerHTML=R.lesson.watch?`<b>Watch for:</b> ${esc(R.lesson.watch)}`:'';
-  $('#lvA').innerHTML=`<div class="bar" role="progressbar" aria-label="Training progress" aria-valuemin="0" aria-valuenow="${now}" aria-valuemax="${max}" aria-valuetext="${num(now)} of ${num(max)} steps, ${Math.round(now/max*100)} percent"><i style="width:${now/max*100}%"></i></div>
-  <div class="stats"><div class="stat"><em>Steps</em><b>${num(now)}</b><span>of ${num(max)} steps</span></div>
-  <div class="stat"><em>Loss${tip(DEF.loss,'What is Loss?')}</em><b class="c-unseen">${z?fx(z.val_loss):'…'}</b><span>on text it has never seen. Lower is better.</span></div>
-  <div class="stat"><em>Uncertainty${tip(DEF.unc,'What is Uncertainty?')}</em><b>${z&&typeof z.val_loss==='number'?num(Math.max(1,Math.round(Math.exp(z.val_loss)))):'…'}</b><span>tokens it's choosing between, as if blindly</span></div></div>`;
-  $('#lvB').innerHTML=`<div class="coach ${c.bad?'bad':''}"><p class="m-0">${c.text}</p></div>
-  <div class="panel">${chart()}<div class="key"><span><i class="bg-unseen" aria-hidden="true"></i>gold: never seen</span><span><i class="bg-seen" aria-hidden="true"></i>teal: practiced on</span></div><p class="soft mt-3">Up and down is loss. Left to right is steps. Each dot is an exam. When the two lines sit on top of each other, it does equally well on both.</p></div>`;
-  $('#lvC').innerHTML=`${sm?`<h2 aria-labelledby="sayh"><span id="sayh">What it's saying at step <span class="c-live">${num(sm.step)}</span></span>${tip(DEF.step,'What does the step number mean?')}</h2>${writing(sm,true)}`:''}
-  ${R.console?`<details class="why"><summary>Technical details</summary><pre class="story">${esc(R.console)}</pre></details>`:''}
-  ${R.live?'<button class="btn" id="stp">Stop this run</button>':''}`;
-  if($('#stp'))$('#stp').onclick=()=>api('stop',{run}).then(poll);   /* names its run (Iso #2) */
-  $('#wn').innerHTML=R.live?'':next('Continue',!recs('sample').length);
+  const T=R.lesson.name+(R.live?' is learning':R.summary?' has finished':' stopped early');if($('#wt').textContent!==T)$('#wt').textContent=T;
+  patch($('#ww'),R.lesson.watch?`<b>Watch for:</b> ${esc(R.lesson.watch)}`:'');
+  if(!$('#lv-bar'))$('#lvA').innerHTML=`<div class="bar" id="lv-bar" role="progressbar" aria-label="Training progress" aria-valuemin="0"><i id="lv-fill"></i></div>
+  <div class="stats"><div class="stat"><em>Steps</em><b id="lv-now"></b><span id="lv-max"></span></div>
+  <div class="stat"><em>Loss${tip(DEF.loss,'What is Loss?')}</em><b class="c-unseen" id="lv-loss"></b><span>on text it has never seen. Lower is better.</span></div>
+  <div class="stat"><em>Uncertainty${tip(DEF.unc,'What is Uncertainty?')}</em><b id="lv-unc"></b><span>tokens it's choosing between, as if blindly</span></div></div>`;
+  const put=(id,t)=>{const e=$(id);if(e&&e.textContent!==t)e.textContent=t},bar=$('#lv-bar'),pct=Math.round(now/max*100);
+  bar.setAttribute('aria-valuenow',now);bar.setAttribute('aria-valuemax',max);bar.setAttribute('aria-valuetext',`${num(now)} of ${num(max)} steps, ${pct} percent`);$('#lv-fill').style.width=`${now/max*100}%`;
+  put('#lv-now',num(now));put('#lv-max',`of ${num(max)} steps`);put('#lv-loss',z?fx(z.val_loss):'…');put('#lv-unc',z&&typeof z.val_loss==='number'?num(Math.max(1,Math.round(Math.exp(z.val_loss)))):'…');
+  const q=Math.floor(now/max*4);   /* spoken milestones: a quarter, half, three quarters (opening a finished run says nothing) */
+  if(told.run!==run)told={run,q:R.live?q:4};else if(R.live&&q>told.q&&q<4){told.q=q;tell(`${q*25} percent done: step ${num(now)} of ${num(max)}.`+(z&&typeof z.val_loss==='number'?` Loss ${fx(z.val_loss)}.`:''))}
+  patch($('#lvB'),`<div class="coach ${c.bad?'bad':''}"><p class="m-0">${c.text}</p></div>
+  <div class="panel">${chart()}<div class="key"><span><i class="bg-unseen" aria-hidden="true"></i>gold: never seen</span><span><i class="bg-seen" aria-hidden="true"></i>teal: practiced on</span></div><p class="soft mt-3">Up and down is loss. Left to right is steps. Each dot is an exam. When the two lines sit on top of each other, it does equally well on both.</p></div>`);
+  if(!$('#lv-say'))$('#lvC').innerHTML='<div id="lv-say"></div><div id="lv-tech"></div><div id="lv-stop"></div>';
+  patch($('#lv-say'),sm?`<h2 aria-labelledby="sayh"><span id="sayh">What it's saying at step <span class="c-live">${num(sm.step)}</span></span>${tip(DEF.step,'What does the step number mean?')}</h2>${writing(sm,true)}`:'');
+  if(R.console){if(!$('#lv-pre'))$('#lv-tech').innerHTML='<details class="why"><summary>Technical details</summary><pre class="story" id="lv-pre"></pre></details>';put('#lv-pre',R.console)}
+  if(R.live&&!$('#stp')){$('#lv-stop').innerHTML='<button class="btn" id="stp">Stop this run</button>';$('#stp').onclick=()=>api('stop',{run}).then(poll)}   /* names its run (Iso #2) */
+  else if(!R.live&&$('#stp')){const had=document.activeElement===$('#stp');$('#lv-stop').innerHTML='';if(had)focusHeading()}
+  patch($('#wn'),R.live?'':next('Continue',!recs('sample').length));
 }
 // Run history: a page of its own, reached from the sidebar but outside the step-by-step workflow (2026-12-23)
 /* Run history (2026-12-24): the newest 15 runs, with Show 15 more, and a line that says how many are kept in all.
@@ -557,7 +582,7 @@ let misses=0,closed=false;
 const closedPage=()=>{closed=true;try{window.close()}catch(e){}
   document.body.innerHTML=`<header class="topbar">Tiny Model Classroom</header><div class="wrap"><nav id="nav" aria-label="Lessons"></nav><main id="main" role="status"><h1>The Classroom Is Closed</h1><p>The black window was closed, so the classroom has stopped. Nothing is lost: your runs and profiles are saved in their folders.</p><p>You can close this tab now. To come back, double-click <b>Open Classroom.bat</b>. If this tab is still open, it will reload by itself when the classroom is ready.</p></main></div>`};
 setInterval(async()=>{try{await fetch('/api/ping',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(closed)location.reload();misses=0}catch(e){if(++misses===2&&!closed)closedPage()}},3000);
-api('state').then(s=>{S=s;nav();go(0);staleNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
+api('state').then(s=>{S=s;nav();go(0);booted=true;staleNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
 /* Browser self-test (2026-12-24): only runs when the address ends in ?selftest. See tests/README_TESTS.md. */
 if(new URLSearchParams(location.search).has('selftest'))setTimeout(()=>{const x=document.createElement('script');x.src='/selftest.js';document.body.append(x)},800);
 </script>
