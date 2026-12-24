@@ -1,6 +1,6 @@
-# Lesson status test matrix (draft, 2026-12-24)
+# Lesson status test matrix (2026-12-24)
 
-Built from Jenn's status table (the spreadsheet "Tiny Model Classroom - Run history statuses", as of 13:31 on Dec 24) and the decisions made the same afternoon. **Draft: Jenn approves the rows.** Each row has an ID that the tests quote, so a failure points straight back here.
+Built from Jenn's status table (the spreadsheet "Tiny Model Classroom - Run history statuses", as of 13:31 on Dec 24) and the decisions made the same afternoon. Jenn's sheet and this matrix were checked against each other, row by row, at 14:24 on Dec 24, and agree. Each row has an ID that the tests quote, so a failure points straight back here.
 
 How each row is checked: **S** = server unit test (`tests/test_server.py`), **B** = browser self-test (`tests/selftest.js`), **M** = by hand (`tests/MANUAL_TESTS.md`).
 
@@ -116,9 +116,9 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | G4 | with no current lesson, the bar offers **Back to Run history** instead | B |
 | G5 | Continue on a past run's pages only moves between pages; no status changes | B |
 
-## H. Wording waiting for Jenn's yes
+## H. Wording (approved by Jenn, 2026-12-24 14:25)
 
-Everything here is a draft, put in the code so it can be tested. Change any of it and the tests that quote it change too.
+Jenn approved all of it. Change any of it and the tests that quote it change too.
 
 | Where | Draft |
 |---|---|
