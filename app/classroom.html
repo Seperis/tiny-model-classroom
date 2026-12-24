@@ -92,7 +92,16 @@ const focusHeading=()=>{const h=$('#main h1');if(h){h.tabIndex=-1;h.focus({preve
 const keepFocus=fn=>{const a=document.activeElement,d=a?.dataset||{};
   const sel=!a||a===document.body?null:a.id?'#'+CSS.escape(a.id):d.pick?`[data-pick="${d.pick}"]`:d.size?`[data-size="${d.size}"]`:d.k?`[data-k="${d.k}"]`:null;
   fn();const b=sel&&$(sel);if(b&&!b.disabled)b.focus({preventScroll:true});else if(sel)focusHeading()};
-const tell=(msg,matters)=>{const now=Date.now();if(!matters&&now-toldAt<8000)return;toldAt=now;const l=$('#live');l.textContent='';setTimeout(()=>{l.textContent=msg},60)};
+const tell=(msg,matters)=>{const now=Date.now();if(!matters&&now-toldAt<8000)return false;toldAt=now;const l=$('#live');l.textContent='';setTimeout(()=>{l.textContent=msg},60);return true};
+/* Iso V4 (2026-12-24, Jenn approved): a Start that answers after you've moved on doesn't pull you back.
+   You stay where you are, and a note says the run started, with a button to go and watch it. */
+const startedNote=(name,lesson,err)=>{$('#bgnote')?.remove();
+  document.body.insertAdjacentHTML('beforeend',`<div id="bgnote" class="stale" role="status">${err?`Starting ${esc(lesson)} didn't work: ${esc(err)}`:`${esc(lesson)} started training. <button class="link" id="bggo">Go to Watch it learn</button>`} <button class="link" id="bgx">Close</button></div>`);
+  $('#bgx').onclick=()=>$('#bgnote').remove();if($('#bggo'))$('#bggo').onclick=()=>{$('#bgnote').remove();openRun(name)}};
+async function beginRun(failed){const g=gen,lesson=pick.name;
+  try{const r=await api('start',{...cfg,profile:pick.id,name:pick.name,watch:pick.watch});
+    if(g===gen){run=r.run;R=null;view=0;go(WATCH)}else{S.running=r.run;nav();startedNote(r.run,lesson)}}
+  catch(e){if(g===gen)failed(e.message);else startedNote(null,lesson,e.message)}}
 const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
 /* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
    Only openRun() keeps one, because there the run IS what you chose. */
@@ -116,8 +125,7 @@ function welcome(){
     if(k.dataset.kind!=='auto'){door=true;lessonKind=k.dataset.kind;go(1);return}
     // Auto mode (2026-12-23): no decisions. Use the First Look profile as-is, start training, and go straight to watching.
     const p=S.profiles.find(x=>x.id==='first-look')||S.profiles.find(x=>x.kind==='good');k.disabled=true;
-    try{choose(p);const r=await api('start',{...cfg,profile:pick.id,name:pick.name,watch:pick.watch});run=r.run;R=null;view=0;go(WATCH)}
-    catch(err){k.disabled=false;const w=$('#we');w.hidden=false;w.textContent=err.message}};
+    choose(p);beginRun(msg=>{k.disabled=false;const w=$('#we');w.hidden=false;w.textContent=msg})};
 },
   function lessons(){
   const card=p=>{const off=LESSONS_OFF.includes(p.id);return `<button class="card" data-p="${esc(p.id)}" aria-pressed="${pick?.id===p.id}" ${off?'disabled aria-disabled="true"':''}>${off||p.level?`<span class="tags">${off?'<span class="tag">Coming soon</span>':''}${p.level?`<span class="tag">${esc(p.level)}</span>`:''}</span>`:''}<b>${esc(p.name)}</b><span>${esc(p.blurb)}</span></button>`};
@@ -285,8 +293,9 @@ function review(){
   ${isLocked()?'':why('What gets saved, and where?',['Saving keeps your <b>training profile</b>: the dataset, the model size, and your four hyperparameter settings, under the name you give it. It doesn\'t save a trained model. Those are kept automatically every time you train one, and you can find them in Run history.','Your training profiles go in one small file called <b>my_profiles.json</b>, in the classroom\'s <b>profiles</b> folder on this computer. Nothing is sent anywhere else.','Why save at all? So you can come back to an experiment later without rebuilding it from scratch. Saving with a name you\'ve already used replaces that training profile.'])}
   <div class="row"><button class="btn" data-go="-1">Back</button><button class="btn go" data-go="1">Continue</button><button class="btn push-right" id="over">Start Over</button></div>
   <dialog id="overask" aria-labelledby="overq"><p id="overq"><b>You sure?</b></p><p>Starting over clears your lesson and every choice you've made, and takes you back to the Welcome page. Your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="overno" autofocus>Keep going</button><button class="btn" id="overyes">Yes, start over</button></div></dialog>`);
-  $('#sv').onclick=async()=>{try{const r=await api('save_profile',{...cfg,custom:undefined,name:$('#pn').value,blurb:`${num(params(cfg.size,v))} parameters, ${num(full().steps)} steps, on ${cfg.data}.`});
-    S=await api('state');choose(S.profiles.find(p=>p.id===r.id));review();$('#sm').textContent='Saved. It will be on the lesson page from now on.'}catch(e){$('#sm').textContent=e.message}};
+  $('#sv').onclick=async()=>{const g=gen,pname=$('#pn').value;try{const r=await api('save_profile',{...cfg,custom:undefined,name:$('#pn').value,blurb:`${num(params(cfg.size,v))} parameters, ${num(full().steps)} steps, on ${cfg.data}.`});
+    S=await api('state');if(g!==gen){nav();tell(`Saved the profile ${pname}.`,true);return}   /* moved on: saved, but you stay where you are (Iso V4) */
+    choose(S.profiles.find(p=>p.id===r.id));review();$('#sm').textContent='Saved. It will be on the lesson page from now on.'}catch(e){if(g===gen)$('#sm').textContent=e.message;else tell(`The profile wasn't saved: ${e.message}`,true)}};
   // Start Over (2026-12-24): asks first, then clears every choice and returns to Welcome. Saved profiles and runs are kept.
   const ask=$('#overask'); $('#over').onclick=()=>ask.showModal(); $('#overno').onclick=()=>ask.close();
   $('#overyes').onclick=()=>{ask.close();clearInterval(timer);timer=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;go(0)};},
@@ -344,7 +353,7 @@ function guess(){  if(!need())return;
   <p id="ge" class="err"></p>
   <div class="row"><button class="btn" data-go="-1">Back</button><button class="btn go" id="start" ${cfg.guess?'':'disabled'}>Start training</button></div>`);
   $('#main').onclick=e=>{const b=e.target.closest('[data-g]');if(b){cfg.guess=b.dataset.g;guess()}};
-  $('#start').onclick=async()=>{$('#start').disabled=true;try{const r=await api('start',{...cfg,profile:pick.id,name:pick.name,watch:pick.watch});run=r.run;R=null;view=0;go(WATCH)}catch(e){$('#ge').textContent=e.message;$('#start').disabled=false}};
+  $('#start').onclick=()=>{$('#start').disabled=true;beginRun(msg=>{$('#ge').textContent=msg;$('#start').disabled=false})};
 },
 function watch(){
   if(!run){main(`<h1>Watch it learn</h1><p>Nothing is training yet. Pick a lesson and press Start training, or open an earlier run from Run history.</p><div class="row"><button class="btn go" data-step="${STEPS.indexOf('Pick a lesson')}">Pick a lesson</button><button class="btn" data-history>Go to Run history</button></div>`);return}
@@ -386,8 +395,9 @@ function talk(){
   $('#wr').onclick=async()=>{const b=$('#wr'),g=gen;b.disabled=true;$('#tx').textContent='Writing…';try{const r=await api('talk',{run,prompt:$('#pr').value,temp:Number($('#te').value)});if(g!==gen)return;$('#tx').innerHTML=`<span class="soft">${esc(r.prompt)}</span>${esc(r.text)}`}catch(e){if(g!==gen)return;$('#tx').textContent=e.message}b.disabled=false};
   let t;const fresh=latest(),f=async()=>{const ok=fresh();try{const r=await api('guesses',{run,prompt:$('#pr').value});const g=$('#gu');if(!g||!ok())return;
     g.innerHTML=r.top.map((x,i)=>`<button class="guess" data-i="${i}" aria-label="${esc(x.end?'the end':say(x.text))}, ${x.p<.01?'less than 1':Math.round(x.p*100)} percent"><span class="gt">${esc(x.text.replace(/ /g,'·').replace(/\n/g,'↵'))}</span><span class="bar"><i style="width:${x.p*100}%"></i></span><span>${x.p<.01?'<1':Math.round(x.p*100)}%</span></button>`).join('');
-    g.onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!r.top[b.dataset.i].end){$('#pr').value+=r.top[b.dataset.i].text;f()}}}catch(e){if(ok()&&$('#gu'))$('#gu').textContent=e.message}};
-  $('#pr').oninput=()=>{clearTimeout(t);t=setTimeout(f,250)};f();
+    g.onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!b.disabled&&!r.top[b.dataset.i].end){$('#pr').value+=r.top[b.dataset.i].text;stale();f()}}}catch(e){if(ok()&&$('#gu'))$('#gu').textContent=e.message}};
+  const stale=()=>{fresh();$('#gu')?.querySelectorAll('button').forEach(b=>b.disabled=true)};   /* Iso V4: guesses for the old prompt */
+  $('#pr').oninput=()=>{clearTimeout(t);stale();t=setTimeout(f,250)};f();
 },
 function recap(){
   if(!has())return; if(!R.summary){main("<h1>What happened?</h1><p>It hasn't finished training. If it's still running, this page will open by itself when it's done.</p>");return}
@@ -495,9 +505,12 @@ function chart(){
   const e=recs('eval').filter(r=>typeof r.val_loss==='number'),W=780,H=170, /* shorter chart (2026-12-24) so the boxes, the chart and the latest writing fit on one screen */L=46,B=34,max=Math.max(1,R.lesson.set.steps??S.recipe.steps);
   if(!e.length)return'';
   const top=Math.max(...e.map(r=>Math.max(r.val_loss,r.extra?.train_loss_eval||0)))*1.05,X=s=>L+s/max*(W-L-14),Y=v=>10+(1-v/top)*(H-B-10);
-  const line=(f,c,w=3)=>`<polyline fill="none" style="stroke:${c}" stroke-width="${w}" stroke-linejoin="round" points="${e.map(r=>X(r.step)+','+Y(f(r))).join(' ')}"/>`+e.map(r=>`<circle cx="${X(r.step)}" cy="${Y(f(r))}" r="3.5" style="fill:${c}"/>`).join('');
+  /* Iso V6 (2026-12-24): draw only measured points, and break the line where a measurement is missing,
+     so the picture says exactly what the description says. Nothing is filled in from the other line. */
+  const ok=v=>typeof v==='number'&&isFinite(v),line=(f,c,w=3)=>{const segs=[[]];for(const r of e){const v=f(r);if(ok(v))segs.at(-1).push(X(r.step)+','+Y(v));else if(segs.at(-1).length)segs.push([])}
+    return segs.filter(g=>g.length).map(g=>`<polyline fill="none" style="stroke:${c}" stroke-width="${w}" stroke-linejoin="round" points="${g.join(' ')}"/>`).join('')+e.filter(r=>ok(f(r))).map(r=>`<circle cx="${X(r.step)}" cy="${Y(f(r))}" r="3.5" style="fill:${c}"/>`).join('')};
   const ty=[...Array(Math.floor(top)+1).keys()].filter(v=>top<9||v%2===0);
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(chartAlt(e,max))}">${ty.map(v=>`<line x1="${L}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" class="gridline"/><text x="${L-10}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}${[0,.25,.5,.75,1].map(f=>`<text x="${X(max*f)}" y="${H-10}" text-anchor="${f===1?'end':'middle'}">${num(Math.round(max*f))}</text>`).join('')}${line(r=>r.extra?.train_loss_eval??r.val_loss,'var(--seen)',9)}${line(r=>r.val_loss,'var(--unseen)')}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(chartAlt(e,max))}">${ty.map(v=>`<line x1="${L}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" class="gridline"/><text x="${L-10}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}${[0,.25,.5,.75,1].map(f=>`<text x="${X(max*f)}" y="${H-10}" text-anchor="${f===1?'end':'middle'}">${num(Math.round(max*f))}</text>`).join('')}${line(r=>r.extra?.train_loss_eval,'var(--seen)',9)}${line(r=>r.val_loss,'var(--unseen)')}</svg>`;
 }
 async function poll(){
   const mine=run,n=++pollN;let r;try{r=await api('run',{run:mine})}catch(e){if(run!==mine||n!==pollN)return;const l=$('#lvA');if(l)l.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
@@ -518,9 +531,9 @@ async function poll(){
   bar.setAttribute('aria-valuenow',now);bar.setAttribute('aria-valuemax',max);bar.setAttribute('aria-valuetext',`${num(now)} of ${num(max)} steps, ${pct} percent`);$('#lv-fill').style.width=`${now/max*100}%`;
   put('#lv-now',num(now));put('#lv-max',`of ${num(max)} steps`);put('#lv-loss',z?fx(z.val_loss):'…');put('#lv-unc',z&&typeof z.val_loss==='number'?num(Math.max(1,Math.round(Math.exp(z.val_loss)))):'…');
   const q=Math.floor(now/max*4);   /* spoken milestones: a quarter, half, three quarters (opening a finished run says nothing) */
-  if(told.run!==run)told={run,q:R.live?q:4};else if(R.live&&q>told.q&&q<4){told.q=q;tell(`${q*25} percent done: step ${num(now)} of ${num(max)}.`+(z&&typeof z.val_loss==='number'?` Loss ${fx(z.val_loss)}.`:''))}
+  if(told.run!==run)told={run,q:R.live?q:4};else if(R.live&&q>told.q&&q<4&&tell(`${q*25} percent done: step ${num(now)} of ${num(max)}.`+(z&&typeof z.val_loss==='number'?` Loss ${fx(z.val_loss)}.`:'')))told.q=q;   /* held back by the limit? try again next second (Iso #16) */
   patch($('#lvB'),`<div class="coach ${c.bad?'bad':''}"><p class="m-0">${c.text}</p></div>
-  <div class="panel">${chart()}<div class="key"><span><i class="bg-unseen" aria-hidden="true"></i>gold: never seen</span><span><i class="bg-seen" aria-hidden="true"></i>teal: practiced on</span></div><p class="soft mt-3">Up and down is loss. Left to right is steps. Each dot is an exam. When the two lines sit on top of each other, it does equally well on both.</p></div>`);
+  <div class="panel">${chart()}<div class="key"><span><i class="bg-unseen" aria-hidden="true"></i>gold: never seen</span><span><i class="bg-seen" aria-hidden="true"></i>teal: practiced on${e.some(r=>typeof r.extra?.train_loss_eval==='number')?'':' (not measured in this run)'}</span></div><p class="soft mt-3">Up and down is loss. Left to right is steps. Each dot is an exam. When the two lines sit on top of each other, it does equally well on both.</p></div>`);
   if(!$('#lv-say'))$('#lvC').innerHTML='<div id="lv-say"></div><div id="lv-tech"></div><div id="lv-stop"></div>';
   patch($('#lv-say'),sm?`<h2 aria-labelledby="sayh"><span id="sayh">What it's saying at step <span class="c-live">${num(sm.step)}</span></span>${tip(DEF.step,'What does the step number mean?')}</h2>${writing(sm,true)}`:'');
   if(R.console){if(!$('#lv-pre'))$('#lv-tech').innerHTML='<details class="why"><summary>Technical details</summary><pre class="story" id="lv-pre"></pre></details>';put('#lv-pre',R.console)}
@@ -567,8 +580,8 @@ function runHistory(){
   $('#emptyno').onclick=()=>empty.close();
   $('#emptyyes').onclick=async()=>{empty.close();try{const o=await api('empty_trash',{confirm:true});await after(`Deleted ${o.deleted} run${o.deleted===1?'':'s'} for good.`+(o.failed.length?` ${o.failed.length} couldn't be deleted.`:''))}catch(e){say(e.message)}};
 }
-async function openRun(name){run=name;view=0;let r;try{r=await api('run',{run:name})}catch(e){if(run===name)alertBox(e.message);return}
-  if(run!==name)return;R=r;
+async function openRun(name){const g=gen;let r;try{r=await api('run',{run:name})}catch(e){if(g===gen)alertBox(e.message);return}
+  if(g!==gen)return;run=name;view=0;R=r;   /* Iso V4: moved on while it loaded? stay put */
   const l=R.lesson;choose({id:l.profile,name:l.name,watch:l.watch,size:l.size,data:l.data,set:l.set},true);cfg.guess=l.guess||cfg.guess;go(WATCH)}
 /* Print from Run history (2026-12-24): borrows the run just long enough to build its report, then puts back whatever you had open. */
 async function printRun(name){let r;try{r=await api('run',{run:name})}catch(e){alertBox(e.message);return}
