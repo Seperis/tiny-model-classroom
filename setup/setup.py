@@ -26,39 +26,80 @@ def sha(b):
 
 def check(folder, want):
     """Compare one built dataset with the fingerprints in datasets.lock.json, by reading the files themselves:
-    every token array, every split's text and the tokenizer. The manifest is only a label; it's checked too,
-    but never trusted on its own (Iso #4). Returns a list of problems (empty = match)."""
+    every token array, every split's text and the tokenizer. The manifest is only a label: its fingerprints and
+    the numbers the classroom uses from it (vocabulary size, documents, tokens, characters) must agree with the
+    files and the lock, but it's never trusted on its own (Iso #4, V3). Returns a list of problems (empty = match).
+    Never raises on a damaged file: every odd shape becomes a plain problem instead."""
     import numpy as np
     if not (folder / "manifest.json").exists():
         return ["not built"]
     bad = []
     tok = folder / "tokenizer.json"
+    vocab = None
     if not tok.is_file():
         bad.append("tokenizer is missing")
     elif sha(tok.read_bytes()) != want["tokenizer_sha256"]:
         bad.append("tokenizer differs")
+    else:
+        try:
+            from tokenizers import Tokenizer
+            vocab = Tokenizer.from_file(str(tok)).get_vocab_size()
+        except Exception:
+            bad.append("tokenizer can't be read")
+    chars = {}
     for split, w in want["splits"].items():
         arr_path, txt_path = folder / f"{split}.npy", folder / f"{split}.txt"
         if not arr_path.is_file():
-            bad.append(f"{split} tokens are missing"); continue
-        try:
-            arr = np.load(arr_path, allow_pickle=False)
-        except Exception:
-            bad.append(f"{split} tokens can't be read"); continue
-        if arr.dtype != np.uint16 or arr.ndim != 1 or len(arr) != w["tokens"] or sha(arr.tobytes()) != w["sha256"]:
-            bad.append(f"{split} tokens differ ({len(arr)} tokens; expected {w['tokens']})")
+            bad.append(f"{split} tokens are missing")
+        else:
+            try:
+                arr = np.load(arr_path, allow_pickle=False)
+                if arr.dtype != np.uint16 or arr.ndim != 1:
+                    bad.append(f"{split} tokens have the wrong shape ({arr.dtype}, {arr.ndim} dimensions; expected uint16, 1)")
+                elif len(arr) != w["tokens"] or sha(arr.tobytes()) != w["sha256"]:
+                    bad.append(f"{split} tokens differ ({len(arr)} tokens; expected {w['tokens']})")
+            except Exception:
+                bad.append(f"{split} tokens can't be read")
         if not txt_path.is_file():
             bad.append(f"{split} text is missing")
-        elif "text_sha256" in w and sha(txt_path.read_bytes()) != w["text_sha256"]:
-            bad.append(f"{split} text differs")
+        else:
+            raw_text = txt_path.read_bytes()
+            if "text_sha256" in w and sha(raw_text) != w["text_sha256"]:
+                bad.append(f"{split} text differs")
+            else:
+                try:   # the text is the documents joined by a blank line, so its length gives the character count
+                    chars[split] = len(raw_text.decode("utf-8")) - 2 * max(0, w["docs"] - 1)
+                except UnicodeDecodeError:
+                    bad.append(f"{split} text can't be read")
     try:
         m = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-        if m.get("tokenizer_sha256") != want["tokenizer_sha256"] or any(
-                m.get("splits", {}).get(s, {}).get("sha256") != w["sha256"] for s, w in want["splits"].items()):
-            bad.append("its manifest doesn't match its files")
-    except ValueError:
+        splits = m.get("splits") if isinstance(m, dict) else None
+        if not isinstance(splits, dict) or not all(isinstance(splits.get(s_), dict) for s_ in want["splits"]):
+            bad.append("its manifest is the wrong shape")
+        else:
+            wrong = [k for k, ok in (
+                ("tokenizer fingerprint", m.get("tokenizer_sha256") == want["tokenizer_sha256"]),
+                ("vocabulary size", vocab is None or m.get("vocab") == vocab),
+                *((f"{s_} fingerprint", splits[s_].get("sha256") == w["sha256"]) for s_, w in want["splits"].items()),
+                *((f"{s_} documents", splits[s_].get("docs") == w["docs"]) for s_, w in want["splits"].items()),
+                *((f"{s_} tokens", splits[s_].get("tokens") == w["tokens"]) for s_, w in want["splits"].items()),
+                *((f"{s_} characters", s_ not in chars or splits[s_].get("chars") == chars[s_]) for s_ in want["splits"]),
+            ) if not ok]
+            if wrong:
+                bad.append("its manifest doesn't match its files: " + ", ".join(wrong))
+    except (ValueError, OSError):
         bad.append("its manifest can't be read")
     return bad
+
+
+def ask(question):
+    """Yes unless they say no. With nobody at the keyboard (not a terminal), the answer is no."""
+    if not sys.stdin.isatty():
+        return False
+    try:
+        return input(question + " [Y/n] ").strip().lower() in ("", "y", "yes")
+    except EOFError:
+        return False
 
 
 def main():
@@ -86,6 +127,26 @@ def main():
             if r.returncode:
                 print(f"  Building {name} failed. The messages above say why.\n"); ok = False; continue
         bad = check(folder, want)
+        if bad and bad != ["not built"] and not only_check:
+            # Damaged but complete-looking (Iso V3). Ask first; the old copy is moved aside, never deleted.
+            print(f"  {target}: DOES NOT MATCH the tested dataset: " + "; ".join(bad))
+            if ask(f"  Move the damaged copy aside and build a fresh {target}?"):
+                aside = DATA / f"{target}.damaged-{time.strftime('%Y%m%d-%H%M%S')}"
+                folder.rename(aside)
+                print(f"  Moved to data\\{aside.name}. You can delete it once the new one checks out.")
+                print(f"Building {name}" + (f" as {target}" if prefix else "") + "...", flush=True)
+                args = [a.replace("storytime", prefix + "storytime") if prev == "--tokenizer-from" else a
+                        for prev, a in zip([""] + want["prep"], want["prep"])]
+                r = subprocess.run([sys.executable, str(ROOT / "app" / "tinybench.py"), "prep", "--name", target, *args], cwd=ROOT)
+                bad = check(folder, want) if not r.returncode else [f"building it again failed (the messages above say why)"]
+                if not bad:
+                    print(f"  {target}: rebuilt, and it matches the dataset the classroom was tested with.")
+                    continue
+            else:
+                print(f"  Left as it is. To repair it later, run Setup.bat again and answer yes, or move data\\{target}")
+                print(f"  somewhere else yourself and run Setup.bat.")
+                ok = False
+                continue
         if bad == ["not built"]:
             print(f"  {target}: not built yet. Run setup.py without --check to build it."); ok = False
         elif bad:

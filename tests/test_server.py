@@ -252,6 +252,36 @@ class Fingerprints(unittest.TestCase):                   # Iso #4: setup must re
             (e / "train.txt").write_text("not Shakespeare", encoding="utf-8")
             self.assertIn("train text differs", st.check(e, want))
 
+    def test_odd_shapes_are_problems_not_crashes(self):         # Iso V3
+        import numpy as np
+        want = st.LOCK["shakespeare"]
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t)
+            a = t / "scalar"; shutil.copytree(ROOT / "data/shakespeare", a)
+            np.save(a / "dev.npy", np.array(7, dtype=np.uint16))           # right type, no length at all
+            self.assertTrue(any("dev tokens have the wrong shape" in x for x in st.check(a, want)))
+            b = t / "manifest-list"; shutil.copytree(ROOT / "data/shakespeare", b)
+            (b / "manifest.json").write_text("[1, 2, 3]", encoding="utf-8")
+            self.assertIn("its manifest is the wrong shape", st.check(b, want))
+            c_ = t / "pickle"; shutil.copytree(ROOT / "data/shakespeare", c_)
+            np.save(c_ / "train.npy", np.array([{"x": 1}], dtype=object), allow_pickle=True)
+            self.assertIn("train tokens can't be read", st.check(c_, want))
+
+    def test_manifest_numbers_must_match(self):                 # Iso V3: right files, wrong label
+        want = st.LOCK["shakespeare"]
+        for field, path, value in (("vocabulary size", ("vocab",), 4096), ("train tokens", ("splits", "train", "tokens"), 12),
+                                   ("dev documents", ("splits", "dev", "docs"), 1), ("test characters", ("splits", "test", "chars"), 5)):
+            with tempfile.TemporaryDirectory() as t:
+                d = pathlib.Path(t) / "relabelled"; shutil.copytree(ROOT / "data/shakespeare", d)
+                m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+                box = m
+                for k in path[:-1]:
+                    box = box[k]
+                box[path[-1]] = value
+                (d / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+                got = st.check(d, want)
+                self.assertTrue(any(field in x for x in got), f"{field}: {got}")
+
 
 class Http(unittest.TestCase):
     """The real request handler, on a spare port, from outside: headers, origins and malformed requests."""
