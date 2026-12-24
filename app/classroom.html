@@ -119,6 +119,8 @@ function lockPage(){if(!S?.running||hist||step>=WATCH)return;const m=$('#main');
 function choose(p,keepRun){if(p.kind==='good'||p.kind==='broken')lessonKind=p.kind;pick=p;cfg={size:p.size,data:p.data,set:{...p.set}};
   if(!keepRun){if(R?.live||(run&&run===S.running))S.running=run;clearInterval(timer);timer=null;run=null;R=null;view=0}}   /* a run still training is never forgotten (2026-12-24) */
 
+/* Start over (Review your choices) and Cancel (Watch it learn) do exactly the same thing, from one place (Jenn, 2026-12-24). */
+function startOver(){clearInterval(timer);timer=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;go(0)}
 const PAGES=[
 // The mission statement gets a page of its own (split from the lesson picker 2026-12-23)
 function welcome(){
@@ -311,7 +313,7 @@ function review(){
     choose(S.profiles.find(p=>p.id===r.id));review();$('#sm').textContent='Saved. It will be on the lesson page from now on.'}catch(e){if(g===gen)$('#sm').textContent=e.message;else tell(`The profile wasn't saved: ${e.message}`,true)}};
   // Start Over (2026-12-24): asks first, then clears every choice and returns to Welcome. Saved profiles and runs are kept.
   const ask=$('#overask'); $('#over').onclick=()=>ask.showModal(); $('#overno').onclick=()=>ask.close();
-  $('#overyes').onclick=()=>{ask.close();clearInterval(timer);timer=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;go(0)};},
+  $('#overyes').onclick=()=>{ask.close();startOver()};},
 // What you'll see (2026-12-24): a tour of the training page before it starts moving
 function preview(){
   if(!need())return; const V=S.datasets[cfg.data].vocab, r=full(), T=r.steps, N=Math.round(T*0.4);
@@ -554,10 +556,12 @@ async function poll(){
   /* Jenn (2026-12-24): no Back on this page. Continue on the left, Stop at the far right. Stop works while it
      trains and Continue once it's done; the buttons stay put and only switch on and off, so focus isn't lost. */
   if(!$('#stp')){$('#wn').innerHTML='<div class="row"><button class="btn go" data-go="1" id="wgo">Continue</button><button class="btn push-right" id="stp">Stop this run</button></div>'
-      +'<dialog id="stopask" aria-labelledby="stopq"><p id="stopq"><b>Stop training?</b></p><p>Stopping now will cancel this run. It can&rsquo;t pick up again where it left off.</p><div class="row row-end mb-0"><button class="btn" id="stopno" autofocus>Keep training</button><button class="btn" id="stopyes">Yes, cancel it</button></div></dialog>';
+      +'<dialog id="stopask" aria-labelledby="stopq"><p id="stopq"><b>Stop training?</b></p><p>Stopping now will cancel this run. It can&rsquo;t pick up again where it left off. Like Start over, it clears your lesson and every choice you&rsquo;ve made and takes you back to the Welcome page. The cancelled run stays in Run history, and your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="stopno" autofocus>Keep training</button><button class="btn" id="stopyes">Yes, cancel it</button></div></dialog>';
     /* Jenn (2026-12-24): stopping cancels the run, so Stop asks first. Keep training is the default. */
     const ask=$('#stopask');$('#stp').onclick=()=>ask.showModal();$('#stopno').onclick=()=>ask.close();
-    $('#stopyes').onclick=()=>{ask.close();$('#stp').dataset.had='1';$('#stp').disabled=true;api('stop',{run}).then(poll).catch(e=>{$('#stp').disabled=false;alertBox(e.message)})}}   /* names its run (Iso #2) */
+    $('#stopyes').onclick=()=>{ask.close();$('#stp').disabled=true;api('stop',{run})   /* names its run (Iso #2) */
+      .then(()=>{S.running=null;startOver();tell('Training cancelled. You\'re back at the Welcome page.',true)})
+      .catch(e=>{$('#stp').disabled=false;alertBox(e.message)})}}
   const stp=$('#stp'),wgo=$('#wgo'),onStop=document.activeElement===stp||stp.dataset.had==='1';   /* pressing Stop switches it off, which drops focus: remember it */
   stp.disabled=!R.live;wgo.disabled=R.live||!recs('sample').length;
   if(onStop&&!R.live){delete stp.dataset.had;if(wgo.disabled)focusHeading();else wgo.focus()}   /* training ended while you were on Stop: go to Continue */
