@@ -25,7 +25,18 @@ Use a new folder, and a path with a space in it (for example `C:\Tiny Model Clas
 - [ ] Close the terminal window → within about 6 seconds the tab shows **The Classroom Is Closed**.
 - [ ] With that tab still open, start the classroom again → the tab reloads to Welcome by itself.
 - [ ] In the terminal, press **Ctrl+C**, then **Y** → the window closes, and the tab says the classroom is closed.
-- [ ] Refresh the page mid-lesson → it goes back to Welcome with every choice cleared.
+- [ ] Refresh the page mid-lesson (say, on Choose the settings after changing a setting) → the same page comes back, with your change (STATUS_MATRIX E1).
+- [ ] Go to Welcome, then refresh → Welcome, saying "You have a lesson going", and **Go back to it** opens the page you left (E2).
+- [ ] Close the terminal window mid-lesson (before training), start the classroom again → your lesson is still there, as above (E3).
+- [ ] Close the terminal window **during training**, start the classroom again → Run history says "Cancelled: the classroom was closed", and nothing is frozen (A15, E4).
+
+## 2a. Lesson statuses that need a person
+
+The full list is `tests\STATUS_MATRIX.md`. Most of it is checked by the safety tests and the browser self-test; these few need a person.
+
+- [ ] **Training breaks off by itself** (A14): start Storyteller training and stay on Watch it learn. In Task Manager, end the Python process whose command line has `tinybench.py train` (the classroom's own window stays open). The page says "This run stopped before it finished, so this lesson is over" with **Start over**, and the other pages unlock within about 3 seconds.
+- [ ] **Two tabs** (B18): open the classroom in two tabs. In tab 1, start a lesson and pick a size. In tab 2 (refreshed), pick a different lesson and say yes. Back in tab 1, press Continue → a plain message says the lesson isn't current any more, and the page catches up.
+- [ ] **Keyboard and Narrator** on the new parts: the "Start a new lesson?" question (Tab between the two buttons, Escape closes it as "Keep my lesson"), the frozen-page notice and its link, the "You have a lesson going" link, and the past-run bar.
 
 ## 3. Each lesson, start to finish
 

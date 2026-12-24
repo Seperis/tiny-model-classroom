@@ -1,0 +1,142 @@
+# Lesson status test matrix (draft, 2026-12-24)
+
+Built from Jenn's status table (the spreadsheet "Tiny Model Classroom - Run history statuses", as of 13:31 on Dec 24) and the decisions made the same afternoon. **Draft: Jenn approves the rows.** Each row has an ID that the tests quote, so a failure points straight back here.
+
+How each row is checked: **S** = server unit test (`tests/test_server.py`), **B** = browser self-test (`tests/selftest.js`), **M** = by hand (`tests/MANUAL_TESTS.md`).
+
+## The statuses
+
+| Status | Its pages | Frozen pages show | Ends |
+|---|---|---|---|
+| Started | Meet the data → Choose a size | nothing (everything usable) | no |
+| In Progress | Choose the settings → Make a guess (Meet the data → Choose a size still count as inside the lesson) | nothing | no |
+| In Training | Watch it learn | training notice | no |
+| Wrapping Up | Watch it grow up → Talk to it | (never seen: leaving makes it Not Complete) | no |
+| Not Complete | Watch it grow up → Talk to it | "Finish it" notice | no |
+| Paused | (none: you're outside the lesson) | nothing | no |
+| Complete | What happened? | nothing | **yes** |
+| Canceled | (none) | nothing | **yes** |
+
+**Rules that every row depends on:**
+- At most one lesson is unfinished at any time: the **current lesson**. Every other entry is Complete or Canceled.
+- **Pick a lesson is the lesson's front door.** Being on it never pauses anything. Picking a lesson name there while the current lesson is Started, In Progress or Paused asks first; "Yes" cancels it and starts the new one.
+- **Paused** means leaving the lesson's pages for anywhere except Pick a lesson (Welcome, Run history). It remembers what it was paused from and goes back to exactly that.
+- **Point of No Return:** from In Training until Complete or Canceled, every page before Watch it learn is read-only.
+- When a lesson ends (Complete or Canceled), it isn't the current lesson any more. Anything still on screen from it is a past run.
+- Coming back to a Paused or Not Complete lesson opens **the page you left** (Claude's assumption; Jenn didn't pick one).
+- Statuses are internal names. Students see the friendly labels in section F.
+
+**Where it's kept:** every lesson is a folder in `runs/` from Started on: `lesson.json` (the choices) and `status.json` (status, what it was paused from, why it was cancelled, the page you left). Training writes into the same folder. Trash, Restore and Empty trash work on these folders exactly as on runs. Runs from before this change have no `status.json`: finished ones count as Complete, the rest as Canceled.
+
+**Why a lesson was cancelled** (stored, shown in Run history): `start_over` (Start over), `new_lesson` (picked another lesson), `stopped` (Stop this run), `broke_down` (training broke off, for example loss stopped being a number), `closed` (the classroom was closed during training).
+
+## A. Changes that must happen
+
+| ID | From → To | How (page → button) | Then | Check |
+|---|---|---|---|---|
+| A1 | (none) → Started | Pick a lesson → a lesson name, with no current lesson | Meet the data opens with that lesson | S B |
+| A2 | Started → In Progress | Choose a size → Continue | Choose the settings opens | S B |
+| A3 | Started → Paused | from Meet the data → Choose a size, go to Welcome or Run history | paused from Started | S B |
+| A4a | Started → Canceled | Back to Pick a lesson → **the same** lesson name → "Yes, start over" | old lesson Canceled (`new_lesson`), a new one Started, Meet the data | S B |
+| A4b | Started → Canceled | Back to Pick a lesson → **another** lesson name → "Yes, start X" | same, with the other lesson | S B |
+| A5 | In Progress → In Training | Make a guess → a guess → Start training | Watch it learn, training | S B |
+| A6 | In Progress → Paused | from Choose the settings → Make a guess (or back on Meet the data → Choose a size), go to Welcome or Run history | paused from In Progress | S B |
+| A7 | In Progress → Canceled | Review your choices → Start Over → "Yes, start over" | `start_over`; Welcome, no current lesson | S B |
+| A8 | In Progress → Canceled | sidebar → Pick a lesson → a lesson name → "Yes" | `new_lesson`; the new lesson Started (Claude's addition, follows the front-door rule) | S B |
+| A9 | Paused → Started | (paused from Started) back to a page from Meet the data to Choose a size: sidebar, "Go back to it", or its Run history entry | the page you left | S B |
+| A10 | Paused → In Progress | (paused from In Progress) the same ways | the page you left | S B |
+| A11 | Paused → Canceled | Pick a lesson → a lesson name → "Yes" | `new_lesson` | S B |
+| A12 | In Training → Wrapping Up | Watch it learn → Continue (on once training has finished) | Watch it grow up | S B |
+| A13 | In Training → Canceled | Watch it learn → Stop this run → "Yes, cancel it" | `stopped`; Welcome, no current lesson; the run stays in Run history | S B |
+| A14 | In Training → Canceled | training breaks off by itself (loss stops being a number, the program crashes) | `broke_down`; you stay on Watch it learn, with a note and a Start over button | S M |
+| A15 | In Training → Canceled | the classroom is closed during training, then opened again | `closed` | S M |
+| A16 | Wrapping Up → Complete | Talk to it → Continue | What happened? opens; the pages unfreeze; the lesson is now a past run | S B |
+| A17 | Wrapping Up → Not Complete | leave Watch it grow up / Talk to it for any other page, Back to Watch it learn included | frozen pages show "Finish it" | S B |
+| A18 | Not Complete → Complete | Talk to it → Continue | as A16 | S B |
+
+## B. Changes that must NOT happen
+
+| ID | Status | Attempt | Must happen instead | Check |
+|---|---|---|---|---|
+| B1 | Started | reach Choose the settings → Make a guess without Continue on Choose a size (sidebar) | those sidebar entries are off; the server refuses In Progress-only actions | S B |
+| B2 | Started | click a size card | still Started (only Continue moves it on); First Look's other sizes stay off | B |
+| B3 | Started / In Progress | Back to Pick a lesson, or the sidebar to it | no change (front door, not Paused) | S B |
+| B4 | In Training, Wrapping Up, Not Complete | start another lesson | lesson names are off on Pick a lesson; the server refuses a new lesson | S B |
+| B5 | In Training | leave Watch it learn for any page | still In Training; training goes on | S B |
+| B6 | In Training | Continue on Watch it learn before training has finished | Continue is off; the server refuses Wrapping Up without a finished model | S B |
+| B7 | In Training, training finished | Stop this run | Stop is off; the server refuses (nothing left to cancel) | S B |
+| B8 | Wrapping Up, Not Complete | cancel in any way | there's no button; the server refuses | S |
+| B9 | Not Complete | go back to Watch it grow up or Talk to it | stays Not Complete (only Continue on Talk to it ends it) | S B |
+| B10 | Paused | go straight to the other regular status (paused from Started → In Progress) | refused; it resumes what it was paused from, then follows the normal path | S |
+| B11 | Complete, Canceled | any change at all | refused; finished entries never change | S |
+| B12 | In Training → Not Complete | change any choice (size, settings, guess, profile) | every control before Watch it learn is off; the server refuses choice changes outside Started and In Progress | S B |
+| B13 | First Look, any status | change its size or settings | refused by the page and the server | S B |
+| B14 | Started, In Progress, Paused | "Keep my lesson" in the question | nothing changes; you stay on Pick a lesson | B |
+| B15 | any | refresh the page | the status never changes (a refresh isn't leaving) | S B |
+| B16 | any | open a past run from Run history | the current lesson's status, choices and page don't change | B |
+| B17 | any unfinished | delete the current lesson from Run history | it has no Delete button; the server refuses | S B |
+| B18 | any | a second tab tries a change the first tab has already made impossible | the server refuses with a plain message; the tab redraws from the real state | S M |
+
+## D. The freeze (Point of No Return)
+
+| ID | Status | On every page before Watch it learn | Check |
+|---|---|---|---|
+| D1 | In Training, still training | notice: training wording, with **Go watch it**. Every control off except moving around, slide-outs, tooltips, the Welcome doors, "Show me another" and the tokenizer box | B |
+| D2 | In Training, training finished, Continue not pressed yet | notice: finished-training wording, with **Go see it** (to Watch it learn) | B |
+| D3 | Not Complete | notice: "This lesson isn't finished yet. **Finish it**, then you can start another." Finish it opens the page you left | B |
+| D4 | none, Started, In Progress, Paused | no notice; everything usable | B |
+| D5 | frozen, then Complete or Canceled (including A14 and A15 seen from a frozen page) | the pages unlock by themselves within about 3 seconds | B M |
+
+## E. Keeping your place
+
+| ID | Situation | Expected | Check |
+|---|---|---|---|
+| E1 | refresh on a lesson page (Started, In Progress, In Training, Wrapping Up) | the same page, the same choices, the same status | B |
+| E2 | refresh while Paused or Not Complete | Welcome, with the way back to the lesson; status unchanged | B |
+| E3 | close and reopen the classroom: Started, In Progress, Wrapping Up, Not Complete | as E1 and E2 | M |
+| E4 | close and reopen during training | A15 | S M |
+
+## F. Run history
+
+| ID | Expected | Check |
+|---|---|---|
+| F1 | every lesson from Started on is listed, newest first, 15 at a time; untrained ones too | S B |
+| F2 | each entry shows its current status as a friendly label (wording pending): current lesson, training now, trained but not finished, finished (with its loss), cancelled (with why) | B |
+| F3 | Open: the current lesson takes you back in (A9, A10, or the page you left for Not Complete); a finished or cancelled entry with training opens as a past run (G); a cancelled entry that never trained has no Open | B |
+| F4 | Delete: never on the current lesson; anything else goes to the trash, and Restore brings it back with its status unchanged | S B |
+| F5 | runs made before this change show as Complete (finished) or Canceled (didn't finish) | S |
+
+## G. Looking at past runs
+
+| ID | Expected | Check |
+|---|---|---|
+| G1 | a past run opens on Watch it learn with a bar saying it's a past run; the current lesson isn't touched | B |
+| G2 | the bar's **Back to your lesson** goes to the page you left, with A9/A10 for a Paused lesson | B |
+| G3 | going to any page before Watch it learn from a past run puts the current lesson back | B |
+| G4 | with no current lesson, the bar offers **Back to Run history** instead | B |
+| G5 | Continue on a past run's pages only moves between pages; no status changes | B |
+
+## H. Wording waiting for Jenn's yes
+
+Everything here is a draft, put in the code so it can be tested. Change any of it and the tests that quote it change too.
+
+| Where | Draft |
+|---|---|
+| Freeze notice, still training (D1) | Your model is training, so these pages are read-only until your lesson is finished or you cancel the run. **Go watch it** |
+| Freeze notice, training finished (D2) | Your model has finished training. **Go see it**, then finish your lesson. |
+| Freeze notice, Not Complete (D3) | This lesson isn't finished yet. **Finish it**, then you can start another. |
+| Welcome and Pick a lesson, with a current lesson that isn't frozen | You have a lesson going: **Storyteller**. **Go back to it** |
+| Question, same lesson (A4a) | **Start Storyteller over?** This cancels your current lesson and clears the choices you've made for it. [Keep my lesson] [Yes, start over] |
+| Question, another lesson (A4b, A8, A11) | **Start a new lesson?** Picking **X** cancels your current lesson, **Y**, and clears the choices you've made for it. Your saved profiles and past runs stay safe. [Keep my lesson] [Yes, start X] |
+| Watch it learn after A14 | This run stopped before it finished, so this lesson is over. Its charts and writing stay in Run history. **Start over** |
+| Spoken, when frozen pages unlock after A14/A15 | Training stopped before it finished, so your lesson was cancelled. |
+| Sidebar tooltip, Choose the settings → Make a guess while Started (B1) | Continue from Choose a size first |
+| Sidebar tooltip, Watch it grow up and Talk to it while In Training | Press Continue on Watch it learn first (while still training: "Opens when training finishes", as before) |
+| Sidebar tooltip, What happened? during Wrapping Up and Not Complete | Press Continue on Talk to it first |
+| Past-run bar (G1, G4) | You're looking at a past run: **Storyteller**, started 12/24/2026, 2:05:00 PM (the computer's own date format). [Back to your lesson] or [Back to Run history] |
+| Run history intro, first sentence | Every lesson you've started is kept here, trained or not. |
+| Run history status labels (F2) | Your current lesson · Training now · Trained, not finished · Finished · Cancelled: you stopped it · Cancelled: you started over · Cancelled: you picked another lesson · Cancelled: training broke off · Cancelled: the classroom was closed · Cancelled before training |
+| Sidebar "Settings" note | now just "Coming soon.": the sentence "At this time, your choices reset each time the page loads" stops being true, so it's gone |
+| Pick a lesson question, the Yes button before it's filled in | Yes (only for screen readers; it's replaced before anyone sees it) |
+
+**Removed, because the table makes them untrue:** "Training is over. These pages can be changed again." (the pages stay frozen through Wrapping Up), and the Welcome sentence "A model is still training from before. Go watch it, or start something new above." (the freeze notice replaces it).

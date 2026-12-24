@@ -2,8 +2,10 @@
    Runs inside the real page when you open  http://127.0.0.1:8770/?selftest
    It clicks through the pages the way a student would, checks how they look and read,
    and compares every number on screen with what the server recorded.
-   It never starts training and never saves anything except its own report
-   (tests/results/browser-latest.txt). Refresh the page afterwards to use the classroom normally. */
+   It saves nothing except its own report (tests/results/browser-latest.txt), with one exception: part 5, the lesson
+   statuses, makes lessons named TEST: (one First Look lesson trains for real, about a minute) and moves them to the
+   trash at the end. Part 5 is skipped if you have a lesson of your own going, so it's never touched.
+   Refresh the page afterwards to use the classroom normally. */
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const errs = []; addEventListener('error', e => errs.push(String(e.message)));
@@ -141,6 +143,137 @@
       const pr = document.getElementById('printout');
       check('Print builds that run\'s report', asked === 1 && pr?.innerText.includes(pb.dataset.print) && pr.querySelectorAll('h2').length === 7);
       check('Print leaves the open run as it was', R === keepR);
+    }
+
+    /* 5. Lesson statuses, clicked the way a student would (tests/STATUS_MATRIX.md; each check starts with its row ID).
+       Its lessons are named "TEST:" and go to the trash at the end. It trains one First Look lesson for real.
+       If you have a lesson of your own going, this part is skipped, so your lesson is never touched. */
+    head('Lesson statuses');
+    S = await api('state');
+    const mineGoing = S.lesson && !S.lesson.lesson.name.startsWith('TEST: ');
+    if (mineGoing) check('lesson status checks', null, `skipped: you have a lesson going (${S.lesson.lesson.name}). Finish it or cancel it, then run the test again.`);
+    else if (S.lesson && FROZEN.includes(S.lesson.status)) check('lesson status checks', null, 'skipped: a TEST lesson from an earlier self-test is still frozen. Finish or stop it first.');
+    else {
+      const t0 = Date.now() / 1000; TESTING = true; V = null; VB = false; useLesson(S.lesson);
+      const until = async (f, ms = 15000) => { for (let i = 0; i < ms / 250 && !f(); i++) await wait(250); return f(); };
+      const click = async (sel, ms = 800) => { const b = document.querySelector(sel); if (b && !b.disabled) b.click(); await wait(ms); return b; };
+      const side = (name, ms) => click(`#nav [data-step="${STEPS.indexOf(name)}"]`, ms);
+      const card = async id => { await click(`#main [data-p="${id}"]`, 900); };
+      const yes = () => click('#pickyes', 1000), cont = () => click('#main [data-go="1"]', 700);
+      const srv = async id => (await api('state')).runs.find(r => r.run === id)?.status || {};
+      const isNow = (status, page) => L && L.status === status && (page === undefined || step === STEPS.indexOf(page));
+      const other = (S.profiles.find(p => p.id === 'shakespeare' && !LESSONS_OFF.includes(p.id)) || S.profiles.find(p => p.id === 'first-look')).id;
+      door = true; nav();
+      if (L) { await side('Pick a lesson'); await card('storyteller'); await yes(); }        // a TEST lesson left over: cancel it the normal way
+      else { await side('Pick a lesson'); await card('storyteller'); }
+      check('A1 a lesson name starts the lesson on Meet the data', isNow('Started', 'Meet the data') && L.lesson.name === 'TEST: Storyteller', L?.status);
+      check('B1 Choose the settings is off in the sidebar while Started', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose the settings')}"]`).disabled);
+      await click('#main [data-go="-1"]');
+      check('B3 Back to Pick a lesson keeps it Started', isNow('Started', 'Pick a lesson'), L?.status);
+      check('Pick a lesson says how to get back to it', !!document.getElementById('goback'));
+      let id = L.id; await card('storyteller');
+      check('A4a the same lesson asks first', document.getElementById('pickask').open && /Start Storyteller over\?/.test($('#pickq').textContent), $('#pickq').textContent);
+      await click('#pickno');
+      check('B14 Keep my lesson changes nothing', L.id === id && isNow('Started', 'Pick a lesson') && !document.getElementById('pickask').open);
+      await card('storyteller'); await yes();
+      check('A4a "Yes, start over" cancels it and starts again', (await srv(id)).reason === 'new_lesson' && L.id !== id && isNow('Started', 'Meet the data'));
+      await click('#main [data-go="-1"]'); id = L.id; await card(other);
+      check('A4b another lesson asks first, naming both', /Start a new lesson\?/.test($('#pickq').textContent) && $('#pickwhat').textContent.includes('TEST: Storyteller'), $('#pickwhat').textContent);
+      await yes();
+      check('A4b "Yes" cancels the old one and starts the other', (await srv(id)).status === 'Canceled' && isNow('Started', 'Meet the data') && L.lesson.profile === other);
+      await click('#nav [data-history]', 1000);
+      check('A3 Run history pauses a Started lesson', L.status === 'Paused' && L.paused_from === 'Started', L.status);
+      const rowOf = rid => [...document.querySelectorAll('#main tr')].find(tr => tr.querySelector(`[data-run="${rid}"],[data-del="${rid}"]`) || tr.textContent.includes(rid));
+      const cur = document.querySelector(`#main [data-run="${L.id}"]`)?.closest('tr');
+      check('F2 the current lesson says so', cur?.textContent.includes('Your current lesson'), cur?.textContent);
+      check('B17 the current lesson has no Delete', !document.querySelector(`#main [data-del="${L.id}"]`));
+      const gone = [...document.querySelectorAll('#main tr')].find(tr => tr.textContent.includes('Cancelled: you picked another lesson'));
+      check('F2/F3 an untrained cancelled lesson says why, and has no Open', gone && !gone.querySelector('[data-run]'), gone?.textContent);
+      await click(`#main [data-run="${L.id}"]`, 1000);
+      check('A9 opening it goes back to the page you left, Started again', isNow('Started', 'Meet the data') && !L.paused_from, L?.status);
+      for (let i = 0; i < 4; i++) await cont();
+      check('A2 Continue on Choose a size makes it In Progress', isNow('In Progress', 'Choose the settings'), L?.status);
+      await side('Welcome');
+      check('A6 Welcome pauses an In Progress lesson', L.status === 'Paused' && L.paused_from === 'In Progress' && !!document.getElementById('goback'));
+      await click('#goback', 1000);
+      check('A10 Go back to it: In Progress, on the page you left', isNow('In Progress', 'Choose the settings'), L?.status);
+      await cont(); id = L.id;
+      check('Review your choices keeps it In Progress', isNow('In Progress', 'Review your choices'));
+      await click('#over', 500); await click('#overyes', 1200);
+      check('A7 Start over cancels it and goes to Welcome', (await srv(id)).reason === 'start_over' && !L && step === 0);
+      door = true; nav(); await side('Pick a lesson'); await card('storyteller');   // Create a Model opens Pick a lesson again after Start over
+      for (let i = 0; i < 4; i++) await cont();
+      await side('Pick a lesson'); id = L.id;
+      check('B3 the sidebar to Pick a lesson keeps it In Progress', isNow('In Progress', 'Pick a lesson'));
+      await card('first-look'); await yes();
+      check('A8 another lesson from In Progress cancels it', (await srv(id)).reason === 'new_lesson' && isNow('Started', 'Meet the data') && L.lesson.profile === 'first-look');
+      await click('#nav [data-history]', 1000); await side('Pick a lesson'); id = L.id;
+      check('A11 setup: Paused on Pick a lesson', L.status === 'Paused');
+      await card('first-look'); await yes();
+      check('A11 a lesson name cancels a Paused lesson', (await srv(id)).reason === 'new_lesson' && isNow('Started', 'Meet the data'));
+      for (let i = 0; i < 3; i++) await cont();
+      check('B2 First Look keeps its size (other sizes off)', [...document.querySelectorAll('#main [data-size]')].filter(b => !b.disabled).length === 1);
+      for (let i = 0; i < 4; i++) await cont();
+      check('Make a guess, still In Progress', isNow('In Progress', 'Make a guess'));
+      await click('#main [data-g]', 500); await click('#start', 1500);
+      await until(() => step === WATCH && L && L.status === 'In Training');
+      check('A5 Start training: In Training, on Watch it learn', isNow('In Training', 'Watch it learn'), L?.status);
+      const trainId = L.id;
+      check('B6 Continue is off while it trains', document.getElementById('wgo')?.disabled === true);
+      await side('Choose a size', 900);
+      check('B5 leaving Watch it learn keeps it In Training', L.status === 'In Training');
+      check('D1 the training notice, with Go watch it', /^Your model is training, so these pages are read-only/.test($('#busy')?.textContent || '') && !!document.getElementById('gobusy'), $('#busy')?.textContent);
+      check('B12 every size is off', [...document.querySelectorAll('#main [data-size]')].every(b => b.disabled));
+      await side('Pick a lesson', 900);
+      check('B4 every lesson name is off', [...document.querySelectorAll('#main [data-p]')].every(b => b.disabled));
+      await click('#nav [data-history]', 1000);
+      check('F2 Run history says Training now', document.querySelector(`#main [data-run="${trainId}"]`)?.closest('tr')?.textContent.includes('Training now'));
+      await side('Watch it learn', 1500);
+      await until(() => L && L.summary && !R?.live, 150000);
+      check('training finished', L?.summary === true, L?.status);
+      await side('Meet the data', 900);
+      check('D2 the finished-training notice, with Go see it', /^Your model has finished training\./.test($('#busy')?.textContent || ''), $('#busy')?.textContent);
+      await click('#gobusy', 1500);
+      check('Go see it opens Watch it learn', step === WATCH);
+      await until(() => document.getElementById('wgo') && !document.getElementById('wgo').disabled);
+      await click('#wgo', 1500);
+      check('A12 Continue on Watch it learn: Wrapping Up', isNow('Wrapping Up', 'Watch it grow up'), L?.status);
+      await side('Welcome', 900);
+      check('A17 leaving Watch it grow up: Not Complete', L.status === 'Not Complete', L?.status);
+      await side('Choose the settings', 900);
+      check('D3 the Finish it notice', /^This lesson isn.t finished yet\./.test($('#busy')?.textContent || ''), $('#busy')?.textContent);
+      await click('#gobusy', 1500);
+      check('Finish it goes back to the page you left', step === STEPS.indexOf('Watch it grow up'));
+      check('B9 coming back keeps it Not Complete', L.status === 'Not Complete');
+      await cont(); await until(() => step === STEPS.indexOf('Talk to it')); await wait(800); await cont(); await wait(800);
+      check('A18 Continue on Talk to it: Complete, and What happened? opens', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
+      check('A16/A18 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && visibleText().includes('What happened?'));
+      await side('Welcome', 900);
+      check('D4 nothing is frozen once it\'s Complete', !document.getElementById('busy') && !document.getElementById('going'));
+      await click('#nav [data-history]', 1000);
+      check('F2 a finished lesson says Finished', document.querySelector(`#main [data-run="${trainId}"]`)?.closest('tr')?.textContent.includes('Finished'));
+      await click(`#main [data-run="${trainId}"]`, 2500);
+      check('G4 a past run with no lesson going: the bar offers Back to Run history', /past run/.test($('#viewbar')?.textContent || '') && $('#viewback')?.textContent === 'Back to Run history', $('#viewbar')?.textContent);
+      door = true; nav(); await side('Pick a lesson'); await card('storyteller'); await cont(); id = L.id;
+      await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500);
+      check('G1 a past run opens without touching your lesson', V === trainId && L?.id === id && L.status === 'Paused' && $('#viewback')?.textContent === 'Back to your lesson');
+      await cont(); await wait(500);
+      check('G5 Continue on a past run only moves between pages', step === WATCH + 1 && L?.status === 'Paused' && (await srv(trainId)).status === 'Complete');
+      await click('#viewback', 1200);
+      check('G2 Back to your lesson: the page you left, Started again', !V && isNow('Started', 'Split the data'), L?.status);
+      await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500); await side('Meet the data', 900);
+      check('G3 a page before Watch it learn puts your lesson back', !V && isNow('Started', 'Meet the data'), L?.status);
+      await side('Welcome', 800);
+      check('D4 nothing frozen, and Welcome leads back to a paused lesson', !document.getElementById('busy') && !!document.getElementById('goback'));
+      /* Clean up the normal way: Start over, then the TEST lessons this test made go to the trash (they can be restored from there). */
+      await click('#goback', 900); for (let i = 0; i < 5; i++) await cont();   // to Review your choices
+      await click('#over', 500); await click('#overyes', 1200);
+      check('cleanup: no TEST lesson is left going', !L && !(await api('state')).lesson);
+      S = await api('state');
+      const made = S.runs.filter(r => r.lesson.name.startsWith('TEST: ') && r.when >= t0 - 1 && r.run !== S.running).map(r => r.run);
+      const out = made.length ? await api('delete_runs', { runs: made }) : { moved: [], failed: [] };
+      check('cleanup: this test\'s lessons are in the trash', out.moved.length === made.length && !out.failed.length, `${out.moved.length} moved to the trash`);
+      TESTING = false; S = await api('state');
     }
 
     head('Errors');

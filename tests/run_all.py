@@ -7,7 +7,7 @@ What it does, in order:
   1. File and server checks       (under a minute; changes nothing)
   2. Safety tests                 (seconds; a private classroom in a temporary folder, on any free port)
   3. Lesson training test         (about 2 minutes; trains each active lesson once, as "TEST: ...")
-  4. Browser self-test            (about 2 minutes; opens the classroom in your browser and clicks through it)
+  4. Browser self-test            (about 4 minutes; opens the classroom in your browser and clicks through it)
 Then it writes tests\\results\\REPORT-latest.md, plus a dated copy so old reports are kept.
 """
 import datetime, json, os, pathlib, subprocess, sys, time, urllib.request, webbrowser
@@ -70,11 +70,11 @@ def main():
         print("and the summary will say INCOMPLETE, because the lessons weren't trained this time.")
 
     print("\n######## browser self-test\n\nOpening the classroom in your browser with ?selftest on the end.")
-    print("Leave that tab alone while it clicks through the pages (about 2 minutes). A panel in the corner shows progress.", flush=True)
+    print("Leave that tab alone, and in front, while it clicks through the pages (about 4 minutes; it trains one First Look lesson). A panel in the corner shows progress.", flush=True)
     run_id = str(time.time_ns())               # this run's own ID: an older report can't be mistaken for it (Iso #18)
     webbrowser.open(URL + f"/?selftest={run_id}" + (f"&since={int(start)}" if train else ""))   # since: its TEST runs must come from this session
     rep = OUT / "browser-latest.txt"
-    for _ in range(360):                       # wait up to 6 minutes for the browser to report back
+    for _ in range(720):                       # wait up to 12 minutes for the browser to report back (the lesson statuses part trains one lesson)
         if rep.exists() and f"(run {run_id})" in rep.read_text(encoding="utf-8").split("\n", 1)[0]:
             break
         time.sleep(1)

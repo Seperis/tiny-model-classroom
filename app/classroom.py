@@ -5,7 +5,9 @@ classroom.py -- the teaching page that sits on top of tinybench.py.
 
 Only this computer can reach the page. It can show the frozen datasets, start or stop ONE training
 run, read finished runs, talk to a finished model, save profiles, and move runs to and from the
-classroom's own trash folder.
+classroom's own trash folder. Each lesson keeps its status (Jenn's table: Started, In Progress, In Training,
+Wrapping Up, Complete, Canceled, Paused, Not Complete) in its own folder, and the classroom refuses any change the
+table doesn't allow (tests/STATUS_MATRIX.md).
 
 Safety rules (Iso's review, 2026-12-24):
 - Every name the page sends is checked the same way, and every run or dataset folder must really be
@@ -24,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 6   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 7   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -183,6 +185,219 @@ def trash_items():
                 pass
     return out
 
+# ---- Lessons and their statuses (2026-12-24, Jenn's status table; tests/STATUS_MATRIX.md has every rule) ----
+# A lesson is a folder in runs/ from the moment it's picked: lesson.json holds its choices, status.json its status.
+# Training writes into the same folder, so trash, restore and empty work on lessons exactly as on runs.
+STARTED, IN_PROGRESS, IN_TRAINING, WRAPPING_UP = "Started", "In Progress", "In Training", "Wrapping Up"
+COMPLETE, CANCELED, PAUSED, NOT_COMPLETE = "Complete", "Canceled", "Paused", "Not Complete"
+FINISHED = {COMPLETE, CANCELED}
+# What the page may change by itself (lesson_save). Starting training, picking a new lesson and Stop have calls of their own.
+PAGE_CHANGES = {STARTED: {IN_PROGRESS, PAUSED}, IN_PROGRESS: {PAUSED, CANCELED}, PAUSED: set(),   # Paused: only what it was paused from
+                IN_TRAINING: {WRAPPING_UP}, WRAPPING_UP: {COMPLETE, NOT_COMPLETE}, NOT_COMPLETE: {COMPLETE}}
+STATUSES = set(PAGE_CHANGES) | FINISHED
+CHOICES_OPEN = {STARTED, IN_PROGRESS}                 # the Point of No Return: no choice changes from In Training on
+NEW_LESSON_CANCELS = {STARTED, IN_PROGRESS, PAUSED}   # picking a lesson cancels these (after the page asks); nothing else
+FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 12         # Meet the data, Watch it learn, Talk to it: the page's own numbering
+
+
+def status_of(folder):
+    """A lesson's status record. A run from before statuses (no status.json) counts as Complete if it finished,
+    In Training if it's the one training now, and Canceled otherwise; those are marked old and are never the current lesson."""
+    st = read_in(folder, "status.json")
+    if isinstance(st, dict) and st.get("status") in STATUSES:
+        return st
+    if leaf(folder, "summary.json"):
+        return dict(status=COMPLETE, old=True)
+    if (running() or "").lower() == folder.name.lower():
+        return dict(status=IN_TRAINING, old=True)
+    return dict(status=CANCELED, reason=None, old=True)
+
+
+def write_status(folder, st):
+    st = {k: v for k, v in st.items() if k != "old"}
+    st["updated"] = time.time()
+    write_atomic(folder / "status.json", json.dumps(st, indent=2))
+    return st
+
+
+def public(st):
+    return {k: st.get(k) for k in ("status", "reason", "paused_from", "page", "old")}
+
+
+def _settle(folder, st):
+    """In Training, but the training program is gone and left no finished model: the lesson is Canceled, with why.
+    The caller holds lock, so Stop (which writes its own reason under the same lock) can't be mistaken for a breakdown."""
+    if st.get("status") != IN_TRAINING or st.get("old"):
+        return st
+    if (running() or "").lower() == folder.name.lower() or leaf(folder, "summary.json"):
+        return st
+    why = "broke_down" if (job["run"] or "").lower() == folder.name.lower() else "closed"   # not ours: the classroom was closed
+    return write_status(folder, dict(st, status=CANCELED, reason=why))
+
+
+def _current():
+    """The current lesson: the one lesson whose status isn't Complete or Canceled. (folder, status) or (None, None).
+    If there are ever two (only by moving folders by hand), the newest wins and the others are cancelled. Caller holds lock."""
+    found = []
+    for p in home(tb.RUNS).glob("*/status.json"):
+        try:
+            f = run_folder(p.parent.name)
+            st = _settle(f, status_of(f))
+        except (Oops, ValueError, OSError):
+            continue
+        if not st.get("old") and st["status"] not in FINISHED:
+            found.append((st.get("created", 0), f, st))
+    found.sort(key=lambda x: x[0], reverse=True)
+    for _, f, st in found[1:]:
+        write_status(f, dict(st, status=CANCELED, reason="new_lesson"))
+    return (found[0][1], found[0][2]) if found else (None, None)
+
+
+def lesson_view(folder, st):
+    return dict(id=folder.name, lesson=read_in(folder, "lesson.json"), created=st.get("created"),
+                summary=leaf(folder, "summary.json") is not None, trained=leaf(folder, "metrics.jsonl") is not None, **public(st))
+
+
+def profile_by_id(pid):
+    for p in profiles():
+        if isinstance(p, dict) and p.get("id") == pid:
+            return p
+    raise Oops("That lesson isn't on the lesson page.")
+
+
+def from_profile(p):
+    return dict(profile=safe(p["id"]), name=str(p.get("name", ""))[:60], watch=str(p.get("watch", ""))[:400],
+                kind=p.get("kind"), locked=bool(p.get("locked")))
+
+
+def _choices(L, c):
+    """New choices for a lesson, checked: settings as strictly as at Start, the dataset fixed by the lesson,
+    a locked lesson (First Look) keeps its size and settings, and a newly saved profile can take the lesson over."""
+    if not isinstance(c, dict):
+        raise Oops("The choices didn't arrive in a form the classroom understands.")
+    if c.get("profile") is not None and c["profile"] != L.get("profile"):
+        p = profile_by_id(c["profile"])
+        if p.get("kind") != "mine" or p.get("data") != L.get("data"):
+            raise Oops("A lesson can only switch to a training profile you saved from it.")
+        L = dict(L, **from_profile(p))
+    size, data, sets = check_settings(dict(size=c.get("size"), data=c.get("data"), set=c.get("set")))
+    if data != L.get("data"):
+        raise Oops("A lesson's dataset can't change.")
+    if L.get("locked") and (size != L.get("size") or sets != (L.get("set") or {})):
+        raise Oops(f"{L.get('name', 'This lesson')} keeps its settings fixed.")
+    guess = c.get("guess", L.get("guess", ""))
+    if guess is None:
+        guess = ""
+    if not isinstance(guess, str):
+        raise Oops("That guess didn't arrive in a form the classroom understands.")
+    return dict(L, size=size, data=data, set=sets, guess=guess[:60])
+
+
+def _new_folder(pid):
+    base = f"class-{pid}-{time.strftime('%Y%m%d-%H%M%S')}"
+    run, n = base, 2
+    runs_root, trash_root = home(tb.RUNS), home(TRASH)
+    while os.path.lexists(runs_root / run) or os.path.lexists(trash_root / run):   # two in the same second get different names
+        run, n = f"{base}-{n}", n + 1
+    folder = runs_root / run
+    folder.mkdir(parents=True)
+    return folder
+
+
+def lesson_new(q):
+    """Pick a lesson: a new lesson, Started, on Meet the data. If a lesson is going, the page asks first and names it in
+    `cancel`. Started, In Progress and Paused are cancelled; from In Training until Complete nothing new can start."""
+    p = profile_by_id(q.get("profile"))
+    L = from_profile(p)
+    if q.get("test") is True:                          # made by the browser self-test: named like the test suite's runs
+        L["name"] = ("TEST: " + L["name"])[:60]
+    with lock:
+        f, st = _current()
+        if f is not None:
+            if st["status"] not in NEW_LESSON_CANCELS:
+                raise Oops("Your lesson isn't finished yet, so another one can't start.")
+            if q.get("cancel") != f.name:
+                raise Oops("Another lesson is already going. Refresh the page to see it.")
+            write_status(f, dict(st, status=CANCELED, reason="new_lesson"))
+        size, data, sets = check_settings(dict(size=p.get("size"), data=p.get("data"), set=p.get("set")))   # a saved profile is a file anyone can edit
+        folder, now = _new_folder(L["profile"]), time.time()
+        write_atomic(folder / "lesson.json", json.dumps(dict(L, size=size, data=data, set=sets, guess="", created=now)))
+        st = write_status(folder, dict(status=STARTED, page=FIRST_PAGE, created=now))
+    return dict(lesson=lesson_view(folder, st))
+
+
+def _mine(q):
+    """The current lesson, which must be the one the page names (an old tab can't change a newer lesson). Caller holds lock."""
+    f, st = _current()
+    if f is None or q.get("lesson") != f.name:
+        raise Oops("That lesson isn't your current lesson any more. Refresh the page to catch up.")
+    return f, st
+
+
+def lesson_save(q):
+    """The page tells the classroom what changed: a new status (`to`), the page you're on (`page`), new `choices`.
+    Every status change is checked against Jenn's table; anything else is refused."""
+    with lock:
+        f, st = _mine(q)
+        status, L = st["status"], read_in(f, "lesson.json")
+        if "choices" in q:
+            if status not in CHOICES_OPEN:
+                raise Oops("Your choices can't change once training has started.")
+            L = _choices(L, q["choices"])
+        to = q.get("to")
+        if to is not None and to != status:
+            allowed = PAGE_CHANGES.get(status, set()) | ({st.get("paused_from")} if status == PAUSED else set())
+            if to not in allowed:
+                raise Oops(f"A lesson can't go from {status} to {to}.")
+            if to in (WRAPPING_UP, COMPLETE) and not leaf(f, "summary.json"):
+                raise Oops("The model hasn't finished training yet.")
+            st = dict(st, status=to)
+            if to == PAUSED:
+                st["paused_from"] = status
+            elif status == PAUSED:
+                st.pop("paused_from", None)
+            if to == CANCELED:
+                st["reason"] = "start_over"            # the only cancel the page sends itself: Start over
+        if "page" in q:
+            pg = q["page"]
+            if isinstance(pg, bool) or not isinstance(pg, int) or not FIRST_PAGE <= pg <= LAST_PAGE:
+                raise Oops("That isn't one of the lesson's pages.")
+            st["page"] = pg
+        if "choices" in q:
+            write_atomic(f / "lesson.json", json.dumps(L))
+        st = write_status(f, st)
+    return dict(lesson=lesson_view(f, st))
+
+
+def _train(folder, pid, size, data, sets):
+    cmd = [sys.executable, "-u", str(HERE / "tinybench.py"), "train", "--data", data, "--size", size,
+           "--seeds", "1", "--tag", f"class-{pid}", "--run-name", folder.name,
+           "--device", "cuda" if torch.cuda.is_available() else "cpu"]
+    if sets:
+        cmd += ["--set"] + [f"{k}={v}" for k, v in sets.items()]
+    out = open(folder / "console.txt", "w", encoding="utf-8")
+    job["proc"] = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, cwd=HERE)
+    job["run"] = folder.name
+
+
+def start_lesson(q):
+    """Start training (Make a guess → Start training): In Progress becomes In Training, in the lesson's own folder,
+    with the choices sent along so nothing saved a moment earlier can be lost."""
+    with lock:
+        f, st = _mine(q)
+        if st["status"] != IN_PROGRESS:
+            raise Oops("Training starts from Make a guess, once your choices are made.")
+        if running():
+            raise Oops("A model is already training. Let it finish, or stop it first.")
+        L = _choices(read_in(f, "lesson.json"), q)
+        if not L.get("guess"):
+            raise Oops("Pick a guess first.")
+        L["started"] = time.time()
+        write_atomic(f / "lesson.json", json.dumps(L))
+        _train(f, L["profile"], L["size"], L["data"], L["set"])
+        st = write_status(f, dict(st, status=IN_TRAINING, page=WATCH_PAGE))
+    return dict(run=f.name, lesson=lesson_view(f, st))
+
 
 def state(_):
     speed = {}
@@ -196,14 +411,24 @@ def state(_):
             except (ValueError, TypeError):
                 pass
     speed = {k: sorted(v[-5:])[len(v[-5:]) // 2] for k, v in speed.items()}   # middle of the last five, so one odd run can't skew it
-    runs, problems = [], []
+    runs, problems, current = [], [], None
     try:
-        for p in sorted(home(tb.RUNS).glob("*/lesson.json"), key=lambda p: os.lstat(p).st_mtime, reverse=True):
+        with lock:
+            f, st = _current()                # this also settles a lesson whose training broke off or was closed
+            current = lesson_view(f, st) if f else None
+        for p in home(tb.RUNS).glob("*/lesson.json"):
             try:
                 folder = run_folder(p.parent.name)
-                runs.append(dict(run=folder.name, lesson=read_in(folder, "lesson.json"), summary=read_in(folder, "summary.json")))
+                lesson = read_in(folder, "lesson.json")
+                when = os.lstat(p).st_mtime
+                if isinstance(lesson, dict):    # when it was picked (or trained, for older runs): saving choices never reorders it
+                    w = lesson.get("created") or lesson.get("started")
+                    when = float(w) if isinstance(w, (int, float)) and not isinstance(w, bool) and math.isfinite(w) else when
+                runs.append(dict(run=folder.name, lesson=lesson, summary=read_in(folder, "summary.json"), when=when,
+                                 status=public(status_of(folder)), trained=leaf(folder, "metrics.jsonl") is not None))
             except (Oops, ValueError, OSError):
                 continue                      # a link, an oddly named folder or a damaged file: not listed
+        runs.sort(key=lambda r: r["when"], reverse=True)
     except Oops as e:
         problems.append(str(e))
     try:
@@ -219,7 +444,7 @@ def state(_):
     except Oops as e:
         profs = read(HERE / "profiles.json"); problems.append(str(e))
     return dict(datasets=data, profiles=profs, sizes=tb.PRESETS, recipe=tb.RECIPE, problems=problems,
-                speed=speed, runs=runs, running=running(), gpu=torch.cuda.is_available(), trash=trash,
+                speed=speed, runs=runs, lesson=current, running=running(), gpu=torch.cuda.is_available(), trash=trash,
                 server_version=SERVER_VERSION, base_dir=str(ROOT), save_dir=str(MINE.parent), runs_dir=str(tb.RUNS),
                 data_dir=str(tb.DATA), trash_dir=str(TRASH))   # where everything is kept, shown in the sidebar
 
@@ -281,7 +506,9 @@ def check_settings(q):
 
 
 def start(q):
-    size, data, sets = check_settings(q)
+    if q.get("lesson") is not None:                   # the classroom page always names its lesson (2026-12-24)
+        return start_lesson(q)
+    size, data, sets = check_settings(q)              # no lesson: the test suite trains this way, outside any lesson
     with lock:
         if running():
             raise Oops("A model is already training. Let it finish, or stop it first.")
@@ -296,14 +523,7 @@ def start(q):
         (folder / "lesson.json").write_text(json.dumps(dict(
             profile=pid, name=str(q.get("name", "My own"))[:60], watch=str(q.get("watch", ""))[:400],
             size=size, data=data, set=sets, guess=str(q.get("guess", ""))[:60], started=time.time())), encoding="utf-8")
-        cmd = [sys.executable, "-u", str(HERE / "tinybench.py"), "train", "--data", data, "--size", size,
-               "--seeds", "1", "--tag", f"class-{pid}", "--run-name", run,
-               "--device", "cuda" if torch.cuda.is_available() else "cpu"]
-        if sets:
-            cmd += ["--set"] + [f"{k}={v}" for k, v in sets.items()]
-        out = open(folder / "console.txt", "w", encoding="utf-8")
-        job["proc"] = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, cwd=HERE)
-        job["run"] = run
+        _train(folder, pid, size, data, sets)
     return dict(run=run)
 
 
@@ -321,6 +541,13 @@ def stop(q):
         if not now or not isinstance(want, str) or want.lower() != now.lower():
             return dict(stopped=False, running=now)
         _stop_current()
+        try:                                           # the lesson it belonged to is Canceled: you stopped it
+            f = run_folder(now)
+            st = status_of(f)
+            if not st.get("old") and st["status"] == IN_TRAINING:
+                write_status(f, dict(st, status=CANCELED, reason="stopped"))
+        except (Oops, ValueError, OSError):
+            pass
     return dict(stopped=True)
 
 
@@ -335,7 +562,9 @@ def run_info(q):
                 pass                                   # half-written last line; next poll gets it
     live = (running() or "").lower() == folder.name.lower()
     summary = read_in(folder, "summary.json")
-    out = dict(lesson=read_in(folder, "lesson.json"), live=live, records=recs, summary=summary,
+    with lock:
+        st = public(_settle(folder, status_of(folder)))   # a run that just broke off is Canceled by the time the page hears
+    out = dict(lesson=read_in(folder, "lesson.json"), live=live, records=recs, summary=summary, status=st,
                manifest=read_in(folder, "manifest.json"))
     if not live and summary is None:
         c = leaf(folder, "console.txt")
@@ -420,6 +649,9 @@ def delete_runs(q):
         now = (running() or "").lower()
         if any(f.name.lower() == now for f in folders):
             raise Oops("That run is still training. Stop it first, then delete it.")
+        cur, _ = _current()
+        if cur is not None and any(f.name.lower() == cur.name.lower() for f in folders):
+            raise Oops("That's your current lesson, so it can't be deleted. Finish it or cancel it first.")
         home(TRASH); TRASH.mkdir(exist_ok=True)
         trash_root = home(TRASH)
         moved, failed = [], []
@@ -526,7 +758,8 @@ def selftest_save(q):
 
 API = dict(ping=ping, open_folder=open_folder, run_size=run_size, delete_runs=delete_runs, trash_list=trash_list,
            restore_run=restore_run, empty_trash=empty_trash, selftest_save=selftest_save, state=state, peek=peek,
-           tokenize=tokenize, start=start, stop=stop, run=run_info, talk=talk, guesses=guesses, save_profile=save_profile)
+           tokenize=tokenize, start=start, stop=stop, run=run_info, talk=talk, guesses=guesses, save_profile=save_profile,
+           lesson_new=lesson_new, lesson_save=lesson_save)
 MAX_BODY = 100_000
 
 
