@@ -29,7 +29,7 @@ You are my target audience if you:
 - What happened?, plus a printable PDF report of any run
 - Run history: open, print, or delete any past run
 - Save your own training profiles from Storyteller or Bard in Training
-- Works with screen readers and the keyboard
+- Built to work with screen readers and the keyboard
 
 **Coming soon**
 - Just Watch (auto mode)
@@ -58,8 +58,8 @@ You are my target audience if you:
 		- unzip (right-click → Extract All). Don't run anything from inside the ZIP.
 		- move contents of unzipped folder to installation location
 	- Clone: 
-		- in terminal, cd to installatoin location
-		- git clone
+		- in terminal, cd to installation location
+		- git clone https://github.com/Seperis/tiny-model-classroom.git
 	- Where to Install: 
 		- installation drive should have at least 10 GB free
 		- avoid Desktop and Documents folders if your computer syncs them to OneDrive
@@ -84,7 +84,7 @@ You are my target audience if you:
 
 **Your first model**
 1. On the Welcome page, choose **Create a Model**.
-2. Choose **First Look**. It's the smallest, fastest lesson, and it finishes in under a minute on most computers.
+2. Choose **First Look**. It's the smallest, fastest lesson, and it finishes in about a minute with an NVIDIA graphics card; longer without.
 3. Follow the pages in order. Each one explains one idea, and **Continue** takes you to the next. If you want more detail, open the questions with ••• in front of them.
 4. Make a guess about what the model will write, then press **Start training** and watch it learn.
 5. When it's finished, **Talk to it**, then see **What happened?**
@@ -96,9 +96,11 @@ You are my target audience if you:
 - **Where everything is kept** (bottom of the sidebar) shows the folders for your models, datasets and saved profiles, with links that open them.
 
 **Testing**
-- Double-click `tests\Run Tests.bat` to run the automated tests. See [tests/README_TESTS.md](tests/README_TESTS.md) for what they check.
+- With the classroom open, double-click `tests\Run Tests.bat` to run the automated tests. See [tests/README_TESTS.md](tests/README_TESTS.md) for what they check.
 
-## Notes
+## Datasets
+- **TinyStories:** Ronen Eldan and Yuanzhi Li (2023), "TinyStories: How Small Can Language Models Be and Still Speak Coherent English?", arXiv:2305.07759. CDLA-Sharing-1.0 license. Downloaded from Hugging Face [roneneldan/TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories), snapshot `f54c09fd23315a6f9c86f9dc80f725de7d8f9c64`. These stories were themselves written by AI (GPT-3.5 and GPT-4).
+- **Tiny Shakespeare:** Andrej Karpathy (char-rnn, 2015). MIT license. Downloaded from Hugging Face [Trelis/tiny-shakespeare](https://huggingface.co/datasets/Trelis/tiny-shakespeare), revision `2225a5674b252d623cfb151ef099d179629c2f49`.
 
 ## AI Assistance
 This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5 and ChatGPT-6.2 Sol. See [docs/AI_Assistance.md](docs/AI_ASSISTANCE.md) for more information.
