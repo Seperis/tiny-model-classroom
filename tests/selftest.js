@@ -224,6 +224,8 @@
       check('B5 leaving Watch it learn keeps it In Training', L.status === 'In Training');
       check('D1 the training notice, with Go watch it', /^Your model is training, so these pages are read-only/.test($('#busy')?.textContent || '') && !!document.getElementById('gobusy'), $('#busy')?.textContent);
       check('B12 every size is off', [...document.querySelectorAll('#main [data-size]')].every(b => b.disabled));
+      await side('See like a model', 900);
+      check('D1 the tokenizer box and its Reset still work while frozen', document.getElementById('ti')?.disabled === false && document.getElementById('tireset')?.disabled === false);
       await side('Pick a lesson', 900);
       check('B4 every lesson name is off', [...document.querySelectorAll('#main [data-p]')].every(b => b.disabled));
       await click('#nav [data-history]', 1000);

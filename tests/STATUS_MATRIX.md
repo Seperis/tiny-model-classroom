@@ -81,7 +81,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 
 | ID | Status | On every page before Watch it learn | Check |
 |---|---|---|---|
-| D1 | In Training, still training | notice: training wording, with **Go watch it**. Every control off except moving around, slide-outs, tooltips, the Welcome doors, "Show me another" and the tokenizer box | B |
+| D1 | In Training, still training | notice: training wording, with **Go watch it**. Every control off except moving around, slide-outs, tooltips, the Welcome doors, "Show me another", and the tokenizer box with its Reset textbox | B |
 | D2 | In Training, training finished, Continue not pressed yet | notice: finished-training wording, with **Go see it** (to Watch it learn) | B |
 | D3 | Not Complete | notice: "This lesson isn't finished yet. **Finish it**, then you can start another." Finish it opens the page you left | B |
 | D4 | none, Started, In Progress, Paused | no notice; everything usable | B |
@@ -138,5 +138,13 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 | Run history status labels (F2) | Your current lesson · Training now · Trained, not finished · Finished · Cancelled: you stopped it · Cancelled: you started over · Cancelled: you picked another lesson · Cancelled: training broke off · Cancelled: the classroom was closed · Cancelled before training |
 | Sidebar "Settings" note | now just "Coming soon.": the sentence "At this time, your choices reset each time the page loads" stops being true, so it's gone |
 | Pick a lesson question, the Yes button before it's filled in | Yes (only for screen readers; it's replaced before anyone sees it) |
+
+**Approved by Jenn at 14:29, from the morning's drafts:**
+
+| Where | Wording |
+|---|---|
+| Stop question (A13) | **Stop training?** Stopping now will cancel this run. It can't pick up again where it left off. Like Start over, it clears your lesson and every choice you've made and takes you back to the Welcome page. The cancelled run stays in Run history, and your saved profiles and past runs stay safe. [Keep training] [Yes, cancel it] |
+| Watch it learn, when a run outside your lesson is training | A model is still training. **Go watch it**. |
+| What stays usable while frozen (D1) | moving around, slide-outs, tooltips, the Welcome doors, "Show me another", and the tokenizer box with its Reset textbox |
 
 **Removed, because the table makes them untrue:** "Training is over. These pages can be changed again." (the pages stay frozen through Wrapping Up), and the Welcome sentence "A model is still training from before. Go watch it, or start something new above." (the freeze notice replaces it).

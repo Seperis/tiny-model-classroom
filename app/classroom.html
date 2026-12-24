@@ -111,9 +111,9 @@ async function beginRun(failed){const g=gen,lesson=pick.name;
 const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'));lockPage();viewBar()};
 /* The Point of No Return (Jenn, 2026-12-24): from In Training until Complete or Canceled, every page before Watch it learn
    is read-only (STATUS_MATRIX D1-D5). You can read them and move between them; every choice is switched off. Moving around,
-   slide-outs, "Show me another" and the tokenizer box still work, because they change nothing. A notice says why and leads
+   slide-outs, "Show me another", the tokenizer box and its Reset still work, because they change nothing (Reset: Jenn, 14:29). A notice says why and leads
    back. While the lesson isn't frozen (Started, In Progress, Paused), Welcome and Pick a lesson say how to get back to it. */
-const KEEP='[data-step],[data-go],[data-history],[data-open],[data-run],[data-kind]:not([data-kind="auto"]),.tip,.link,#more,#ti';
+const KEEP='[data-step],[data-go],[data-history],[data-open],[data-run],[data-kind]:not([data-kind="auto"]),.tip,.link,#more,#ti,#tireset';
 let busyTimer=null;
 function lockPage(){const m=$('#main');if(hist||V)return;
   if(L&&!frozen()&&step<=PG('Pick a lesson')){m.querySelector('h1')?.insertAdjacentHTML('afterend',`<p class="aside" id="going">You have a lesson going: <b>${esc(L.lesson.name)}</b>. <button class="link" id="goback">Go back to it</button></p>`);$('#goback').onclick=()=>goTo(L.page);return}
