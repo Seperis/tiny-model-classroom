@@ -84,6 +84,11 @@
     const latest = {};
     for (const r of S.runs.filter(r => r.lesson.name.startsWith('TEST: ') && r.summary)) if (!latest[r.lesson.name] || r.lesson.started > latest[r.lesson.name].lesson.started) latest[r.lesson.name] = r;
     if (!Object.keys(latest).length) check('finished test runs to compare', null, 'none yet: run the lesson test first');
+    /* Every enabled lesson must have been trained. From Run Tests, it must be in this session, not left over (Iso #18). */
+    const SINCE = Number(new URLSearchParams(location.search).get('since')) || 0;
+    for (const l of active) { const r = latest['TEST: ' + l.name];
+      check(`${l.name} has a finished test run${SINCE ? ' from this test session' : ''}`, r ? r.lesson.started >= SINCE : (SINCE ? false : null),
+        r ? 'started ' + new Date(r.lesson.started * 1000).toLocaleString() : 'none'); }
     for (const k of Object.keys(latest)) {
       const name = latest[k].run; await openRun(name); await wait(2500);
       const B = await api('run', { run: name }), ev = B.records.filter(x => x.type === 'eval' && typeof x.val_loss === 'number'), sm = B.records.filter(x => x.type === 'sample');

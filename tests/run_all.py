@@ -34,6 +34,14 @@ def read(name):
     p = OUT / name
     return p.read_text(encoding="utf-8").strip() if p.exists() else "(no results)"
 
+def skipped_none(first):
+    return first.split(',')[-1].strip().startswith('0 ')
+
+
+def label(v):
+    return 'PASS' if v is True else 'FAIL' if v is False else 'INCOMPLETE'
+
+
 def main():
     start = time.time()
     st = classroom_open()
@@ -57,12 +65,14 @@ def main():
     if train:
         results["Lesson training test"] = run("test_lessons.py")
     else:
-        print("Skipping the training test. The browser test will compare the screen with the most recent test runs it can find.")
+        results["Lesson training test"] = None         # skipped: the summary can't be green (Iso #18)
+        print("Skipping the training test. The browser test will compare the screen with the most recent test runs it can find,")
+        print("and the summary will say INCOMPLETE, because the lessons weren't trained this time.")
 
     print("\n######## browser self-test\n\nOpening the classroom in your browser with ?selftest on the end.")
     print("Leave that tab alone while it clicks through the pages (about 2 minutes). A panel in the corner shows progress.", flush=True)
     run_id = str(time.time_ns())               # this run's own ID: an older report can't be mistaken for it (Iso #18)
-    webbrowser.open(URL + f"/?selftest={run_id}")
+    webbrowser.open(URL + f"/?selftest={run_id}" + (f"&since={int(start)}" if train else ""))   # since: its TEST runs must come from this session
     rep = OUT / "browser-latest.txt"
     for _ in range(360):                       # wait up to 6 minutes for the browser to report back
         if rep.exists() and f"(run {run_id})" in rep.read_text(encoding="utf-8").split("\n", 1)[0]:
@@ -71,10 +81,10 @@ def main():
     lines_ = rep.read_text(encoding="utf-8").splitlines() if rep.exists() else []
     if lines_ and f"(run {run_id})" in lines_[0]:
         first, complete = lines_[1], "Status: complete" in lines_[2:3]
-        results["Browser self-test"] = " 0 fail" in f" {first}" and complete   # stopping early is never a pass
+        results["Browser self-test"] = (" 0 fail" in f" {first}" and complete) and (None if not skipped_none(first) else True)   # stopping early is never a pass; skips are incomplete
         skipped = first.split(",")[-1].strip()
         if not skipped.startswith("0 "):
-            notes.append(f"Browser self-test: {skipped}. A skip is not a failure, but those checks didn't run.")
+            notes.append(f"Browser self-test: {skipped}. Those checks didn't run, so this part is INCOMPLETE.")
         print("Browser self-test " + ("finished: " if complete else "STOPPED EARLY: ") + first)
     else:
         results["Browser self-test"] = False
@@ -84,28 +94,30 @@ def main():
     when = datetime.datetime.now()
     lines = [f"# Tiny Model Classroom test report", "", f"**Run:** {when:%A %Y-%m-%d %H:%M}  ", f"**Took:** {(time.time() - start) / 60:.1f} minutes", "",
              "| Part | Result |", "|---|---|"]
-    lines += [f"| {k} | {'PASS' if v else 'FAIL'} |" for k, v in results.items()]
-    if not train:
-        lines.append("| Lesson training test | skipped |")
+    lines += [f"| {k} | {label(v) + (' (skipped)' if v is None and k == 'Lesson training test' else '')} |" for k, v in results.items()]
     if notes:
         lines += [""] + [f"**Note:** {n}" for n in notes]
     for title, name in (("File and server checks", "files-latest.txt"), ("Safety tests", "server-latest.txt"), ("Lesson training test", "lessons-latest.txt"), ("Browser self-test", "browser-latest.txt")):
         if title == "Lesson training test" and not train:
             continue
         lines += ["", f"## {title}", "", "```", read(name), "```"]
-    lines += ["", "PASS = fine. FAIL = something to fix. SKIP = that check needs a tool this computer doesn't have.",
+    lines += ["", "PASS = fine. FAIL = something to fix. INCOMPLETE = something didn't run, so this isn't a pass.",
+              "SKIP (inside a set) = that check couldn't run here: a missing tool, or no test runs to compare.",
               "How to read and rerun these: tests/README_TESTS.md"]
     text = "\n".join(lines) + "\n"
     (OUT / "REPORT-latest.md").write_text(text, encoding="utf-8")
     (OUT / f"REPORT-{when:%Y-%m-%d-%H%M}.md").write_text(text, encoding="utf-8")
 
-    ok = all(results.values())
+    failed = any(v is False for v in results.values())
+    incomplete = any(v is None for v in results.values())
     print("\n" + "=" * 60)
     for k, v in results.items():
-        print(f"  {'PASS' if v else 'FAIL'}  {k}")
-    print(f"\n{'Everything passed.' if ok else 'Something failed: the report says what.'}")
+        print(f"  {label(v):<10}  {k}")
+    print("\n" + ("Something failed: the report says what." if failed else
+                  "INCOMPLETE: nothing failed, but not everything ran, so this isn't a pass. The report says what's missing." if incomplete else
+                  "Everything passed."))
     print(f"Report: {OUT / 'REPORT-latest.md'}")
-    sys.exit(0 if ok else 1)
+    sys.exit(1 if failed else 3 if incomplete else 0)
 
 if __name__ == "__main__":
     main()

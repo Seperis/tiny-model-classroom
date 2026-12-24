@@ -13,7 +13,7 @@ Four sets of tests, one button to run them all.
 All of it takes about 5 minutes with training, and about 3 without.
 The report is **tests\results\REPORT-latest.md**. Every run also leaves a dated copy, so you can compare runs.
 
-**PASS** means fine. **FAIL** means something to fix, and the line says what. **SKIP** means that check needs a tool this computer doesn't have, so it couldn't run (it isn't a failure).
+**PASS** means fine. **FAIL** means something to fix, and the line says what. **INCOMPLETE** means nothing failed but something didn't run (for example, you skipped training), so it isn't a pass. Inside a set, **SKIP** means one check couldn't run here: a missing tool, or no test runs to compare.
 
 ## The four sets
 
