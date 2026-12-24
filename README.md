@@ -34,9 +34,9 @@ You are my target audience if you:
 		- Preview training: What you'll see, Make a guess
 		- Watch training (live): Watch it learn
 		- Review training: Watch it grow up, Talk to it
-		- Review and understand results: What happened? (printable PDF report of training run)
+		- Review and understand results: What happened? (print a finished run's report, or save it as a PDF from your browser's print window)
 - Review your choices: Save your customized model training profiles from Storyteller or Bard in Training lessons
-- Run history: open, print, or delete any past run
+- Run history: open or delete any past run, and print any finished one
 - Built to work with screen readers and the keyboard
 
 **Coming soon**
@@ -102,19 +102,23 @@ You are my target audience if you:
 3. Follow the pages in order. Each one explains one idea, and **Continue** takes you to the next. If you want more detail, open the questions with ••• in front of them.
 4. Make a guess about what the model will write, then press **Start training** and watch it learn.
 5. When it's finished, **Talk to it**, then see **What happened?**
-6. You can print a PDF of your training run if you want to.
+6. When it's finished, you can print its report, or save it as a PDF from your browser's print window.
 
 **After that**
 - Try **Storyteller**: the same steps with a bigger model and more practice, where you can change the settings yourself.
-- **Run history** (in the sidebar) keeps every model you've trained. Open one to look at it again, print its report as a PDF, or delete it.
+- **Run history** (in the sidebar) keeps every model you've trained. Open one to look at it again, print a finished one's report (or save it as a PDF), or delete it.
 - **Where everything is kept** (bottom of the sidebar) shows the folders for your models, datasets and saved profiles, with links that open them.
 
 **Testing**
 - With the classroom open, double-click `tests\Run Tests.bat` to run the automated tests. See [tests/README_TESTS.md](tests/README_TESTS.md) for what they check.
+
+## Who can talk to the classroom
+
+The classroom only listens to this computer, and it refuses requests from websites, so a page you visit can't start, stop or delete anything. Programs running on your computer can still reach it, the same way they can reach your files, so this isn't a lock against software you've installed.
 
 ## Datasets
 - **TinyStories:** Ronen Eldan and Yuanzhi Li (2023), "TinyStories: How Small Can Language Models Be and Still Speak Coherent English?", arXiv:2305.07759. CDLA-Sharing-1.0 license. Downloaded from Hugging Face [roneneldan/TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories), snapshot `f54c09fd23315a6f9c86f9dc80f725de7d8f9c64`. These stories were themselves written by AI (GPT-3.5 and GPT-4).
 - **Tiny Shakespeare:** Andrej Karpathy (char-rnn, 2015). MIT license. Downloaded from Hugging Face [Trelis/tiny-shakespeare](https://huggingface.co/datasets/Trelis/tiny-shakespeare), revision `2225a5674b252d623cfb151ef099d179629c2f49`.
 
 ## AI Assistance
-This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5, ChatGPT-6.2 Sol, and Gemini Auto (Neon/Helium; routing unconfirmed). See [docs/AI_Assistance.md](docs/AI_ASSISTANCE.md) for more information.
+This was brainstormed, designed, and coded with the assistance of Claude Opus 5.5, ChatGPT-6.2 Sol, and Gemini Auto (Neon/Helium; routing unconfirmed). See [docs/AI_ASSISTANCE.md](docs/AI_ASSISTANCE.md) for more information.
