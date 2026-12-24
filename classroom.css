@@ -1,0 +1,298 @@
+/* =====================================================================================
+   TINY MODEL CLASSROOM: STYLE GUIDE (written 2026-12-24 by Jenn and Claude)
+   Read this before changing anything below. Every value on the page comes from a named
+   setting in this stylesheet; page code carries no styling except live values
+   (progress-bar widths, chart line colors).
+
+   TEXT SIZES. Two anchors.
+     Heading chain (anchor: --bar-text, the top bar):  top bar 22px > page title = bar - 1.
+     Text scale (anchor: --t-body, body text 13px):    display x1.8, lead +2, nav +1, body,
+                                                        small -1, tiny -2, micro -3.
+     Section labels use lead. Sizes are in rem (1 notch = 1px = 0.0625rem).
+   WEIGHTS. regular 400 (reading), semibold 600 (small labels), bold 700 (headings, buttons,
+     big numbers, <b>). Segoe UI has real 600 and 700 faces; 650 snaps to 700.
+   LINE HEIGHT. --lh 1.6 for everything; --lh-tight 1.35 for lists (the sidebar).
+   SPACING. Only the eight steps --s-1..--s-8 (2, 4, 8, 12, 16, 24, 32, 40px). Exceptions:
+     the responsive page margins, the title gap (--hero-gap), and the sidebar alignment math.
+   CORNERS. --r-s small, --r-m medium (cards, panels, buttons, inputs), --r-pill.
+   COLORS. Only the Default Color Scheme block. A new scheme = copy that block, change values.
+
+   WORDS AND CASE.
+     Title Case: page titles, lesson names, door names.   Sentence case: sidebar labels,
+     slide-out questions, everything else. Navigation buttons are only "Back" and "Continue";
+     action buttons say what they do ("Start training", "Save as my profile").
+     New vocabulary: plain meaning first, the term in bold right after; at most ~3 new terms
+     per paragraph. Never give away an answer a student is meant to discover.
+   PAGES.
+     Short pages, or pages that look short; one job per page; as few section labels as
+     possible. Pick-and-go pages (one choice, nothing left to read) have only "Back".
+     Undecided alignment defaults to center-center. Never a blank field.
+   COMPONENTS.
+     Slide-out: why('Question in sentence case?', [paragraphs]). A slide-out expands something the page
+       has already mentioned: name it in the text first, then offer the slide-out (rule may be broken on purpose later). Look: faint teal tint, teal label,
+       "typing" bubble badge, filled while open (adopted 2026-12-24).   Tooltip: tip('note'), for
+     the worried: findable if you're anxious, ignorable if you're not.   Popup: <dialog>, with
+     the safe choice selected first (see Start Over).
+     Disabled control: explain it BEFORE the learner reaches it, with a slide-out titled
+       "Why can't I ...?" placed right above the disabled control (2026-12-24).   In-page button: class btn-inpage, thin, blue-grey with dark blue text (steps back on hover),
+     for small actions inside a page (the resets); Back, Continue and action buttons keep the full size.
+   DISCLOSURE STANDARD. Never overclaim; say what is saved and where; nothing runs or changes
+     out of sight (a run still training is shown on Welcome).
+   PARKED FOR THE FUTURE VERSION (see classroom.future-own-number.html):
+     the Just Watch (auto mode) and Broken on Purpose doors: shown on Welcome but disabled (DOORS_ON);
+     the bottom-row lessons Bigger Brain, Longer Practice, and Bigger Brain, Hard Book: shown but disabled (LESSONS_OFF);
+     typing your own numbers ("My own number"); info boxes (.info) until generalized;
+     the "standard is X" note on settings.
+   ===================================================================================== */
+/* DEFAULT COLOR SCHEME (2026-12-24). Every color in the classroom comes from this list; nothing else is hard-coded.
+   To make another scheme, copy this block and change the values. */
+:root{
+--bg:#15202b;      /* page background */
+--bar-bg:#101922;  /* top bar background, a shade darker than the page */
+--panel:#1d2b38;   /* boxes, cards and panels */
+--raise:#26384a;   /* buttons */
+--line:#36495c;    /* borders and dividers */
+--grid:#2b3d4e;    /* chart grid lines */
+--ink:#e9eeec;     /* main text */
+--soft:#a9b8c2;    /* quieter text */
+--unseen:#f4bd55;  /* gold: highlights, the main button, the practice-exam line */
+--on-gold:#1b1505; /* text on gold */
+--seen:#74c9b8;    /* teal: subtitles, links, the training line */
+--bad:#ef8e7a;     /* warnings and "undo" actions */
+--tok-a:#5a4720;   /* token chips, first tint (also gold-ish) */
+--tok-b:#24534c;   /* token chips, second tint, and copied-text highlights (teal-ish) */
+--backdrop:rgba(0,0,0,.55); /* dims the page behind a popup */
+--inpage-bg:#b3c2d1;   /* in-page buttons: grey with a blue tinge */
+--inpage-ink:#16314c;  /* in-page buttons: dark blue text */
+--live:#8fc3f5;       /* sky blue: numbers that keep changing while you watch */
+--pin:#b9a6e8;        /* lavender: pointing and labeling only, never data (tour pins, highlights) */
+--on-pin:#1e1633;     /* text on lavender */
+--why-bg:rgba(116,201,184,.05);       /* slide-outs: a whisper of teal */
+--why-line:rgba(116,201,184,.22);     /* slide-out border */
+--why-line-open:rgba(116,201,184,.4); /* slide-out border while open */
+--print-paper:#ffffff;  /* printed report: paper */
+--print-ink:#1a1a1a;    /* printed report: text */
+--print-soft:#5a5a5a;   /* printed report: quieter text */
+--print-line:#c8c8c8;   /* printed report: rules and borders */
+--print-gold:#a8740c;   /* printed report: the never-seen line, darker so it shows on white */
+--print-teal:#1f7f6e;   /* printed report: the practiced-on line */
+--print-mark:#d7efe9;   /* printed report: copied-text highlight */
+color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--t-body)/var(--lh) "Segoe UI",system-ui,sans-serif}
+.wrap{margin:0;padding:calc(1.75rem + var(--bar-h)) max(1.375rem,calc(((100vw - 67.5rem)/3 + 0.9375rem)*2/3)) 5.625rem;display:grid;grid-template-columns:12.5rem minmax(0,1fr);gap:var(--s-8)}
+/* The left bar sits at one fixed spot on every page: level with the first paragraph under the
+   first page's title. It follows the title's size and gap, so changing those moves it too. */
+:root{/* Spacing scale (2026-12-24): every margin, padding and gap uses one of these */
+--s-1:0.125rem;--s-2:0.25rem;--s-3:0.5rem;--s-4:0.75rem;--s-5:1rem;--s-6:1.5rem;--s-7:2rem;--s-8:2.5rem;
+/* Corner rounding (2026-12-24): small, medium, pill */
+--r-s:0.25rem;--r-m:0.625rem;--r-pill:999px;
+/* Three font weights (2026-12-24): regular for reading, semibold for small labels, bold for headings, buttons and big numbers */
+--w-regular:400;--w-semi:600;--w-bold:700;
+/* One line height for everything (2026-12-24): set once here */
+--lh:1.6;--lh-tight:1.35; /* tight: lists like the sidebar */
+/* Text scale (2026-12-23): everything below is measured from the body size, so one change moves them all */
+--t-body:0.8125rem;--t-small:calc(var(--t-body) - 0.0625rem);--t-tiny:calc(var(--t-body) - 0.125rem);--t-micro:calc(var(--t-body) - 0.1875rem);--t-lead:calc(var(--t-body) + 0.125rem);--t-nav:calc(var(--t-body) + 0.0625rem);--t-display:calc(var(--t-body) * 1.8);
+--bar-text:1.375rem;--hero-size:calc(var(--bar-text) - 0.0625rem);--hero-gap:1.75rem;--bar-h:2.75rem}
+/* The classroom's name lives in a bar fixed to the top of every page (moved out of the left bar 2026-12-23) */
+.topbar{position:fixed;top:0;left:0;right:0;height:var(--bar-h);z-index:10;display:flex;align-items:center;padding:0 max(1.375rem,calc(((100vw - 67.5rem)/3 + 0.9375rem)*2/3));background:var(--bar-bg);border-bottom:1px solid var(--line);font-weight:var(--w-bold);font-size:var(--bar-text);letter-spacing:0.01em}
+nav{position:sticky;top:calc(1.75rem + var(--bar-h));align-self:start;margin-top:calc(var(--hero-size)*var(--lh) + var(--hero-gap))}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);
+color:var(--soft);padding:var(--s-2) var(--s-4);font:inherit;font-size:var(--t-nav);line-height:var(--lh-tight);cursor:pointer;border-radius:0}
+nav button[aria-current=step]{border-color:var(--unseen);color:var(--ink);font-weight:var(--w-semi)}
+nav button:hover{color:var(--ink)}
+/* Steps not reachable yet: greyed out until the learner gets there (2026-12-24) */
+nav button:disabled{opacity:.4;cursor:default}nav button:disabled:hover{color:var(--soft)}
+/* Sidebar info block: where training profiles are saved (2026-12-24) */
+nav .navinfo{font-size:var(--t-micro);color:var(--soft);padding:0 var(--s-4);line-height:var(--lh-tight);overflow-wrap:anywhere}nav .navinfo div{margin-bottom:var(--s-1)}nav .navinfo-h{font-weight:var(--w-semi);color:var(--ink);margin-bottom:var(--s-2)!important}nav .navinfo-sub{font-weight:var(--w-semi);padding-left:var(--s-3);margin-top:var(--s-3)}nav .navinfo-note{font-style:italic;opacity:.85}nav .navinfo-item{padding-left:var(--s-5)}
+nav .navsep{height:1px;background:var(--line);margin:var(--s-5) var(--s-4) var(--s-5) 0}
+/* Every page title uses the same size and gap, so every first paragraph lines up with the left bar */
+h1{font-size:var(--hero-size);margin:0 0 var(--hero-gap);font-weight:var(--w-bold);text-wrap:balance}
+h1{text-align:center}
+h2{font-size:var(--t-lead);margin:var(--s-7) 0 var(--s-3);font-weight:var(--w-bold)}
+p{margin:0 0 var(--s-5)}
+.panel{background:var(--panel);border-radius:var(--r-m);padding:var(--s-5) var(--s-5);margin:var(--s-5) 0}
+/* Informative area: a quiet boxed note, set apart from the page text but not a heading (added 2026-12-23) */
+.info{background:var(--panel);border-left:3px solid var(--seen);border-radius:0 var(--r-m) var(--r-m) 0;padding:var(--s-4) var(--s-5);margin:var(--s-5) 0}
+.info p{margin:0 0 var(--s-3)}.info p:last-child{margin:0}
+/* Slide-outs (restyled 2026-12-24): a faint teal tint and a +/- badge, visible but quiet */
+.why{border:1px solid var(--why-line);background:var(--why-bg);border-radius:var(--r-m);padding:var(--s-4) var(--s-5);margin:var(--s-5) 0;color:var(--soft)}
+.why[open]{border-color:var(--why-line-open)}
+.why summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:var(--s-3);color:var(--seen);font-weight:var(--w-semi);font-size:var(--t-small)}
+.why summary::-webkit-details-marker{display:none}
+/* The badge is a "typing" bubble: the model guesses what comes next; the slide-out holds what comes next */
+.why summary::before{content:"\00B7\00B7\00B7" / "";flex:none;display:inline-flex;align-items:center;justify-content:center;height:1.3em;padding:0 0.45em 0.1em;border-radius:var(--r-pill);border:1px solid var(--seen);font-weight:var(--w-bold);letter-spacing:0.08em;line-height:1}
+.why[open] summary::before{background:var(--seen);color:var(--bg)}
+.why summary:hover{color:var(--ink)}.why summary:hover::before{border-color:var(--ink)}
+.why p{margin:var(--s-4) 0 var(--s-2)}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{background:var(--raise);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-3) var(--s-5);cursor:pointer}
+.btn:hover{border-color:var(--soft)}
+.btn.go{background:var(--unseen);border-color:var(--unseen);color:var(--on-gold);font-weight:var(--w-bold)}
+/* In-page button (2026-12-24): thinner and narrower, for small actions inside a page, like resets. Page-to-page buttons stay full size. */
+.btn-inpage{padding:var(--s-1) var(--s-3);font-size:var(--t-micro);background:var(--inpage-bg);border-color:var(--inpage-bg);color:var(--inpage-ink);font-weight:var(--w-semi)}
+/* The row holding an in-page button tucks up close to what it belongs to: a small gap for a small button */
+.row.inpage-row{margin-top:calc(var(--s-2) - var(--s-5))!important;margin-bottom:var(--s-5)}
+.btn-inpage:hover{background:transparent;border-color:var(--line);color:var(--soft)} /* on hover it steps back into the page */
+.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--seen);outline-offset:2px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-3) var(--s-4);width:100%}
+textarea{resize:vertical}
+input[readonly]{background:var(--panel);color:var(--soft);cursor:default}
+label{display:block;font-size:var(--t-body);color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:var(--s-4);align-items:center;margin:var(--s-5) 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14.375rem,1fr));gap:var(--s-4)}
+.card{background:var(--panel);border:2px solid transparent;border-radius:var(--r-m);padding:var(--s-5) var(--s-5);text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%}
+.card.cc{justify-content:center;align-items:center;text-align:center}
+.card .sub{display:block;color:var(--seen);font-weight:var(--w-semi);margin:var(--s-1) 0 var(--s-3)}
+.doors{margin-top:var(--s-7);grid-template-columns:repeat(3,minmax(0,1fr))} /* always three doors: three equal columns that fill the row */
+@media(max-width:47.5rem){.doors{grid-template-columns:1fr}}
+.lessons{grid-template-columns:repeat(3,minmax(0,1fr))} /* lesson cards: always rows of three (top row: meet a model; bottom row: change one thing) */
+@media(max-width:47.5rem){.lessons{grid-template-columns:1fr}}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))} /* any card set that should always sit in rows of three */
+@media(max-width:47.5rem){.three{grid-template-columns:1fr}}
+/* Small side link under the page buttons, one blank line below them (size to be set with the body text scale) */
+.aside{margin:var(--s-6) 0 0;font-size:var(--t-small)}
+/* Tooltip: the (?) and its note (2026-12-24) */
+.tip{appearance:none;background:none;padding:0;font-family:inherit;position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.35em;height:1.35em;margin-left:0.2em;border:1px solid var(--soft);border-radius:50%;color:var(--soft);font-size:calc(var(--t-micro) - 0.125rem);font-weight:var(--w-semi);font-style:normal;text-transform:none;letter-spacing:0;line-height:1;cursor:help;vertical-align:super;opacity:.7} /* superscript-sized: small and raised, so it never jars a reader who already knows the term */
+.tip:hover,.tip:focus,.tip:focus-visible{color:var(--ink);border-color:var(--ink);opacity:1}
+.tip .tipbox{position:absolute;bottom:calc(100% + 0.5rem);left:50%;transform:translateX(-50%);width:max-content;max-width:17rem;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-3) var(--s-4);font-size:var(--t-small);font-weight:var(--w-regular);line-height:var(--lh);text-align:left;opacity:0;visibility:hidden;transition:opacity .15s;z-index:20;pointer-events:none}
+.tip:hover .tipbox,.tip:focus .tipbox{opacity:1;visibility:visible}
+/* Hints for the curious: findable if you're worried, ignorable if you're not (2026-12-24) */
+.hint{font-size:var(--t-tiny)}
+/* One blank line of space above (2026-12-24) */
+.gap-above{margin-top:var(--s-6)}
+/* Text colors and helpers used by the pages, so page code never carries its own styling (2026-12-24) */
+b,strong{font-weight:var(--w-bold)}.c-ink{color:var(--ink)}.c-seen{color:var(--seen)}.c-unseen{color:var(--unseen)}.stat b.pile{font-size:var(--t-body)} /* pile names sit at body size under the big number; must outrank .stat b */.tl{text-align:left}
+/* Start Over confirmation (2026-12-24) */
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-5) var(--s-6);max-width:28rem}dialog::backdrop{background:var(--backdrop)}#overyes{border-color:var(--bad);color:var(--bad)}
+/* Settings page: the four setting boxes sit two by two (2026-12-23) */
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-4);margin:var(--s-5) 0}.opts .panel{margin:0}
+@media(max-width:60rem){.opts{grid-template-columns:1fr}}
+.card .tag{display:inline-block;align-self:flex-start;font-size:var(--t-micro);font-weight:var(--w-semi);letter-spacing:0.04em;text-transform:uppercase;color:var(--unseen);border:1px solid var(--unseen);border-radius:var(--r-pill);padding:var(--s-1) var(--s-3);margin-bottom:var(--s-3)}
+button.link{background:none;border:0;padding:0;color:var(--seen);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:0.15em}
+.card .sh{display:inline;color:var(--ink);font-size:var(--t-tiny);font-weight:var(--w-semi);margin:0;font-variant-numeric:tabular-nums}
+.card .pw{display:inline;color:var(--soft);font-size:var(--t-body);font-weight:var(--w-regular);margin:0}
+.card:hover{border-color:var(--line)}
+/* Switched-off card: visible but not clickable (2026-12-24) */
+.card:disabled{opacity:.45;cursor:default}
+/* Locked setting (a lesson that keeps its settings fixed) */
+select:disabled{opacity:.55;cursor:default}.card:disabled:hover{border-color:transparent}
+.card:disabled .tag{color:var(--soft);border-color:var(--soft)}
+/* Several tags on one card sit side by side on one line */
+.card .tags{display:flex;flex-wrap:wrap;gap:var(--s-3);margin-bottom:var(--s-3)}.card .tags .tag{margin-bottom:0}
+.card[aria-pressed=true]{border-color:var(--unseen)}
+.card b{display:block;font-size:var(--t-lead)}
+.card.cc b{font-size:var(--t-body)}
+.card span{display:block;color:var(--soft);font-size:var(--t-body);margin-top:var(--s-2)}
+.story{white-space:pre-wrap;max-height:18.75rem;overflow:auto;overflow-wrap:anywhere}
+.tok{display:inline-block;padding:var(--s-1) var(--s-2);margin:var(--s-1);border-radius:var(--r-s);background:var(--raise);font-family:Consolas,monospace;font-size:var(--t-lead);white-space:pre}
+.tok:nth-child(3n+1){background:var(--tok-a)}.tok:nth-child(3n+2){background:var(--tok-b)}
+.tok small{display:block;font-size:var(--t-micro);color:var(--soft)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.625rem,1fr));gap:var(--s-4);margin:var(--s-5) 0}
+.stat{background:var(--panel);border-radius:var(--r-m);padding:var(--s-4) var(--s-5)}
+.stat b{display:block;font-size:var(--t-display);font-variant-numeric:tabular-nums;font-weight:var(--w-bold)}
+.totals .stat b{font-size:var(--t-lead);font-weight:var(--w-bold)} /* the three totals, still bold (same size as the old 1.1em, now in rem like everything else) */
+.stat span{font-size:var(--t-small);color:var(--soft);display:block}
+/* The four setting boxes on the practice page: 1rem shorter, and their text two notches (2px) smaller */
+.opt{padding-top:var(--s-4);padding-bottom:var(--s-4)}
+.opt label{font-size:var(--t-tiny)}
+.opt p{font-size:var(--t-small)}
+.opt p.soft{font-size:var(--t-tiny)}
+.opt input,.opt select{font-size:var(--t-small);padding-top:var(--s-2);padding-bottom:var(--s-2)} /* boxes and dropdowns 0.5rem shorter: a full 1rem would leave no room around the text */
+.coach{border-left:0.25rem solid var(--unseen);padding:var(--s-2) 0 var(--s-2) var(--s-5);margin:var(--s-5) 0}
+.coach.bad{border-color:var(--bad)}
+.bar{height:0.5rem;background:var(--raise);border-radius:var(--r-s);overflow:hidden}.bar i{display:block;height:100%;background:var(--unseen)}
+.key i{display:inline-block;width:1.375rem;height:0.25rem;border-radius:var(--r-s);vertical-align:middle;margin-right:var(--s-3)}
+.key span{margin-right:var(--s-6);font-size:var(--t-body)}
+.guess{display:grid;grid-template-columns:9.375rem 1fr 3.5rem;gap:var(--s-4);align-items:center;width:100%;background:none;border:0;padding:var(--s-2) 0;text-align:left;cursor:pointer}
+.guess:hover .gt{border-color:var(--unseen)}
+.gt{font-family:Consolas,monospace;white-space:pre;border:1px solid var(--line);border-radius:var(--r-s);padding:var(--s-1) var(--s-3);overflow:hidden;text-overflow:ellipsis}
+.guess .bar i{background:var(--seen)}
+mark{background:var(--tok-b);color:inherit;border-radius:var(--r-s)}
+.err{color:var(--bad)}
+.soft{color:var(--soft);font-size:var(--t-body)}
+table{border-collapse:collapse;width:100%;font-size:var(--t-body)}td,th{text-align:left;padding:var(--s-3) var(--s-4) var(--s-3) 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{color:var(--soft);font-weight:var(--w-semi)}
+.scroll{overflow-x:auto}
+svg text{fill:var(--soft);font-size:var(--t-tiny)}
+@media(max-width:47.5rem){.wrap{grid-template-columns:1fr;gap:var(--s-5)}nav{position:static;margin-top:0;display:flex;flex-wrap:wrap;gap:var(--s-2)}nav b{width:100%;margin:0 0 var(--s-2)}nav button{width:auto;border-left:0;border-bottom:3px solid var(--line);padding:var(--s-2) var(--s-3)}}
+
+/* ---- Small helpers used by the page code (2026-12-24) ----
+   Page code never carries its own styling; it uses these. They win over other rules, like the inline styles they replaced. */
+.m-0{margin:0!important}.p-0{padding:0!important}.mt-0{margin-top:0!important}.mb-0{margin-bottom:0!important}
+.mt-3{margin-top:var(--s-3)!important}.mt-4{margin-top:var(--s-4)!important}.my-3{margin-top:var(--s-3)!important;margin-bottom:var(--s-3)!important}
+.block{display:block!important}.row-end{justify-content:flex-end!important}.push-right{margin-left:auto!important}
+.grow{flex:1;min-width:0;width:100%}.grow-15{flex:1;min-width:15rem}.w-15{max-width:15rem}.w-num{max-width:10.625rem}
+.bg-seen{background:var(--seen)}.bg-unseen{background:var(--unseen)}.gridline{stroke:var(--grid)}
+
+/* ---- "What you'll see" tour (2026-12-24): a shrunk-down picture of the training page with numbered pins ---- */
+.tour{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--s-6);align-items:start;margin:var(--s-5) 0}
+@media(max-width:60rem){.tour{grid-template-columns:1fr}}
+.pin{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:var(--r-pill);background:var(--pin);color:var(--on-pin);font-size:var(--t-micro);font-weight:var(--w-bold);line-height:1;vertical-align:text-bottom;flex:none}
+.mini{position:sticky;top:calc(var(--s-7) + var(--bar-h));background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-4) var(--s-4) var(--s-4) 2.6rem;font-size:var(--t-micro);line-height:var(--lh-tight)}
+.mini-title{text-align:center;font-weight:var(--w-bold);font-size:var(--t-small);margin-bottom:var(--s-3)}
+.mini-watch{margin-bottom:var(--s-5)}.mini-bar{height:4px;background:var(--panel);border-radius:var(--r-pill);margin-bottom:var(--s-7)}.mini-bar i{display:block;height:100%;width:40%;background:var(--unseen);border-radius:var(--r-pill)}
+.mini [data-part]{position:relative;border-radius:var(--r-s);transition:outline-color .15s;outline:2px solid transparent;outline-offset:2px}
+.mini [data-part]>.pin{position:absolute;top:50%;left:-2.35rem;transform:translateY(-50%);z-index:1;color:var(--on-pin);width:1.7em;height:1.7em} /* pins live in the left gutter, never on top of text; color restated so a box's own span color cannot leak onto its pin */
+.mini [data-part]>.pin::after{content:"";position:absolute;left:100%;top:50%;width:0.5rem;border-top:1px solid var(--pin)} /* the little pointer line */
+.mini-story [data-part]>.pin{left:calc(-2.35rem - var(--s-3))} .mini-story [data-part]>.pin::after{width:calc(0.5rem + var(--s-3))} /* inside the writing panel: reach past its padding */
+.mini-stats>[data-part]>.pin{top:auto;bottom:calc(100% + var(--s-2));left:50%;transform:translateX(-50%)} .mini-stats>[data-part]>.pin::after{left:50%;top:100%;width:0;height:var(--s-2);border-top:0;border-left:1px solid var(--pin)} /* the three boxes sit side by side, so their pins sit above them instead */ /* color restated: the boxes' own span color must not leak onto their pins */
+.mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s-2);margin-bottom:var(--s-5)}
+.mini-stats>div{background:var(--panel);border-radius:var(--r-s);padding:var(--s-2) var(--s-3)}.mini-stats b{display:block;font-size:var(--t-small)}.mini-stats span{color:var(--soft)}.mini-stats em{display:block;font-style:normal;text-transform:uppercase;letter-spacing:0.04em;color:var(--soft);font-weight:var(--w-semi)}
+.mini-coach{border-left:2px solid var(--unseen);padding:var(--s-1) var(--s-3);margin-bottom:var(--s-5)}
+.mini-chart{background:var(--panel);border-radius:var(--r-s);padding:var(--s-3);margin-bottom:var(--s-5)}.mini-chart svg{display:block;width:100%;height:auto}
+.mini-h{font-weight:var(--w-bold);font-size:var(--t-small);margin-bottom:var(--s-4)}.mini-story{background:var(--panel);border-radius:var(--r-s);padding:var(--s-3)}.mini-gen{margin-top:var(--s-5)}
+.mini-note{font-size:var(--t-micro);margin-top:var(--s-2)}
+.tour [data-pin]{border-radius:var(--r-s);transition:background .15s;padding:var(--s-2) var(--s-3);margin:0 0 var(--s-3) calc(-1 * var(--s-3))}
+.mini [data-part].lit{outline-color:var(--pin)}.tour [data-pin].lit{background:var(--panel)}
+/* Box labels on Watch it learn (2026-12-24) */
+.stat em{display:block;font-style:normal;font-size:var(--t-micro);text-transform:uppercase;letter-spacing:0.05em;color:var(--soft);font-weight:var(--w-semi);margin-bottom:var(--s-1)}
+/* A number that keeps changing while you watch */
+.c-live{color:var(--live)}
+/* Writing panel: the prompt on line one, bold */
+.story .prompt{font-weight:var(--w-bold);color:var(--ink)}.prompt-label{color:var(--soft);font-weight:var(--w-semi)}
+/* Tooltips inside other styled text: keep their own look (2026-12-24) */
+.tip .tipbox{text-transform:none;letter-spacing:normal;font-style:normal;white-space:normal}
+.stat .tip{display:inline-flex;font-size:calc(var(--t-micro) - 0.125rem);color:var(--soft)}.stat .tip .tipbox{color:var(--ink);font-size:var(--t-small)}
+.story .tip .tipbox{white-space:normal}
+.bar-row{display:flex;align-items:center;gap:var(--s-2)}.bar-row .bar{flex:1}
+
+/* Mini chart lines on What you'll see (2026-12-24): named colors as classes, not inline styles */
+.line-unseen{stroke:var(--unseen)} .line-seen{stroke:var(--seen)}
+
+/* Printed report (2026-12-24): "Print or save as PDF" on What happened? builds #printout, and
+   only #printout is printed. On screen it never shows. Light paper, dark ink, from the print colors above. */
+#printout{display:none}
+@media print{
+  body{background:var(--print-paper);color:var(--print-ink)}
+  body>*:not(#printout){display:none !important}
+  #printout{display:block;color:var(--print-ink);font-size:var(--t-body);line-height:var(--lh)}
+  #printout h1{font-size:var(--t-display);margin:0 0 var(--s-2)}
+  #printout h2{font-size:var(--t-lead);margin:var(--s-7) 0 var(--s-3);break-after:avoid}
+  #printout .soft{color:var(--print-soft)}
+  #printout table{border-collapse:collapse;width:100%;margin:var(--s-3) 0}
+  #printout th,#printout td{border-bottom:1px solid var(--print-line);padding:var(--s-2) var(--s-3);text-align:left;vertical-align:top}
+  #printout tr{break-inside:avoid}
+  #printout .story{white-space:pre-wrap;border:1px solid var(--print-line);border-radius:var(--r-s);padding:var(--s-3) var(--s-4);margin:var(--s-2) 0;break-inside:avoid}
+  #printout mark{background:var(--print-mark);color:var(--print-ink)}
+  #printout svg{width:100%;height:auto;break-inside:avoid}
+  #printout svg text{fill:var(--print-soft)}
+  #printout svg .gridline{stroke:var(--print-line)}
+  #printout svg polyline[style*="var(--unseen)"]{stroke:var(--print-gold) !important}   /* !important: the chart sets its colors inline */
+  #printout svg circle[style*="var(--unseen)"]{fill:var(--print-gold) !important}
+  #printout svg polyline[style*="var(--seen)"]{stroke:var(--print-teal) !important}
+  #printout svg circle[style*="var(--seen)"]{fill:var(--print-teal) !important}
+  #printout .p-gold{color:var(--print-gold)} #printout .p-teal{color:var(--print-teal)}
+  #printout h1{text-align:left}
+  #printout th{color:var(--print-ink);font-weight:var(--w-semi);white-space:nowrap}
+  #printout polyline{fill:none !important}
+  #printout .keep{break-inside:avoid}
+}
+
+/* Folder links (2026-12-24): a button that looks like a link, in the sidebar and on Run history */
+.link,#nav .link{appearance:none;display:inline;width:auto;margin:0;padding:0;border:0;background:none;font:inherit;color:var(--seen);text-decoration:underline;text-underline-offset:0.15em;cursor:pointer;text-align:left}
+.link:hover,#nav .link:hover{color:var(--ink)}
+#nav .link{overflow-wrap:anywhere} /* long full paths wrap inside the sidebar instead of running off it */
+
+/* Restart notice (2026-12-24): shown under the top bar when the classroom's server is older than its page */
+.stale{position:fixed;top:var(--bar-h);left:0;right:0;z-index:50;margin:0;padding:var(--s-3) var(--s-6);background:var(--panel);border-bottom:1px solid var(--bad);color:var(--bad);text-align:center}

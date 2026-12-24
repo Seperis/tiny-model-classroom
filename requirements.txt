@@ -1,0 +1,22 @@
+# Tiny Model Classroom: what it needs to run.
+# These are the exact versions it was built and tested with (December 2026), on Python 3.12.
+#
+#   pip install -r requirements.txt
+#
+# PyTorch is special: the plain "pip install" gives you the CPU-only version, which works
+# but trains slowly. If you have an NVIDIA graphics card, install PyTorch FIRST from
+# pytorch.org's own page for your card (this was tested with the CUDA 12.8 build):
+#
+#   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+#
+# then run the line at the top. Everything else comes from the normal Python package index.
+
+torch==2.11.0             # the model itself, and training it
+numpy==2.5.5              # storing the token lists
+tokenizers==0.23.3        # cutting text into tokens (byte-pair encoding)
+pyarrow==26.0.1           # reading TinyStories, which comes as .parquet files
+huggingface_hub==2.4.0    # downloading the datasets from Hugging Face
+
+# Optional, for the tests:
+#   Node.js (nodejs.org) lets two extra checks run: code syntax and CSS validity.
+#   Without it, those two checks say SKIP. Nothing else needs it.

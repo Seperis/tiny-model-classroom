@@ -1,0 +1,49 @@
+# Testing the Tiny Model Classroom
+
+Three sets of tests, one button to run them all.
+
+## The quick way
+
+1. Open the classroom as usual (double-click **Open Classroom.bat**, keep the black window open).
+2. Double-click **tests\Run Tests.bat**.
+3. When it asks *"Also train each active lesson once?"*, press Enter for yes, or type `n` to skip training.
+4. A browser tab opens and clicks through the classroom by itself. **Leave that tab alone** until the panel in its corner says *Self-test finished*.
+5. Press any key in the black test window. The report opens.
+
+All of it takes about 5 minutes with training, and about 3 without.
+The report is **tests\results\REPORT-latest.md**. Every run also leaves a dated copy, so you can compare runs.
+
+**PASS** means fine. **FAIL** means something to fix, and the line says what. **SKIP** means that check needs a tool this computer doesn't have, so it couldn't run (it isn't a failure).
+
+## The three sets
+
+| Set | File | Time | What it checks | Changes anything? |
+|---|---|---|---|---|
+| File and server checks | `check_files.py` | under 1 minute | Code syntax, CSS validity, the style-guide rules (colors only from the scheme, font sizes only from the scale, no stray inline styles), wording rules (sentence-case slide-out questions, no "recipe"), accessibility rules (named tooltips, alt text on every graphic, progress bar in words), the lessons file and switches, and whether the running classroom answers | No |
+| Lesson training test | `test_lessons.py` | about 2 minutes | Trains every active lesson for real, checks that loss went down, that there are exam scores and writing samples, and that *Talk to it* answers | Adds 3 runs named **TEST: …** to Run history |
+| Browser self-test | `selftest.js` | about 2 minutes | Opens every page for every active lesson: titles, sideways scrolling, leaked code, empty fields; the tour pins (no overlaps, nothing covered); accessibility on every page; and, for each finished TEST run, that every number on screen matches what the server recorded. It also presses *Let it write*. | No (refresh the page afterwards) |
+
+## Running one set on its own
+
+From the `tinybench` folder, using the classroom's Python:
+
+```
+..\.venv\Scripts\python.exe tests\check_files.py
+..\.venv\Scripts\python.exe tests\test_lessons.py
+```
+
+For the browser self-test alone, open **http://127.0.0.1:8770/?selftest** in your browser.
+
+## Things to know
+
+- **The classroom must be open** for all three sets. The tests refuse to start while a model is training.
+- **After the classroom's own code changes, restart it** (close the black window, double-click Open Classroom.bat again). Otherwise the tests talk to the old version. If you see `/selftest.js loads: FAIL (404)`, this is why.
+- **Node.js** is needed for two checks: code syntax and CSS validity. Without it those two say SKIP. Install it from nodejs.org if you want them.
+- **Test runs pile up** in Run history as *TEST: First Look* and so on. They're real runs in the `runs` folder and safe to delete there.
+- The browser test compares the screen with the **newest** TEST run of each lesson. If you skipped training and there are no TEST runs yet, that part says SKIP.
+
+## Adding a test
+
+- **A rule about the files** (a word to ban, a new style rule): add a `check("what it checks", condition, "detail")` line to `check_files.py`, in the section it belongs to.
+- **Something you'd see on a page**: add a `check(...)` line to `selftest.js`, in the section it belongs to. The page's own functions (`go`, `choose`, `api`, `STEPS`) are all available there.
+- Name each check as a plain statement of what should be true, like *"every graphic has alt text"*, so a FAIL reads as the problem.

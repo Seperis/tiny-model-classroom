@@ -1,0 +1,113 @@
+{
+  "about": "Fingerprints (SHA-256) of the datasets Tiny Model Classroom was built and tested with, and the prep settings that make them. Setup.bat rebuilds each one and checks it against this file.",
+  "datasets": {
+    "storytime": {
+      "prep": [
+        "--docs",
+        "20000"
+      ],
+      "tokenizer_sha256": "ab24d948ea7a928e66f936eb043e61e431330f30bcac8915319c8f12c59cfc22",
+      "splits": {
+        "train": {
+          "docs": 20000,
+          "tokens": 4974499,
+          "sha256": "1ca911f2e76f36e2cd2d5cfce498dd0ed5acebe55ab7bbd9adbeea3b7106cf67"
+        },
+        "dev": {
+          "docs": 1000,
+          "tokens": 243388,
+          "sha256": "0267fec88dff0f874d578a394f17de2d9f4b879b98be23be5eea59ef7e628232"
+        },
+        "test": {
+          "docs": 1000,
+          "tokens": 243200,
+          "sha256": "7905d924b6300395605b696b90951861c850c34824de0882dd26df36070ee639"
+        }
+      }
+    },
+    "one-small-shelf": {
+      "prep": [
+        "--docs",
+        "200",
+        "--tokenizer-from",
+        "storytime"
+      ],
+      "tokenizer_sha256": "ab24d948ea7a928e66f936eb043e61e431330f30bcac8915319c8f12c59cfc22",
+      "splits": {
+        "train": {
+          "docs": 200,
+          "tokens": 49252,
+          "sha256": "f9ac18476e2ff4b8aaa9898d7832cf1a1d77284e3f9cbca21f5fb7799667d781"
+        },
+        "dev": {
+          "docs": 1000,
+          "tokens": 243388,
+          "sha256": "0267fec88dff0f874d578a394f17de2d9f4b879b98be23be5eea59ef7e628232"
+        },
+        "test": {
+          "docs": 1000,
+          "tokens": 243200,
+          "sha256": "7905d924b6300395605b696b90951861c850c34824de0882dd26df36070ee639"
+        }
+      }
+    },
+    "smoke": {
+      "prep": [
+        "--docs",
+        "3000",
+        "--dev",
+        "200",
+        "--test",
+        "200"
+      ],
+      "tokenizer_sha256": "fc77654b3d185597f4150804188ea56eeaeae87dcbb1a95495cea92f4fd7d65c",
+      "splits": {
+        "train": {
+          "docs": 3000,
+          "tokens": 737121,
+          "sha256": "fc8ff9c3682bba2933ca6141d3d9c595aeb170deaca981f7499d95b06bfb78ac"
+        },
+        "dev": {
+          "docs": 200,
+          "tokens": 48439,
+          "sha256": "f303e0fcbfc99ff01b1f1b1d351cba7807f9e40b7e634bcb5869eb96e346fd8c"
+        },
+        "test": {
+          "docs": 200,
+          "tokens": 50025,
+          "sha256": "9d88e4247119ef80f43263233b6f2e67e8f0b210f7b93af573b78a9cb1fc7185"
+        }
+      }
+    },
+    "shakespeare": {
+      "prep": [
+        "--source",
+        "hf:Trelis/tiny-shakespeare/input.txt@2225a5674b252d623cfb151ef099d179629c2f49",
+        "--credit",
+        "Tiny Shakespeare, Andrej Karpathy (char-rnn, 2015), MIT license",
+        "--dev",
+        "360",
+        "--test",
+        "360"
+      ],
+      "tokenizer_sha256": "b3cee34c2f22925761c7cb017c64292a385e532620be8ec3aa69b00106eb5d0a",
+      "splits": {
+        "train": {
+          "docs": 6428,
+          "tokens": 341326,
+          "sha256": "38faea3fc513a7a3867195674bd2eb8defffe8a1476bce69dd5ea626d2ab85fb"
+        },
+        "dev": {
+          "docs": 360,
+          "tokens": 18586,
+          "sha256": "85cb1dae874ee969d40ca3edeca99b0302d63118f9f01f6ebf49c6144b680df3"
+        },
+        "test": {
+          "docs": 360,
+          "tokens": 21047,
+          "sha256": "c6efbeaa9716ff88a871771aa783e0093f7608ef5c095346d0ddd54593f47915"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Model Classroom</title>
+<link rel="stylesheet" href="/classroom.css">
+</head>
+<body>
+<header class="topbar">Tiny Model Classroom</header><div class="wrap"><nav id="nav" aria-label="Lessons"></nav><main id="main" aria-live="off"></main></div>
+<script>
+const $=(s,r=document)=>r.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=n=>Number(n).toLocaleString('en-US');
+// Industry shorthand, as on Hugging Face and in LM Studio: 345K, 1.1M, 11.5M, 8B
+const short=n=>{n=Number(n);for(const[u,v]of[['B',1e9],['M',1e6],['K',1e3]])if(n>=v){const x=n/v;return(x>=100?Math.round(x):+x.toFixed(1))+u}return String(n)};
+async function api(name,body={}){
+  let r;
+  try{r=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+  catch{throw Error("The classroom program isn't answering. Is its window still open?")}
+  const j=await r.json(); if(!r.ok) throw Error(j.error||'Something went wrong.'); return j;
+}
+const STEPS=['Welcome','Pick a lesson','Meet the data','Split the data','See like a model','Choose a size','Choose the settings','Review your choices','What you\'ll see','Make a guess','Watch it learn','Watch it grow up','Talk to it','What happened?'];
+const WATCH=STEPS.indexOf('Watch it learn'); // page numbers are looked up by name, so adding a page never breaks them
+const DATA={storytime:'{n} short, simple stories (TinyStories). They were written by larger AI models using words a young child knows.',
+ 'one-small-shelf':'Just 200 of the same kind of story. Far too few, which is the point.',
+ shakespeare:"Speeches from Shakespeare's plays, split into separate pieces at each blank line."};
+const NAMES={storytime:'Storytime','one-small-shelf':'One small shelf',shakespeare:'Shakespeare'};
+const dname=k=>NAMES[k]||String(k).replace(/[-_]+/g,' ').replace(/^./,c=>c.toUpperCase());
+// FUTURE VERSION (switched off 2026-12-24, Jenn): the Just Watch and Broken on Purpose doors show on Welcome but are disabled. Set to true to turn both on (and remove 'disabled' from their two cards).
+const DOORS_ON=false;
+// FUTURE VERSION (switched off 2026-12-24, Jenn): these lessons show on the lesson page but are disabled. Remove an id to turn it back on.
+const LESSONS_OFF=['bigger-brain','longer-practice','hard-book'];
+let door=false,lessonKind='good',hist=false,S,step=0,pick=null,cfg=null,run=null,R=null,timer=null,view=0;
+// Writing panel (2026-12-24): the prompt alone on line one in bold (it never changes), a blank line, then what the model wrote.
+// Only leading spaces are trimmed; the model's own line breaks are kept.
+const writing=(r,tips)=>`<div class="panel story"><span class="prompt-label">Prompt:</span> <b class="prompt">${esc(r.prompt)}</b>\n\n${esc(r.text.slice(r.prompt.length).replace(/^[ \t]+/,''))}</div>`;
+// Short definitions for Watch it learn's superscript tooltips (2026-12-24); the long versions are on What you'll see
+const DEF={watch:'A tip from the lesson about the one thing most worth noticing in this run.',bar:'Fills up as the model works through its practice.',steps:'How far into its practice the model is. One step is one round of guess, check, adjust.',loss:'How surprised the model is by the real next token, on text it has never seen. Lower is better.',unc:'Another way to read Loss, as a count you can picture: the model feels as unsure as if it were picking blindly from this many tokens. It starts near the size of its whole dictionary and drops as it learns. Lower is better.',coach:'The coach says what is happening right now, in plain words.',chart:'Loss over time. Gold is text it has never seen, teal is text it has practiced on. Falling together means learning; splitting apart means memorizing.',step:'How old the model was when it wrote this. It keeps changing as it trains.',prompt:'Our opening. It never changes, so the only thing that changes is the model.',gen:'Everything after the prompt is the model&rsquo;s own writing. This is the part you watch get better.'};
+// Tooltip (2026-12-24): a small (?) that shows a short note on hover, on keyboard focus, or on tap. Use tip('text').
+let tipN=0; /* Accessible version (2026-12-24): a real button with a spoken name ("What is Loss?"); the note is attached as its description, so screen readers read it only when someone lands on the (?), never as part of the heading or label around it. The "?" itself is hidden from screen readers. Escape closes it. */
+const tip=(t,label='More about this')=>{const id='tip'+(++tipN);return `<button type="button" class="tip" aria-label="${label}" aria-describedby="${id}"><span aria-hidden="true">?</span><span class="tipbox" id="${id}" role="tooltip" aria-hidden="true">${t}</span></button>`};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.activeElement?.classList.contains('tip'))document.activeElement.blur()});
+// Shared notes for the size and practice pages (2026-12-24): one copy, so both pages always say the same thing.
+const isLocked=()=>!!(pick&&(pick.locked||S.profiles.find(p=>p.id===pick.id)?.locked));
+const lockedNote=(q='Why can\'t I edit the hyperparameters?',totals=true)=>why(q,[`<b>${esc(pick.name)}</b> is built to work on the first try. Its settings are chosen so a brand-new model goes from babble to real words in seconds, and changing any of them could make the run slow, or stop it before the words appear.`,`You can still read what each setting does${totals?' and watch the totals below':''}. Once you\'ve seen a model learn, pick <b>Storyteller</b> on the lesson page: it uses the standard settings, and every setting there is yours to change.`]);
+const lossNote=()=>why('Can you tell me more about Loss?',['At every position the model spreads its bets over all the tokens that could come next. Loss measures how little it bet on the one that really came. Zero would mean it was completely sure and completely right, every time.','Zero isn\'t the goal. Nobody can know whether the dog in a new story is called Max or Spot. Some surprise is built into language itself.']);
+const uncertaintyNote=V=>why('Can you tell me more about Uncertainty?',[`Uncertainty is loss turned into a number you can picture. It answers one question: if the model were guessing blindly, how many tokens would it be choosing between to feel this unsure? A loss of 5.21, for example, means it's about as unsure as picking blindly among 183 tokens.`,`A brand-new model is about as unsure as picking blindly from its whole dictionary of ${num(V)} tokens. A perfect model would score 1, meaning no doubt at all. Real language always leaves some honest doubt, so it never gets there.`,'For the curious: the number is <i>e</i> (about 2.718) raised to the power of the loss. Researchers call it <b>perplexity</b>.']);
+const twoLinesNote=()=>why('Why are there two lines?',['<b class="c-seen">Text it has practiced on</b> and <b class="c-unseen">text it has never seen</b>. While they fall together, it is learning things that hold for stories in general. If the first keeps falling while the second turns upward, it has started memorizing.']);
+const changesNote=()=>why('What is the best way to make changes?',['Change <b>one</b> setting at a time. If you change two and the model gets better or worse, you won\'t know which change caused it.','Start from the defaults, change one thing, train, and compare the result with your run before. Scientists call this changing one variable at a time: everything else stays the same, so any difference has only one possible cause.','Once you know what that setting does, keep it or put it back, then try the next one. Your runs are all saved, so nothing is lost by experimenting.']);
+/* Alt text helper (2026-12-24): how a token is read aloud. A leading space is said as 'space', a line break as 'new line'. */
+const say=x=>{if(x==='\n')return'new line';if(x.trim()==='')return x.length>1?x.length+' spaces':'a space';return(x.startsWith(' ')?'space, ':'')+x.trim().replace(/\n/g,' new line ').replace(/\uFFFD/g,'a broken piece of a character')};
+const why=(q,a)=>`<details class="why"><summary>${q}</summary>${a.map(x=>`<p>${x}</p>`).join('')}</details>`;
+const next=(t,dis)=>`<div class="row">${step?'<button class="btn" data-go="-1">Back</button>':''}<button class="btn go" data-go="1" ${dis?'disabled':''}>${t}</button></div>`;
+const params=(size,v=2048)=>{const p=S.sizes[size],d=p.n_embd;return v*d+256*d+p.n_layer*(12*d*d+4*d)+2*d};
+const full=()=>({...S.recipe,...cfg.set});
+
+// Where training profiles are saved (2026-12-24): shown under Run history, read from the server. Not editable in this version.
+/* Folder links (2026-12-24): look like links, open the folder in File Explorer through the classroom. */
+const openLink=(which,text,what)=>`<button type="button" class="link" data-open="${which}" aria-label="Open ${what} in File Explorer" title="Open in File Explorer">${esc(text)}</button>`;
+function saveInfo(){if(!S||!S.save_dir)return'';
+  /* Where everything is kept (2026-12-24): folder name, then a "Go to" link that opens it in File Explorer.
+     Base also shows the path it sits in, as plain text. */
+  const cut=p=>{const i=Math.max(p.lastIndexOf('\\'),p.lastIndexOf('/'));return[p.slice(0,i),p.slice(i+1)]};
+  const place=(label,p,which,go,note,path)=>p?`<div class="navinfo-sub">${label}</div>${path?`<div class="navinfo-item">Path: ${esc(cut(p)[0])}</div>`:''}<div class="navinfo-item">Folder: ${esc(cut(p)[1])}</div><div class="navinfo-item">${openLink(which,go,`the ${cut(p)[1]} folder`)}</div>${note?`<div class="navinfo-item navinfo-note">${note}</div>`:''}`:'';
+  return`<div class="navsep"></div><div class="navinfo"><div class="navinfo-h">Where everything is kept</div>${place('Base:',S.base_dir,'base','Go to base folder','',true)}${place('Training Profiles:',S.save_dir,'profiles','Go to Training Profiles',`File: ${openLink('profiles_file','my_profiles.json','my_profiles.json')}`)}${place('Training Runs:',S.runs_dir,'runs','Go to Training Runs','One folder per run')}${place('Training Datasets:',S.data_dir,'data','Go to Training Datasets')}<div class="navinfo-sub">Settings:</div><div class="navinfo-item navinfo-note">Coming soon. At this time, your choices reset each time the page loads.</div></div>`}
+function nav(){
+  // Steps light up as the learner reaches them (2026-12-24): lesson first, then training, then a finished run.
+  const lock=i=>i===0?'':i===1?(door||pick?'':'Choose Create a Model on the Welcome page first'):i<WATCH?(pick?'':'Pick a lesson first'):i<=WATCH+1?(run?'':'Start training first'):(R&&R.summary?'':'Opens when training finishes');
+  $('#nav').innerHTML=STEPS.map((s,i)=>{const w=lock(i);return `<button data-step="${i}" ${i===step&&!hist?'aria-current="step"':''} ${w?`disabled aria-disabled="true" title="${w}"`:''}>${s}</button>`}).join('')+`<div class="navsep"></div><button data-history ${hist?'aria-current="step"':''}>Run history</button>`+saveInfo();
+}
+function go(i){hist=false;step=Math.max(0,Math.min(STEPS.length-1,i));nav();PAGES[step]();scrollTo(0,0)}
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(o){api('open_folder',{which:o.dataset.open}).catch(err=>alertBox(err.message));return}
+  const s=e.target.closest('[data-step]'),g=e.target.closest('[data-go]');
+  if(e.target.closest('[data-history]')){hist=true;nav();runHistory();scrollTo(0,0)} else if(s&&!s.disabled)go(+s.dataset.step); else if(g&&!g.disabled)go(step+ +g.dataset.go);
+});
+// Fields never get refilled by the browser: every value comes from the learner's choices in this visit.
+const main=h=>{$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
+function choose(p){if(p.kind==='good'||p.kind==='broken')lessonKind=p.kind;pick=p;cfg={size:p.size,data:p.data,set:{...p.set}}}
+
+const PAGES=[
+// The mission statement gets a page of its own (split from the lesson picker 2026-12-23)
+function welcome(){
+  main(`<h1 class="hero">Train a Language Model From Nothing</h1>
+  <p>You're about to make a tiny version of the same kind of thing that powers ChatGPT and Claude. It starts out knowing nothing at all, not even what a word is. By the end you'll have watched it learn, and you'll know why it did.</p>
+  <p>What you'll be doing has a name: <b>pretraining</b>. It's the very first stage of making any language model, the part where it reads a lot of text and slowly works out how language goes, one guess at a time. Every chatbot you've heard of started out this way. Later, people can teach a pretrained model to follow instructions or be helpful (that's called <b>fine-tuning</b>), but that only works because pretraining gave it something to build on. Here, you get to watch that very first part happen.</p>
+  <div class="grid doors">
+  <button class="card" data-kind="auto" disabled aria-disabled="true"><span class="tag">Coming soon</span><b>Just Watch</b><span class="sub">Auto Mode: No Decisions Needed</span><span>We start the First Look lesson for you right away. You watch, and every page still explains what's happening.</span></button>
+  <button class="card" data-kind="good"><b>Create a Model</b><span class="sub">Pretrain a Tiny LLM From Scratch</span><span>Pick a lesson that's ready to go, then watch a model learn to write, starting from nothing at all.</span></button>
+  <button class="card" data-kind="broken" disabled aria-disabled="true"><span class="tag">Coming soon</span><b>Broken on Purpose</b><span class="sub">When Something Goes Wrong</span><span>One setting is wrong on purpose, so you can see what failure looks like. Best after one that works.</span></button>
+  </div><p class="err" id="we" hidden></p>
+  ${S.running?`<p class="aside">A model is still training from before. <button class="link" data-run="${esc(S.running)}">Go watch it</button>, or start something new above.</p>`:''}`);
+  $('#main').onclick=async e=>{const rr=e.target.closest('[data-run]');if(rr){openRun(rr.dataset.run);return}
+    const k=e.target.closest('[data-kind]');if(!k||k.disabled)return;
+    if(k.dataset.kind!=='auto'){door=true;lessonKind=k.dataset.kind;go(1);return}
+    // Auto mode (2026-12-23): no decisions. Use the First Look profile as-is, start training, and go straight to watching.
+    const p=S.profiles.find(x=>x.id==='first-look')||S.profiles.find(x=>x.kind==='good');k.disabled=true;
+    try{choose(p);const r=await api('start',{...cfg,profile:pick.id,name:pick.name,watch:pick.watch});run=r.run;R=null;view=0;go(WATCH)}
+    catch(err){k.disabled=false;const w=$('#we');w.hidden=false;w.textContent=err.message}};
+},
+  function lessons(){
+  const card=p=>{const off=LESSONS_OFF.includes(p.id);return `<button class="card" data-p="${esc(p.id)}" aria-pressed="${pick?.id===p.id}" ${off?'disabled aria-disabled="true"':''}>${off||p.level?`<span class="tags">${off?'<span class="tag">Coming soon</span>':''}${p.level?`<span class="tag">${esc(p.level)}</span>`:''}</span>`:''}<b>${esc(p.name)}</b><span>${esc(p.blurb)}</span></button>`};
+  const group=(k,t,d)=>{const l=S.profiles.filter(p=>p.kind===k);return l.length?`<h2>${t}</h2><p class="soft">${d}</p><div class="grid">${l.map(card).join('')}</div>`:''};
+  const done=S.runs.filter(r=>r.summary);
+  const broken=lessonKind==='broken';
+  const intro=`<p>A <b>profile</b> is a ready-made set of choices for building a model. It decides what the model reads (its <b>dataset</b>), how big its brain is (measured in <b>parameters</b>), and how it practices (settings called <b>hyperparameters</b>, like how many rounds of practice it gets and how big a correction it makes each time). Pick one, and the next pages walk you through every choice it made and why it matters.</p>
+  <p>Don't worry, you don't need to remember any of this right now. Each word comes back when you need it, with an explanation.</p>`;
+  const list=k=>`<div class="grid lessons">${S.profiles.filter(p=>p.kind===k).map(card).join('')}</div>`;
+  main(broken?`<h1>Let's Break Something on Purpose</h1>
+  ${intro}
+  <aside class="info" aria-label="About these lessons"><p>Every lesson on this page is <b>broken on purpose</b>. The model will train, but one setting is wrong, and the pages afterward show you what went wrong and why. If you haven't built a working model yet, start with one that works, so you have something to compare against.</p></aside>
+  ${list('broken')}
+  ${group('mine','Your profiles','Ones you saved.')}
+  <p class="soft"><button class="link" data-kind="good">Rather build one that works? Go to Create a Model.</button></p>
+  `:`<h1>Let's Teach a Model to Write</h1>
+  <p>Pretraining teaches a model exactly one skill: guessing the next piece of text. Writing is just that guess, over and over. Guess a piece, add it, guess the next one. So once it guesses well, it can write. Don't expect a novelist, though. A tiny model writes like a toddler who has only ever heard bedtime stories: real words, story-shaped sentences, and plots that wander off. Watching it get from babble to that is the whole show.</p>
+  ${intro}
+  <p class="soft">If this is your first time, choose First Look.</p>
+  ${list('good')}
+  ${group('mine','Your profiles','Ones you saved.')}
+  `);
+  // Pick and go (2026-12-24): choosing a card moves on by itself, so this page has only a Back button
+  $('#main').insertAdjacentHTML('beforeend',`  <div class="row"><button class="btn" data-go="-1">Back</button></div>${broken||!DOORS_ON?'':`<p class="aside"><button class="link" data-kind="broken">Want to see what failure looks like? Go to Broken on Purpose.</button></p>`}`);
+  $('#main').onclick=e=>{const b=e.target.closest('[data-p]'),r=e.target.closest('[data-run]');
+    const k=e.target.closest('[data-kind]');if(k){lessonKind=k.dataset.kind;lessons();scrollTo(0,0);return}
+    if(b&&!b.disabled){choose(S.profiles.find(p=>p.id===b.dataset.p));go(step+1);return}
+    if(r)openRun(r.dataset.run)};
+},
+async function data(){
+  if(!need())return; const d=S.datasets[cfg.data],s=d.splits;
+  main(`<h1>Meet the data</h1><p>A language model learns by reading. The pile of text it learns from is called its <b>dataset</b>, and everything it will ever know comes from it. So before anything else, always look at the dataset.</p>
+  <p>This lesson's dataset is <b>${esc(dname(cfg.data))}</b>: ${esc(DATA[cfg.data]||d.source).replace('{n}',num(s.train.docs+s.dev.docs+s.test.docs))}</p>
+  <div class="panel"><div class="story" id="st">Fetching one…</div></div>
+  <div class="row"><button class="btn" id="more">Show me another</button><span class="soft" id="cnt"></span></div>
+  ${cfg.data==='shakespeare'?'':why('Seeing junk like â€œ in a story?',['Good eye. That was once a curly quotation mark. Computers store a curly quote as three small numbers. At some point, a program read those numbers using the wrong code chart, and each one turned into its own strange character. This kind of damage is called <b>mojibake</b>.','It was already in the dataset when we downloaded it. About 6 in every 100 of the Storytime stories have some.','The model has no idea it\'s a mistake. To the model, it\'s just how some stories are written, so it learns to write it too. <b>A model learns your data\'s mistakes as faithfully as everything else.</b> That\'s why you look at the pile first.'])}
+  ${next('Continue')}`);
+  const f=async()=>{try{const r=await api('peek',{data:cfg.data});$('#st').textContent=r.text;$('#cnt').innerHTML=`${num(r.tokens)} tokens long.${tip('A <b>token</b> is a small piece of text: a whole word, part of a word, or a bit of punctuation. The next page shows how text gets chopped into them.','What is a token?')}`}catch(e){$('#st').textContent=e.message}};
+  $('#more').onclick=f;f();
+},
+function split(){
+  if(!need())return; const d=S.datasets[cfg.data],s=d.splits;
+  // Proportions (2026-12-24): each pile as a share of this lesson's dataset, worked out from the real counts
+  const tot=s.train.docs+s.dev.docs+s.test.docs, pc=x=>{const p=x/tot*100;return (p<10?p.toFixed(1):String(Math.round(p))).replace(/\.0$/,'')+'%'};
+  main(`<h1>Three Piles, Not One</h1>
+  <p>Before training starts, the text is split into three piles in fixed <b>proportions</b>: about <b>${pc(s.train.docs)}</b>, <b>${pc(s.dev.docs)}</b> and <b>${pc(s.test.docs)}</b> of the whole, and no story is ever in more than one. The model learns only from the first, the <b>training pile</b>. The second is a <b>practice exam</b>: every so often during training we grade the model on it, but it never gets to learn from those stories. The third, the <b>sealed exam</b>, stays locked away through all of training and every practice exam, and is opened just once, at the very end, for one honest final grade.</p>
+  ${why('Can you tell me more about how a dataset is proportioned and why?',[`In this lesson the split is about <b>${pc(s.train.docs)}</b> training, <b>${pc(s.dev.docs)}</b> practice exam and <b>${pc(s.test.docs)}</b> sealed exam. A common starting point is 80/10/10, and plenty of projects use 70/15/15 or 90/5/5. There's no magic number.`,'The real question is how big the exams must be to give a trustworthy grade. A grade on 10 stories bounces around by luck; a grade on 1,000 is steady. Past that point, extra exam stories just take reading material away from the model. So the bigger the dataset, the smaller the share that goes to the exams.','That\'s why huge datasets hold back tiny slices. ImageNet, a famous collection of photos used to train image models, has about 1.28 million training pictures and sets aside just 50,000 for validation.',/official validation/.test(d.source||'')?`${esc(dname(cfg.data))}'s two exam piles come from a separate test set that the dataset's authors published alongside the training stories, so the exams were never part of the training pile to begin with. Even so, a few stories turned up in both, which is why there's a leak check.`:`${esc(dname(cfg.data))}'s three piles were all divided out of one collection of text, before training ever started.`,'One rule never bends: decide the split <i>before</i> you look at any results. Moving stories between piles after you\'ve seen the grades is like rewriting the exam once you already know the answers.'])}
+  <div class="stats"><div class="stat"><b>${num(s.train.docs)}</b><span><b class="pile c-seen">Training &middot; ${pc(s.train.docs)}</b> The model reads these and learns from them.</span></div>
+  <div class="stat"><b>${num(s.dev.docs)}</b><span><b class="pile c-unseen">Practice exam &middot; ${pc(s.dev.docs)}</b> Never learned from. We use them to check progress.</span></div>
+  <div class="stat"><b>${num(s.test.docs)}</b><span><b class="pile c-ink">Sealed exam &middot; ${pc(s.test.docs)}</b> Saved for one final grade, so nobody can study for it.</span></div></div>
+  ${why('Why hide some of the text from the model?',['If you give students the exam questions the night before, a good score tells you nothing. Same here. The only way to know that a model learned <i>how stories work</i>, and not just <i>these particular stories</i>, is to grade it on ones it never read.','The usual names are <b>train</b>, <b>validation</b> (or <b>dev</b>), and <b>test</b>.',d.train_docs_removed_as_leaks?`This one bites real projects. When this dataset was prepared, ${num(d.train_docs_removed_as_leaks)} of the ${num(s.dev.docs+s.test.docs)} exam texts turned out to have an exact copy in the training pile as it was downloaded. Those copies were removed from training.`:'Exact copies are checked for and removed when a dataset is prepared.'])}
+  ${next('Continue')}`);
+},
+  function tokens(){
+  if(!need())return; const v=S.datasets[cfg.data].vocab;
+  const EX='Once upon a time, a lanternkeeper met an extraordinary dog.'; // the example sentence, also what Reset brings back
+  main(`<h1>See text the way a model sees it</h1>
+  <p>A model can't read letters. It only handles numbers. So first a <b>tokenizer</b> chops the text into pieces called <b>tokens</b>, and swaps each token for its number. Tokens aren't always whole words, though: one can be part of a word, or just a comma.</p>
+  ${why('Can you tell me more about how text is divided into tokens?',[`Think of the tokenizer as a dictionary of ${num(v)} chunks of text. To divide a sentence, it starts by splitting it into single characters. Then it glues neighbors back together, using the combinations it learned, most common first, until nothing more can be glued. Whatever chunks are left are the tokens.`,'So a word that shows up everywhere, like "the", ends up as one token, while a rare word like "lanternkeeper" comes out as several. Type it in the box below and count them. Spaces usually stick to the front of the next word, so "·cat" and "cat" can be different tokens. Capitals count too: "The" and "the" are often different tokens.','Why not just use whole words? Every new name or typo would be a word the model has never seen. Why not single letters? Then every sentence would be hundreds of tokens long, and the model would spend its effort spelling instead of understanding. Tokens are the compromise in between.','The big models use the same trick with much bigger dictionaries, from tens of thousands to a couple hundred thousand tokens. A rough rule for English: one token is about three-quarters of a word.','There are many different tokenizers, and each one chops text its own way, so the same sentence can come out as a different number of tokens depending on which model reads it.'])}
+  <p class="gap-above"><b>Now you try!</b> Type anything in the box below and watch it fall apart into tokens as you go. Try your name, a word you just made up, or the longest word you know. The stranger the word, the more tokens it breaks into, and the model has to make sense of every one.</p>
+  <label for="ti">Type anything</label><textarea id="ti" rows="2">${EX}</textarea>
+  <div class="panel"><div id="tk"></div><p class="soft mt-4" id="tc"></p></div>
+  <div class="row row-end inpage-row"><button class="btn btn-inpage" id="tireset">Reset textbox</button></div>
+  <p>Where do these tokens come from? The tokenizer started with single characters, then kept gluing together the pair that showed up most often in the training text, until it had ${num(v)} tokens. This is called <b>byte-pair encoding</b>. That's why common words get a single token and rare words are built from several. It also means the tokenizer learns from the data: one made from Shakespeare chops up "refrigerator" differently from one made from children's stories. (A dot marks a space, which belongs to the token after it.)</p>
+  ${why('What are the little numbers under each token?',[`It\'s the token\'s ID: its spot in the tokenizer\'s dictionary of ${num(v)}. The number itself means nothing. Token 500 isn\'t bigger or better than token 5, just as a locker number tells you nothing about what\'s in the locker.`,'Inside the model, each ID opens a locker: a row in a big table, holding a list of values the model is free to adjust. That row becomes the model\'s idea of that token. Nobody fills the table in. At the start it\'s random, and training shapes it.'])}
+  ${next('Continue')}`);
+  let t;const f=async()=>{try{const r=await api('tokenize',{data:cfg.data,text:$('#ti').value});
+    $('#tk').setAttribute('role','list');$('#tk').setAttribute('aria-label',`The text cut into ${r.pieces.length} tokens`);$('#tk').innerHTML=r.pieces.map((p,i)=>`<span class="tok" role="listitem" aria-label="${esc(say(p.text))}, number ${p.id}">${esc(p.text.replace(/ /g,'·').replace(/\n/g,'↵')).replace(/\uFFFD/g,'▯')}<small>${p.id}</small></span>`).join('');
+    $('#tc').textContent=`${num(r.chars)} characters became ${num(r.pieces.length)} tokens.`+(r.pieces.some(p=>p.text.includes('\uFFFD'))?' A ▯ is part of a character too rare to have its own token.':'')}catch(e){$('#tc').textContent=e.message}};
+  $('#ti').oninput=()=>{clearTimeout(t);t=setTimeout(f,150)};f();
+  // Reset (2026-12-24): puts the example back and redraws its tokens right away
+  $('#tireset').onclick=()=>{clearTimeout(t);$('#ti').value=EX;f()};
+},
+function size(){
+  if(!need())return; const v=S.datasets[cfg.data].vocab;
+  main(`<h1>How big is it?</h1><p>A language model's size is measured in <b>parameters</b>. A parameter is one adjustable number inside the model, like a tiny dial. Training is nothing more than nudging all of them, over and over. The largest commercial models have hundreds of billions or more.</p>
+  <p>Those dials are organized into <b>layers</b>. Text passes through the layers one after another, and each layer uses its dials to sharpen the model's picture of what it has read before handing it on. Most of a model's parameters live inside its layers. More layers and more dials let it learn more, but make training slower. Pick a size below.</p>
+  ${isLocked()?lockedNote('Why can\'t I edit the number of parameters?',false):changesNote()}
+  <div class="grid">${Object.keys(S.sizes).map(k=>{const n=params(k,v),sh=`<span class="sh">(${short(n)})</span>`,w='<span class="pw">parameters</span>';
+    // number, shorthand, then the word "parameters"
+    return `<button class="card cc" data-size="${k}" aria-pressed="${k===cfg.size}" ${isLocked()&&k!==cfg.size?'disabled aria-disabled="true"':''}><b>${num(n)}&nbsp;${sh} ${w}</b><span>${S.sizes[k].n_layer} layers</span></button>`}).join('')}</div>
+  ${why('What does that number in parentheses mean?',['It\'s the shorthand you\'ll see on Hugging Face, in LM Studio and in model names: <b>K</b> for thousand, <b>M</b> for million, <b>B</b> for billion. Names round, so a model called \u201C8B\u201D has roughly 8 billion parameters, not exactly.'])}
+  ${next('Continue')}`);
+  $('#main').onclick=e=>{const b=e.target.closest('[data-size]');if(b&&!b.disabled&&!isLocked()){cfg.size=b.dataset.size;size()}};
+},
+function settings(){
+  if(!need())return; const v=S.datasets[cfg.data].vocab,r=full();
+  // Time per step was measured at the standard batch size; bigger batches mean more reading per step, so scale by batch size (an estimate)
+  const sec=S.speed[cfg.size]?S.speed[cfg.size]*r.steps*(r.batch_size/S.recipe.batch_size):null, toks=r.steps*r.batch_size*r.block_size, n=S.datasets[cfg.data].splits.train.tokens;
+  // name, number box, short definition, then any elaboration on its own line
+  // Each setting: a box you can type in, plus a dropdown of three common values and two unusual-but-interesting ones
+  const CHOICES={
+    steps:{common:[[1000,'shorter run'],[3000,'the usual length'],[5000,'longer run']],odd:[[100,'barely started: catch it mid-babble'],[10000,'long haul: watch the gains shrink']]},
+    batch_size:{common:[[32,'smaller batches'],[64,'the usual'],[128,'bigger batches']],odd:[[1,'one snippet at a time: jumpy, noisy learning'],[256,'very big batches: smooth but fewer adjustments per minute']]},
+    lr:{common:[[0.0003,'gentler'],[0.001,'the usual'],[0.003,'bolder']],odd:[[0.01,'risky: it may wobble'],[0.0001,'a crawl: it learns, slowly']]},
+    dropout:{common:[[0,'off'],[0.1,'light'],[0.2,'moderate']],odd:[[0.5,'heavy: half the signals switched off'],[0.8,'extreme: can it learn at all?']]}};
+  // The typing box stays locked until the learner picks "my own number" from the dropdown,
+  // so nervous beginners can't change a value by accident. A value that isn't on the list counts as their own.
+  cfg.custom=cfg.custom||{};
+  // Locked lessons (2026-12-24): First Look keeps its settings fixed so a first run always works. Set "locked": true on a lesson in profiles.json.
+  const locked=!!(pick.locked||S.profiles.find(p=>p.id===pick.id)?.locked);
+  // In-page reset (2026-12-24): puts every hyperparameter back to the lesson's own values. Off until something has changed.
+  const same=(a,b)=>{a=a||{};b=b||{};return [...new Set([...Object.keys(a),...Object.keys(b)])].every(x=>a[x]===b[x])};
+  const listed=k=>CHOICES[k]&&CHOICES[k].common.concat(CHOICES[k].odd).some(([x])=>x===r[k]);
+  // FUTURE VERSION (parked 2026-12-23, Jenn): 'My own number' (type any value). Turned off for this version; the full working copy is classroom.future-own-number.html. Set to true to bring it back.
+  const ALLOW_OWN=false;
+  const own=k=>ALLOW_OWN&&(!!cfg.custom[k]||!listed(k));
+  const pickList=k=>{const c=CHOICES[k];if(!c)return'';const o=([x,d])=>`<option value="${x}" ${!own(k)&&x===r[k]?'selected':''}>${x}  (${x===S.recipe[k]?'standard':d})</option>`;
+    return `<select data-pick="${k}" ${locked?'disabled':''} aria-label="Choose a value for ${k}" class="grow">${listed(k)?'':`<option value="${r[k]}" selected>${r[k]}  (from ${esc(pick.name)})</option>`}<optgroup label="Common">${c.common.map(o).join('')}</optgroup><optgroup label="Unusual, but worth a try">${c.odd.map(o).join('')}</optgroup>${ALLOW_OWN?`<optgroup label="Something else"><option value="__own" ${own(k)?'selected':''}>My own number: unlock the box and type it</option></optgroup>`:''}</select>`};
+  const field=(k,l,def,more,lead)=>`<div class="panel opt"><label for="f-${k}"><b class="c-ink">${l}</b>${lead?` <span class="c-ink">${lead}</span>`:''}</label><div class="row my-3 block">${pickList(k)}<input id="f-${k}" data-k="${k}" value="${r[k]}" inputmode="decimal" class="w-num mt-3" placeholder="Type your number" ${own(k)?'':'hidden'}>${r[k]!==S.recipe[k]?''/* PARKED 2026-12-23 (Jenn): note showing the standard recipe's value, e.g. "First Look uses 300 · the standard recipe uses 3000". Removed for now; to be added back later. Was: standard is ${S.recipe[k]} */:''/* Removed 2026-12-23 (Jenn): the plain "standard" label after the dropdown; the dropdown itself already marks the standard value */}</div>${def?`<p class="m-0">${def}</p>`:''}${more?`<p class="soft mt-3">${more}</p>`:''}</div>`;
+  main(`<h1>How does it practice?</h1>
+  <p>Training is just practice: read a little, guess, check, adjust, and repeat, over and over.</p>
+  <!-- FUTURE VERSION (2026-12-23): this was an info box; info boxes are parked until the component is generalized. Working copy: classroom.future-own-number.html -->
+  <p>The settings you choose <i>before</i> training are called <b>hyperparameters</b>. Unlike parameters, the model never changes them; they steer how it learns. The defaults below are from the <b>${esc(pick.name)}</b> profile. ${locked?'In this lesson they stay fixed; the note below explains why.':'You can use the dropdowns to test other values.'}</p>
+  ${isLocked()?lockedNote():changesNote()}
+  <div class="opts">
+  ${field('steps','Steps:','','One step is: guess, check, adjust every dial a little. More steps means more practice.','how many rounds of practice the model gets.')}
+  ${field('batch_size','Batch Size:','',`Each snippet is ${r.block_size} tokens. Averaging over many gives steadier advice about which way to turn the dials.`,'how many snippets it reads before each adjustment.')}
+  ${field('lr','Learning Rate:','','Too big and it overshoots; too small and it barely moves. Learn this one first. It ramps up to this value, then eases down.','how far the dials turn on each adjustment.')}
+  ${field('dropout','Dropout:','','This stops it from leaning on any one of them. It helps when there is too little text. 0 means off.','the share of inner signals switched off at random.')}
+  </div>
+  <div class="row row-end inpage-row"><button class="btn btn-inpage" id="rs" ${locked?'disabled title="This lesson keeps its settings fixed"':same(cfg.set,pick.set)?'disabled title="Nothing changed yet"':''}>Reset hyperparameters</button></div>
+  <p>The three boxes below show what your hyperparameters add up to: how much the model will read in total, how that compares with the size of its <b>training pile</b> (the part of the data it actually learns from, set aside on the Split the data page), and about how long it will take on this computer.${locked?'':' They change as soon as you change any of the hyperparameters above.'}</p>
+  <div class="stats totals"><div class="stat"><b>${num(toks)}</b><span>tokens of reading in total</span></div><div class="stat"><b>${(toks/n).toFixed(toks/n<10?1:0)}×</b><span>times through its whole training pile</span></div><div class="stat"><b>${sec==null?'?':'~ '+(sec<90?Math.ceil(sec)+' seconds':(sec/60).toFixed(1)+' minutes')}</b><span>${sec==null?'not timed on this computer yet':'time to train on this computer, plus a little extra for exams'}</span></div></div>
+  ${why('Can you tell me more about going through the pile more than once?',['One complete pass through the whole training pile is called an <b>epoch</b>. Under 1× means the model won\'t see every piece of text; well over 1× means it\'s rereading, which can tip into memorizing.',`The math behind the boxes is simple: ${num(r.steps)} steps × ${num(r.batch_size)} snippets per step × ${num(r.block_size)} tokens per snippet = ${num(toks)} tokens of reading. That\'s why only steps and batch size change these numbers. Learning rate and dropout don\'t: they change <i>how</i> it learns, not how much it reads.`,'Rereading isn\'t bad by itself. Image models are often trained for dozens of epochs over the same photos. Text is different, because a language model can memorize the exact words, so the big ones usually see most of their text only once, or even less.','When GPT-3 was trained, its builders gave the best text extra passes: Wikipedia was read about three times, while their enormous pile of web pages got less than half a pass. Even giant models get a reading list with favorites.'])}
+  <p id="serr" class="err"></p>
+  ${next('Continue')}`);
+  $('#main').onclick=e=>{const b=e.target.closest('[data-size]');if(b){cfg.size=b.dataset.size;settings()}};
+  document.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>{const x=Number(i.value),k=i.dataset.k;
+    if(!i.value.trim()||!isFinite(x)){$('#serr').textContent='That needs to be a number.';return}
+    if(x===S.recipe[k])delete cfg.set[k];else cfg.set[k]=x;
+    if(k==='lr'){const m=x/10;if(m===S.recipe.min_lr)delete cfg.set.min_lr;else cfg.set.min_lr=m}
+    if(k==='steps'){const ev=Math.max(10,Math.min(250,Math.round(x/10)));if(ev===250)delete cfg.set.eval_every;else cfg.set.eval_every=ev}
+    settings()});
+  document.querySelectorAll('[data-pick]').forEach(s=>s.onchange=()=>{const k=s.dataset.pick;
+    if(s.value==='__own'){cfg.custom[k]=true;settings();const i=$('#f-'+k);i.focus();i.select();return}
+    cfg.custom[k]=false;const i=$('#f-'+k);i.value=s.value;i.onchange()});
+  if($('#rs'))$('#rs').onclick=()=>{cfg.set={...(pick.set||{})};cfg.custom={};settings()};
+},
+// Review page (2026-12-23): everything the model will be built from, in one place, plus saving it as a profile.
+function review(){
+  if(!need())return; const v=S.datasets[cfg.data].vocab,r=full(),n=S.datasets[cfg.data].splits.train.tokens,toks=r.steps*r.batch_size*r.block_size;
+  const sec=S.speed[cfg.size]?S.speed[cfg.size]*r.steps*(r.batch_size/S.recipe.batch_size):null;
+  const base=k=>(pick.set&&pick.set[k]!==undefined)?pick.set[k]:S.recipe[k];
+  const from=`<span class="soft">From ${esc(pick.name)}</span>`, mine=o=>`<span class="c-unseen">Your change. ${esc(pick.name)} uses ${o}.</span>`;
+  const row=(l,val,note)=>`<tr><th scope="row" class="tl">${l}</th><td>${val}</td><td>${note}</td></tr>`;
+  const hp=(l,k,f=x=>x)=>row(l,f(r[k]),r[k]!==base(k)?mine(f(base(k))):from);
+  const pz=params(cfg.size,v);
+  main(`<h1>Here's What You Cooked Up</h1>
+  <p>Here's everything your model will be built from. Look it over before you press go. If something isn't what you meant, use the sidebar to go back and change it. Nothing is locked in yet.</p>
+  <div class="scroll"><table>
+  <tr><th class="tl">Choice</th><th class="tl">Value</th><th class="tl">Where it came from</th></tr>
+  ${row('Lesson',esc(pick.name),'<span class="soft">Your pick</span>')}
+  ${row('Reads',esc(dname(cfg.data)),cfg.data!==pick.data?mine(esc(dname(pick.data))):from)}
+  ${row('Size',`${num(pz)}&nbsp;(${short(pz)}) parameters`,cfg.size!==pick.size?mine(short(params(pick.size,v))+' parameters'):from)}
+  ${hp('Steps','steps',num)}
+  ${hp('Batch Size','batch_size')}
+  ${hp('Learning Rate','lr')}
+  ${hp('Dropout','dropout')}
+  </table></div>
+  <!-- FUTURE VERSION (2026-12-24): this was an info box; parked with the other info boxes. Working copy: classroom.future-own-number.html -->
+  <p class="gap-above">Want to keep these settings? Save them as your own <b>training profile</b>, and it will be on the lesson page from now on.</p>
+  ${isLocked()?why('Why can\'t I save a training profile?',[`<b>${esc(pick.name)}</b> keeps its settings fixed, so there\'s nothing new to save: a copy would be identical to the ${esc(pick.name)} that\'s already on the lesson page.`,'Pick a lesson whose settings you can change, like <b>Storyteller</b>, adjust a hyperparameter or two, and this button will be ready to save your own version.']):''}
+  <div class="row m-0"><input id="pn" placeholder="Name this training profile" aria-label="Training profile name" class="w-15" maxlength="40" ${isLocked()?'disabled':''}><button class="btn" id="sv" ${isLocked()?'disabled':''}>Save training profile</button><span id="sm" class="soft"></span></div>
+  ${isLocked()?'':why('What gets saved, and where?',['Saving keeps your <b>training profile</b>: the dataset, the model size, and your four hyperparameter settings, under the name you give it. It doesn\'t save a trained model. Those are kept automatically every time you train one, and you can find them in Run history.','Your training profiles go in one small file called <b>my_profiles.json</b>, in the classroom\'s <b>profiles</b> folder on this computer. Nothing is sent anywhere else.','Why save at all? So you can come back to an experiment later without rebuilding it from scratch. Saving with a name you\'ve already used replaces that training profile.'])}
+  <div class="row"><button class="btn" data-go="-1">Back</button><button class="btn go" data-go="1">Continue</button><button class="btn push-right" id="over">Start Over</button></div>
+  <dialog id="overask" aria-labelledby="overq"><p id="overq"><b>You sure?</b></p><p>Starting over clears your lesson and every choice you've made, and takes you back to the Welcome page. Your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="overno" autofocus>Keep going</button><button class="btn" id="overyes">Yes, start over</button></div></dialog>`);
+  $('#sv').onclick=async()=>{try{const r=await api('save_profile',{...cfg,custom:undefined,name:$('#pn').value,blurb:`${num(params(cfg.size,v))} parameters, ${num(full().steps)} steps, on ${cfg.data}.`});
+    S=await api('state');choose(S.profiles.find(p=>p.id===r.id));review();$('#sm').textContent='Saved. It will be on the lesson page from now on.'}catch(e){$('#sm').textContent=e.message}};
+  // Start Over (2026-12-24): asks first, then clears every choice and returns to Welcome. Saved profiles and runs are kept.
+  const ask=$('#overask'); $('#over').onclick=()=>ask.showModal(); $('#overno').onclick=()=>ask.close();
+  $('#overyes').onclick=()=>{ask.close();clearInterval(timer);timer=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;go(0)};},
+// What you'll see (2026-12-24): a tour of the training page before it starts moving
+function preview(){
+  if(!need())return; const V=S.datasets[cfg.data].vocab, r=full(), T=r.steps, N=Math.round(T*0.4);
+  // A shrunk-down picture of Watch it learn (2026-12-24), using this lesson's own name, "watch for" and step count.
+  // Pins are numbered top to bottom and sit in a gutter with a short pointer, so they never cover the picture's text.
+  const pin=n=>`<span class="pin">${n}</span>`;
+  const mini=`<div class="mini" role="figure" aria-label="A small picture of the training page, with numbered labels 1 to 10 that match the list beside it">
+    <div class="mini-title">${esc(pick.name)} is learning</div>
+    <div class="mini-watch" data-part="1">${pin(1)}<b>Watch for:</b> ${esc(pick.watch||'what changes as it learns.')}</div>
+    <div class="mini-bar" data-part="2">${pin(2)}<i role="img" aria-label="A progress bar, about two fifths full"></i></div>
+    <div class="mini-stats"><div data-part="3">${pin(3)}<em>Steps</em><b>${num(N)}</b><span>of ${num(T)} steps</span></div><div data-part="4">${pin(4)}<em>Loss</em><b class="c-unseen">5.21</b><span>on unseen text</span></div><div data-part="5">${pin(5)}<em>Uncertainty</em><b>183</b><span>tokens, as if blindly</span></div></div>
+    <div class="mini-coach" data-part="6">${pin(6)}Learning fast. The easiest lessons come first.</div>
+    <div class="mini-chart" data-part="7">${pin(7)}<svg viewBox="0 0 300 80" role="img" aria-label="A small line chart. A gold line for text it has never seen and a teal line for text it has practiced on both start high on the left and fall steeply, then level off toward the right, staying close together the whole way."><polyline fill="none" class="line-unseen" stroke-width="2.5" points="6,8 40,30 80,46 130,56 190,62 250,65 294,67"/><polyline fill="none" class="line-seen" stroke-width="2.5" points="6,9 40,32 80,48 130,58 190,64 250,68 294,70"/></svg></div>
+    <div class="mini-h" data-part="8">${pin(8)}What it's saying at step <span class="c-live">${num(N)}</span></div>
+    <div class="mini-story"><div data-part="9">${pin(9)}<span class="prompt-label">Prompt:</span> <b>Once upon a time, there was a little dog</b></div><div class="mini-gen" data-part="10">${pin(10)}made a big, a time, so happy with her friends. They saw a shigtilcasles.</div></div>
+  </div><p class="soft mini-note">The writing in the picture is real, from a 345K-parameter model after 300 steps. The numbers are made up for the picture.</p>`;
+  const ex=(n,html)=>`<p data-pin="${n}">${pin(n)} ${html}</p>`;
+  main(`<h1>What You'll See While It Learns</h1>
+  <p>In a moment the model starts practicing, and the next page fills up live. Here's a quick tour first, so you know what you're looking at once everything starts moving. Point at a number to find it in the picture.</p>
+  <div class="tour"><div>${mini}</div><div>
+  ${ex(1,'<b>Watch for</b> is a tip from the lesson about the one thing most worth noticing in this run.')}
+  ${ex(2,'<b>The progress bar</b> fills up as the model works through its practice.')}
+  ${ex(3,'<b>Steps</b> counts how far into its practice the model is, out of the total. One step is one round of guess, check, adjust.')}
+  ${ex(4,'<b>Loss</b> is how surprised the model is by the real next token, measured on text it has never seen. Lower is better.')}
+  ${ex(5,`<b>Uncertainty</b> turns that loss into plain words: how many tokens it's choosing between, as if blindly. A brand-new model is about as unsure as picking blindly from all ${num(V)} tokens in its dictionary, and as it learns, that number drops fast.`)}
+  ${ex(6,'<b>The coach</b> is a short note that says what\'s happening in plain words, starting with &ldquo;Waking up&rdquo; and &ldquo;Newborn&rdquo; and changing as training goes.')}
+  ${ex(7,'<b>The chart</b> tracks loss over time with two lines: <b class="c-unseen">gold</b> for text it has never seen, and <b class="c-seen">teal</b> for text it has practiced on. While the two fall together, it\'s learning things that hold for stories in general. If the teal keeps falling while the gold turns upward, it has started memorizing.')}
+  ${ex(8,'<b>The step number</b> tells you how old the model was when it wrote the sample below. It&rsquo;s in <b class="c-live">sky blue</b> because it keeps changing as the model trains.')}
+  ${ex(9,'<b>The prompt</b> is the opening we hand the model to carry on from. It&rsquo;s the first line, marked <b>Prompt:</b>.')}
+  ${ex(10,'<b>The model&rsquo;s writing.</b> Everything below the prompt is what the model wrote on its own, carrying on from where the prompt stopped. This is the part you&rsquo;ll watch get better.')}
+  </div></div>
+  ${why('Can you tell me more about Steps?',[`One step is one round of practice. The model reads ${num(r.batch_size)} snippets of ${num(r.block_size)} tokens each, guesses every next token in them, checks how wrong it was, and nudges every one of its dials a little. Then it does it again.`,`This lesson takes ${num(r.steps)} steps. Every so often it pauses for a practice exam, which is where the dots on the chart and the writing samples come from.`])}
+  ${lossNote()}
+  ${uncertaintyNote(V)}
+  ${why('Can you tell me more about the prompt?',['Every so often during training, we stop and hand the model the same three openings to continue: &ldquo;Once upon a time, there was a little dog&rdquo;, &ldquo;Lily was sad because&rdquo; and &ldquo;The little lantern&rdquo;. An opening like this is called a <b>prompt</b>.','The prompts never change, so the only thing that changes is the model. That&rsquo;s what makes the samples fair to compare: same start, older model.','Prompts aren&rsquo;t questions. This model was never taught to chat, only to continue text, so a prompt is the beginning of a story, not a request. On the Talk to it page, you&rsquo;ll get to write your own.'])}  ${next('Continue')}`);
+  const lit=(n,on)=>document.querySelectorAll(`[data-part="${n}"],[data-pin="${n}"]`).forEach(x=>x.classList.toggle('lit',on));
+  document.querySelectorAll('[data-part],[data-pin]').forEach(x=>{const n=x.dataset.part||x.dataset.pin;x.onmouseenter=()=>lit(n,true);x.onmouseleave=()=>lit(n,false)});
+},
+function guess(){  if(!need())return;
+  const G=['Random noise','Real words in a jumble','Good sentences that don\'t add up','A story that makes sense','The same words, over and over',"No idea yet, and that's fine"];
+  main(`<h1>Before you press go</h1><p>What will it sound like when it's done? There's no score. Writing a guess down first just keeps you honest, because once you've seen an answer it always feels like you knew it all along.</p>
+  <div class="grid three">${G.map(g=>`<button class="card cc" data-g="${esc(g)}" aria-pressed="${cfg.guess===g}"><b>${g}</b></button>`).join('')}</div>
+  <p class="gap-above">Over and over, ${num(full().steps)} times, the model will:</p>
+  <ol><li>read some snippets and <b>guess every next token</b></li><li>see how surprised it was by the real ones (the <b>loss</b>)</li><li>work out which way each of its ${num(params(cfg.size,S.datasets[cfg.data].vocab))} dials should turn to be less surprised (<b>backpropagation</b>)</li><li><b>turn every dial a little</b> that way (the <b>optimizer</b>)</li></ol>
+  <p>That's the whole trick. Nobody ever tells it what a noun is.</p>
+  <p id="ge" class="err"></p>
+  <div class="row"><button class="btn" data-go="-1">Back</button><button class="btn go" id="start" ${cfg.guess?'':'disabled'}>Start training</button></div>`);
+  $('#main').onclick=e=>{const b=e.target.closest('[data-g]');if(b){cfg.guess=b.dataset.g;guess()}};
+  $('#start').onclick=async()=>{$('#start').disabled=true;try{const r=await api('start',{...cfg,profile:pick.id,name:pick.name,watch:pick.watch});run=r.run;R=null;view=0;go(WATCH)}catch(e){$('#ge').textContent=e.message;$('#start').disabled=false}};
+},
+function watch(){
+  if(!run){main(`<h1>Watch it learn</h1><p>Nothing is training yet. Pick a lesson and press Start training, or open an earlier run from Run history.</p><div class="row"><button class="btn go" data-step="${STEPS.indexOf('Pick a lesson')}">Pick a lesson</button><button class="btn" data-history>Go to Run history</button></div>`);return}
+  main(`<h1 id="wt">Watch it learn</h1><p id="ww"></p><div id="lvA"></div>
+  <div id="lvB"></div>
+  ${twoLinesNote()}
+  <div id="lvC"></div><div id="wn"></div>`);
+  clearInterval(timer);poll();timer=setInterval(poll,1000);
+},
+function growth(){
+  if(!has())return; const steps=[...new Set(recs('sample').map(r=>r.step))]; view=Math.min(view,steps.length-1);
+  main(`<h1>Watch it grow up</h1><p>The same three openings, given to the model at different ages. Slide from birth to the end.</p>
+  <input type="range" id="sl" min="0" max="${steps.length-1}" value="${view}" aria-label="Age of the model" class="p-0"><div id="gs"></div>
+  ${why('Why are there � marks?',['A � means "this isn\'t a whole character." Characters like é or a curly quote are stored in several parts, and the tokenizer keeps every possible part as its own piece, so it can spell anything. A newborn model picks pieces almost blindly, so it often grabs one part without the rest. The page has nothing to draw, so you get a �.','They should become rare as it trains, because the model learns which pieces belong together. Watching them disappear is watching it learn.'])}
+  ${why('It just hatched. Why does it already know words like "teddy"?',['It doesn\'t. Common words come as ready-made pieces from the tokenizer, like word magnets on a fridge. Throw magnets at the door and you\'ll get real words, but not sentences. What the model has to learn is the <b>order</b>.'])}
+  ${why('Why do the first samples look nearly the same?',['The page rolls the same "dice" for every sample, so that what changes between ages is the model and not luck. A newborn barely reacts to the opening you give it, so same dice means nearly the same babble. When the three start to differ, the model has begun to pay attention to what it was given.'])}
+  ${why('What to look for',["<b>First</b> comes noise: every dial is random.","<b>Then</b> common words, because guessing \"the\" and \"and\" pays off quickly.","<b>Then</b> short phrases, and then sentences with their parts in order.","<b>Last, if at all,</b> meaning that holds together: the same character, the same problem, from beginning to end. That is by far the hardest part, and most models this small never quite manage it.","One sample is one roll of the dice. A single good or bad line doesn't prove much."])}
+  ${next('Continue',!R.summary)}`);
+  const f=()=>{view=+$('#sl').value;const st=steps[view],e=recs('eval').find(r=>r.step===st);
+    $('#gs').innerHTML=`<p class="mt-4"><b>Step ${num(st)}</b> <span class="soft">loss on unseen text ${e?fx(e.val_loss):'?'}</span></p>`+recs('sample').filter(r=>r.step===st).map(r=>writing(r)).join('')};
+  $('#sl').oninput=f;f();
+},
+function talk(){
+  if(!has())return; if(!R.summary){main("<h1>Talk to it</h1><p>It has to finish training first. This page will open by itself when it's ready.</p>");return}
+  main(`<h1>Talk to it</h1><p>It won't answer questions. Nobody taught it to chat, only to continue text. Give it a beginning and it will carry on.</p>
+  <label for="pr">Your beginning</label><textarea id="pr" rows="2">${R.lesson.data==='shakespeare'?'ROMEO:\nWhat light':'Once upon a time, there was a robot who'}</textarea>
+  <div class="row"><button class="btn go" id="wr">Let it write</button><label class="grow-15">Temperature <span id="tv">0.8</span><input type="range" id="te" min="0.1" max="1.5" step="0.1" value="0.8" class="p-0"></label></div>
+  <p class="soft">Temperature is how daring it is. Low: it nearly always takes its top guess, and gets repetitive. High: it gambles on long shots, and gets strange.</p>
+  ${why('What is temperature?',[
+    'The model never picks a word. It gives every token in its dictionary a chance of coming next: the guesses in the <b>Look inside</b> box below. Then something has to choose one, the way you&rsquo;d roll weighted dice. <b>Temperature</b> changes how the dice are weighted.',
+    'At <b>1.0</b>, it chooses with the odds exactly as the model learned them. Below 1, the favorites get even more likely and the long shots fade. Above 1, the odds even out and the long shots get a real chance. Say its top two guesses were 50% and 25%. Between just those two, temperature 1.0 picks the top one about two times in three, 0.5 picks it four times in five, and 2.0 makes it about 60&ndash;40, much closer to a coin flip.',
+    'Temperature changes nothing the model learned. Same dials, same guesses; only the choosing changes. That&rsquo;s why the same beginning can come out differently every time you press <b>Let it write</b>.',
+    'Why not always play it safe? Always taking the top guess sends small models into loops, the same few words over and over. A little daring keeps the writing moving. The name comes from physics: hot things jiggle around wildly, cold things barely move. Big chatbots have the very same setting.'])}
+  <div class="panel story" id="tx">Its writing will appear here.</div>
+  <h2>Look inside: what does it think comes next?</h2><p>This is the only thing a language model ever does. Click a guess to add it, and you'll be writing the way it does, one token at a time.</p>
+  <div class="panel" id="gu"></div>
+  ${next('Continue')}`);
+  $('#te').oninput=()=>$('#tv').textContent=$('#te').value;
+  $('#wr').onclick=async()=>{const b=$('#wr');b.disabled=true;$('#tx').textContent='Writing…';try{const r=await api('talk',{run,prompt:$('#pr').value,temp:$('#te').value});$('#tx').innerHTML=`<span class="soft">${esc(r.prompt)}</span>${esc(r.text)}`}catch(e){$('#tx').textContent=e.message}b.disabled=false};
+  let t;const f=async()=>{try{const r=await api('guesses',{run,prompt:$('#pr').value});const g=$('#gu');if(!g)return;
+    g.innerHTML=r.top.map((x,i)=>`<button class="guess" data-i="${i}" aria-label="${esc(x.end?'the end':say(x.text))}, ${x.p<.01?'less than 1':Math.round(x.p*100)} percent"><span class="gt">${esc(x.text.replace(/ /g,'·').replace(/\n/g,'↵'))}</span><span class="bar"><i style="width:${x.p*100}%"></i></span><span>${x.p<.01?'<1':Math.round(x.p*100)}%</span></button>`).join('');
+    g.onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!r.top[b.dataset.i].end){$('#pr').value+=r.top[b.dataset.i].text;f()}}}catch(e){if($('#gu'))$('#gu').textContent=e.message}};
+  $('#pr').oninput=()=>{clearTimeout(t);t=setTimeout(f,250)};f();
+},
+function recap(){
+  if(!has())return; if(!R.summary){main("<h1>What happened?</h1><p>It hasn't finished training. If it's still running, this page will open by itself when it's done.</p>");return}
+  const s=R.summary,e=recs('eval'),a=e[0],z=e.at(-1),q=s.quotes;
+  const hi=x=>{const i=x.words?x.text.indexOf(x.words):-1;return i<0?esc(x.text):esc(x.text.slice(0,i))+'<mark>'+esc(x.words)+'</mark>'+esc(x.text.slice(i+x.words.length))};
+  main(`<h1>What happened?</h1>
+  <p>You trained <b>${num(s.params)}</b> parameters for <b>${num(s.steps)}</b> steps in about <b>${Math.round(s.train_seconds)} seconds</b>. Its loss on unseen text went from <b>${fx(a.val_loss)}</b> to <b>${fx(z.val_loss)}</b>: from as unsure as picking blindly among ${num(Math.round(Math.exp(a.val_loss)))} tokens, to as unsure as picking among about ${num(Math.max(1,Math.round(Math.exp(z.val_loss))))}.</p>
+  <div class="coach ${coach().bad?'bad':''}"><p class="m-0">${coach(true).text}</p></div>
+  ${R.lesson.watch?`<p><b>This lesson was about:</b> ${esc(R.lesson.watch)}</p>`:''}
+  ${R.lesson.guess?`<p class="gap-above"><b>Your guess was:</b> ${esc(R.lesson.guess)}. Here's its final work. You be the judge.</p>`:'<h2>Its final work</h2>'}
+  ${q.map(x=>`<div class="panel"><div class="story">${hi(x)}</div><p class="soft mt-4">Longest stretch copied word for word from training: ${x.run} words (highlighted).</p></div>`).join('')}
+  ${why('Is it copying or composing?',['Short matches are normal. "Once upon a time there was a" is in thousands of stories. If the highlight covers a whole sentence or more, and it isn\'t a stock phrase, it is probably reciting something it memorized.'])}
+  <h2>What this doesn't show</h2><p>One run is one roll of the dice. A different random start would give a slightly different score, so a small gap between two runs may just be luck. To claim that one setting beats another, run each several times. The <b>sealed exam</b> is also still sealed: nothing here has used it.</p>
+  <h2>Try next</h2><p>${tryNext()}</p>
+  <div class="row"><button class="btn go" data-step="0">Pick another lesson</button><button class="btn" id="pdf">Print or save as PDF</button></div>
+  <p class="soft">This opens your browser&rsquo;s print window with a report of this run: your choices, the results, the chart, every exam score and its writing as it grew up. To keep a PDF, choose <b>Save as PDF</b> as the printer, and you pick where it goes. Nothing is sent anywhere.</p>`);
+  $('#pdf').onclick=printReport;
+}];
+const fx=v=>typeof v==='number'?v.toFixed(2):'not a number';
+const recs=t=>(R?.records||[]).filter(r=>r.type===t);
+function need(){if(pick)return true;main(`<h1>${STEPS[step]}</h1><p>Pick a lesson first, and this page will fill in.</p><button class="btn go" data-step="${STEPS.indexOf('Pick a lesson')}">Pick a lesson</button>`);return false}
+function has(){if(R&&recs('sample').length)return true;main(`<h1>${STEPS[step]}</h1><p>There's no trained model to look at yet. Start a lesson, or open an earlier run from Run history.</p><div class="row"><button class="btn go" data-step="${STEPS.indexOf('Pick a lesson')}">Pick a lesson</button><button class="btn" data-history>Go to Run history</button></div>`);return false}
+/* Printed report (2026-12-24): one run on paper, or in a PDF through the browser's print window.
+   Everything comes from the run's own files (lesson.json, metrics, summary), so it works for any run in Run history. */
+function printReport(){
+  const s=R.summary,L=R.lesson,e=recs('eval').filter(x=>typeof x.val_loss==='number'),a=e[0],z=e.at(-1),sm=recs('sample');
+  const set={...S.recipe,...(L.set||{})},base=S.profiles.find(p=>p.id===L.profile),bset={...S.recipe,...(base?.set||{})};
+  const when=new Date((L.started||Date.now()/1000)*1000),day=when.toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}),time=when.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  const best=e.reduce((m,x)=>x.val_loss<m.val_loss?x:m,e[0]),tr=x=>x.extra?.train_loss_eval;
+  const note=(k,f=x=>x)=>base&&set[k]!==bset[k]?`Your change. ${esc(base.name)} uses ${f(bset[k])}.`:base?`From ${esc(base.name)}`:'';
+  const row=(l,v,n='')=>`<tr><th scope="row">${l}</th><td>${v}</td><td class="soft">${n}</td></tr>`;
+  const ages=[...new Set(sm.map(x=>x.step))],pickAges=[ages[0],ages[Math.floor((ages.length-1)/2)],ages.at(-1)].filter((x,i,arr)=>x!==undefined&&arr.indexOf(x)===i);
+  const story=x=>`<div class="story"><b>${esc(x.prompt)}</b>${esc(x.text.slice(x.prompt.length))}</div>`;
+  const hi=x=>{const i=x.words?x.text.indexOf(x.words):-1;return i<0?esc(x.text):esc(x.text.slice(0,i))+'<mark>'+esc(x.words)+'</mark>'+esc(x.text.slice(i+x.words.length))};
+  let p=document.getElementById('printout');if(!p){p=document.createElement('div');p.id='printout';document.body.append(p)}
+  p.innerHTML=`<h1>${esc(L.name)}</h1>
+  <p class="soft">A training report from the Tiny Model Classroom. Trained ${day} at ${time}. Run folder: ${esc(run)}</p>
+  <h2>Your choices</h2>
+  <table>${row('Lesson',esc(L.name),base?'':'Your own settings')}
+  ${row('Reads',esc(dname(L.data)),base&&L.data!==base.data?`Your change. ${esc(base.name)} reads ${esc(dname(base.data))}.`:base?`From ${esc(base.name)}`:'')}
+  ${row('Size',`${num(s.params)} (${short(s.params)}) parameters`,base&&L.size!==base.size?`Your change. ${esc(base.name)} uses ${short(params(base.size,S.datasets[L.data]?.vocab||2048))} parameters.`:base?`From ${esc(base.name)}`:'')}
+  ${row('Steps',num(set.steps),note('steps',num))}
+  ${row('Batch size',set.batch_size,note('batch_size'))}
+  ${row('Learning rate',set.lr,note('lr'))}
+  ${row('Dropout',set.dropout,note('dropout'))}
+  ${L.guess?row('Your guess',esc(L.guess)):''}
+  ${L.watch?row('Watch for',esc(L.watch)):''}</table>
+  <h2>Results</h2>
+  <table>${row('Steps trained',num(s.steps))}
+  ${row('Training time',`about ${Math.round(s.train_seconds)} seconds`)}
+  ${row('Loss on unseen text',`${fx(a.val_loss)} at the start, ${fx(z.val_loss)} at the end`,'Lower is better.')}
+  ${row('Uncertainty',`about ${num(Math.round(Math.exp(a.val_loss)))} tokens at the start, about ${num(Math.max(1,Math.round(Math.exp(z.val_loss))))} at the end`,'How many tokens it was choosing between, as if blindly.')}
+  ${row('Best exam',`${fx(best.val_loss)} at step ${num(best.step)}`)}</table>
+  <p>${coach(true).text}</p>
+  <div class="keep"><h2>The chart</h2>${chart()}
+  <p class="soft"><span class="p-gold">&#9473;&#9473; gold: text it has never seen</span> &nbsp; <span class="p-teal">&#9473;&#9473; teal: text it has practiced on</span>. Up and down is loss; left to right is steps; each dot is an exam.</p></div>
+  <h2>Every exam</h2>
+  <table><tr><th>Step</th><th>Loss on unseen text</th><th>Loss on practiced text</th><th>Uncertainty</th></tr>
+  ${e.map(x=>`<tr><td>${num(x.step)}</td><td>${fx(x.val_loss)}</td><td>${typeof tr(x)==='number'?fx(tr(x)):''}</td><td>${num(Math.max(1,Math.round(Math.exp(x.val_loss))))}</td></tr>`).join('')}</table>
+  <h2>How its writing grew up</h2>
+  ${pickAges.map(st=>`<div class="keep"><p><b>Step ${num(st)}</b></p>${sm.filter(x=>x.step===st).slice(0,1).map(story).join('')}</div>`).join('')}
+  <h2>Its final work</h2>
+  ${(s.quotes||[]).map(x=>`<div class="keep"><div class="story">${hi(x)}</div><p class="soft">Longest stretch copied word for word from training: ${x.run} words (highlighted).</p></div>`).join('')}
+  <h2>What this doesn't show</h2>
+  <p>One run is one roll of the dice. A different random start would give a slightly different score, so a small gap between two runs may just be luck. To claim that one setting beats another, run each several times.</p>
+  <p class="soft">Made on this computer by the Tiny Model Classroom. Printed ${new Date().toLocaleString()}.</p>`;
+  const was=document.title;document.title=`${L.name} - training report - ${when.toISOString().slice(0,10)}`;   // the PDF's suggested file name
+  addEventListener('afterprint',()=>{document.title=was},{once:true});
+  window.print();
+}
+function tryNext(){const p=R.lesson.profile;return {
+ 'first-look':'<b>Storyteller</b>: more parameters and ten times the steps. Then set the two side by side.',
+ storyteller:'<b>Bigger Brain</b>, to see what size alone buys you. Or <b>Too Fast</b>, to watch the same model fall on its face.',
+ 'bigger-brain':'<b>The Memorizer</b>: this same model with hardly anything to read.',
+ memorizer:'Run it again with <b>dropout</b> at 0.2, or with fewer steps. Do either of them delay the split?',
+ 'too-fast':'<b>Too Slow</b>, for the opposite mistake. Then hunt for the fastest learning rate that still works.',
+ 'too-slow':'<b>Storyteller</b>, and compare the two at step 600.',
+ shakespeare:'<b>Storyteller</b>, then give both models the same opening line.'}[p]||'Change one setting, run it again, and compare.'}
+function coach(end){
+  const e=recs('eval'),V=R.manifest?.model.vocab||2048;
+  if(R.console!==undefined)return{bad:1,text:recs('note').some(n=>/number/.test(n.text))?'<b>It blew up.</b> The adjustments got so big that the numbers inside overflowed. That is what a learning rate that is far too high can do.':'<b>The run stopped before it finished.</b> If you pressed Stop, that\'s why.'};
+  if(!e.length)return{text:'Waking up. Nothing has been measured yet.'};
+  const z=e.at(-1),v=z.val_loss,t=z.extra?.train_loss_eval,best=Math.min(...e.map(x=>+x.val_loss||99)),b=e.find(x=>x.val_loss===best),start=e[0].val_loss;
+  if(z.step===0)return{text:`<b>Newborn.</b> Its loss is about ${fx(v)}, almost exactly what blind guessing among ${num(V)} tokens gives (${Math.log(V).toFixed(2)}). That's a good sign. If a brand-new model started far from there, you'd suspect a bug.`};
+  if(v>best*1.03&&t<v-.15)return{bad:1,text:`<b>It's memorizing.</b> On unseen text it was at its best back at step ${num(b.step)} (${fx(best)}). Since then it has kept improving on text it practiced on (${fx(t)}) while getting worse on new text (${fx(v)}). This is called <b>overfitting</b>. The best version is the one from step ${num(b.step)}, not the last one.`};
+  if(v>start*.62&&z.step>=250)return{bad:1,text:`<b>It isn't getting very far.</b> After ${num(z.step)} steps its loss is still ${fx(v)}. When that happens, the first suspect is the learning rate: too high, and it can't settle; too low, and it barely moves.`};
+  const p=e.at(-2),d=p?(p.val_loss-v)/Math.max(1,(z.step-p.step))*100:0;
+  if(end)return{text:t<v-.25?`<b>It learned, with a little memorizing.</b> It does better on text it practiced on (${fx(t)}) than on new text (${fx(v)}). Some gap is normal. It only hurts when the unseen line turns upward.`:`<b>It learned, and what it learned carries over.</b> It does almost as well on new text (${fx(v)}) as on text it practiced on (${fx(t)}).`};
+  if(z.step<=100)return{text:'<b>The easy lessons.</b> Right now it is mostly learning which tokens are common. That alone removes a lot of the surprise, which is why the line drops so steeply.'};
+  if(d>.15)return{text:'<b>Learning quickly.</b> Both lines are falling. It is picking up which tokens tend to follow which.'};
+  if(z.step/(R.lesson.set.steps??S.recipe.steps)>.7)return{text:'<b>Settling down.</b> The learning rate has been eased down on purpose, so the dials now make small, careful moves. That is a big part of why the line looks flat here. A flat ending does <b>not</b> prove it has learned all it can.'};
+  return{text:'<b>The slower part.</b> The easiest wins are used up. Each bit of improvement now takes many more steps, which is normal for models of every size.'};
+}
+/* Alt text for the live chart (2026-12-24): says in words what the two lines show, from the same numbers the chart is drawn with. */
+function chartAlt(e,max){const a=e[0],z=e.at(-1),tr=r=>r.extra?.train_loss_eval??r.val_loss,low=e.reduce((m,r)=>r.val_loss<m.val_loss?r:m,e[0]);let s=`Line chart of loss over ${num(max)} steps, with ${e.length} exam${e.length===1?'':'s'} so far. Gold line, text it has never seen: ${fx(a.val_loss)} at step ${num(a.step)}, now ${fx(z.val_loss)} at step ${num(z.step)}. Teal line, text it has practiced on: ${fx(tr(a))}, now ${fx(tr(z))}.`;if(low!==z&&z.val_loss-low.val_loss>0.05)s+=` The gold line was lowest at step ${num(low.step)} (${fx(low.val_loss)}) and has risen since.`;const gap=z.val_loss-tr(z);s+=gap>0.3?' The two lines have pulled apart, with the gold line higher.':' The two lines are close together.';return s}
+function chart(){
+  const e=recs('eval').filter(r=>typeof r.val_loss==='number'),W=780,H=170, /* shorter chart (2026-12-24) so the boxes, the chart and the latest writing fit on one screen */L=46,B=34,max=Math.max(1,R.lesson.set.steps??S.recipe.steps);
+  if(!e.length)return'';
+  const top=Math.max(...e.map(r=>Math.max(r.val_loss,r.extra?.train_loss_eval||0)))*1.05,X=s=>L+s/max*(W-L-14),Y=v=>10+(1-v/top)*(H-B-10);
+  const line=(f,c,w=3)=>`<polyline fill="none" style="stroke:${c}" stroke-width="${w}" stroke-linejoin="round" points="${e.map(r=>X(r.step)+','+Y(f(r))).join(' ')}"/>`+e.map(r=>`<circle cx="${X(r.step)}" cy="${Y(f(r))}" r="3.5" style="fill:${c}"/>`).join('');
+  const ty=[...Array(Math.floor(top)+1).keys()].filter(v=>top<9||v%2===0);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(chartAlt(e,max))}">${ty.map(v=>`<line x1="${L}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" class="gridline"/><text x="${L-10}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}${[0,.25,.5,.75,1].map(f=>`<text x="${X(max*f)}" y="${H-10}" text-anchor="${f===1?'end':'middle'}">${num(Math.round(max*f))}</text>`).join('')}${line(r=>r.extra?.train_loss_eval??r.val_loss,'var(--seen)',9)}${line(r=>r.val_loss,'var(--unseen)')}</svg>`;
+}
+async function poll(){
+  let r;try{r=await api('run',{run})}catch(e){const l=$('#lvA');if(l)l.innerHTML=`<p class="err">${esc(e.message)}</p>`;return}
+  const ended=R?.live&&!r.live,first=!R,done=!R?.summary&&!!r.summary;R=r;if(first||ended||done)nav();
+  if(!R.live){clearInterval(timer);api('state').then(s=>S=s).catch(()=>{})}
+  if(step!==WATCH){if(ended&&step>WATCH)PAGES[step]();return}
+  const st=recs('step').at(-1),e=recs('eval'),z=e.at(-1),max=R.lesson.set.steps??S.recipe.steps,c=coach(),sm=recs('sample').at(-3)||recs('sample').at(-1),now=Math.max(st?.step||0,z?.step||0);
+  $('#wt').textContent=R.lesson.name+(R.live?' is learning':R.summary?' has finished':' stopped early');
+  $('#ww').innerHTML=R.lesson.watch?`<b>Watch for:</b> ${esc(R.lesson.watch)}`:'';
+  $('#lvA').innerHTML=`<div class="bar" role="progressbar" aria-label="Training progress" aria-valuemin="0" aria-valuenow="${now}" aria-valuemax="${max}" aria-valuetext="${num(now)} of ${num(max)} steps, ${Math.round(now/max*100)} percent"><i style="width:${now/max*100}%"></i></div>
+  <div class="stats"><div class="stat"><em>Steps</em><b>${num(now)}</b><span>of ${num(max)} steps</span></div>
+  <div class="stat"><em>Loss${tip(DEF.loss,'What is Loss?')}</em><b class="c-unseen">${z?fx(z.val_loss):'…'}</b><span>on text it has never seen. Lower is better.</span></div>
+  <div class="stat"><em>Uncertainty${tip(DEF.unc,'What is Uncertainty?')}</em><b>${z&&typeof z.val_loss==='number'?num(Math.max(1,Math.round(Math.exp(z.val_loss)))):'…'}</b><span>tokens it's choosing between, as if blindly</span></div></div>`;
+  $('#lvB').innerHTML=`<div class="coach ${c.bad?'bad':''}"><p class="m-0">${c.text}</p></div>
+  <div class="panel">${chart()}<div class="key"><span><i class="bg-unseen" aria-hidden="true"></i>gold: never seen</span><span><i class="bg-seen" aria-hidden="true"></i>teal: practiced on</span></div><p class="soft mt-3">Up and down is loss. Left to right is steps. Each dot is an exam. When the two lines sit on top of each other, it does equally well on both.</p></div>`;
+  $('#lvC').innerHTML=`${sm?`<h2 aria-labelledby="sayh"><span id="sayh">What it's saying at step <span class="c-live">${num(sm.step)}</span></span>${tip(DEF.step,'What does the step number mean?')}</h2>${writing(sm,true)}`:''}
+  ${R.console?`<details class="why"><summary>Technical details</summary><pre class="story">${esc(R.console)}</pre></details>`:''}
+  ${R.live?'<button class="btn" id="stp">Stop this run</button>':''}`;
+  if($('#stp'))$('#stp').onclick=()=>api('stop').then(poll);
+  $('#wn').innerHTML=R.live?'':next('Continue',!recs('sample').length);
+}
+// Run history: a page of its own, reached from the sidebar but outside the step-by-step workflow (2026-12-23)
+/* Run history (2026-12-24): the newest 15 runs, with Show 15 more, and a line that says how many are kept in all.
+   Delete moves a run's folder to the Recycle Bin, after asking. Print builds that run's report. */
+let histShown=15;
+const mb=b=>b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.max(1,Math.round(b/1e3))+' KB';
+function runHistory(){
+  const all=S.runs,shown=all.slice(0,histShown),tests=all.filter(r=>r.lesson.name.startsWith('TEST: ')&&r.run!==S.running),del=S.can_recycle;
+  const when=r=>new Date(r.lesson.started*1000).toLocaleString();
+  main(`<h1>Run History</h1>
+  <p>Every model you've trained is kept here, finished or not. Open one to go back to its training charts, its exams, and what it learned to say. Finished runs also have <b>Print</b>, which opens your browser&rsquo;s print window with that run&rsquo;s full report; choose <b>Save as PDF</b> there to keep a copy.${del?' <b>Delete</b> moves a run to your Recycle Bin.':''}</p>
+  ${all.length?`<div class="scroll"><table><tr><th>Lesson</th><th>Started</th><th>Final loss on unseen text</th><th></th></tr>${shown.map(r=>`<tr><td>${esc(r.lesson.name)}</td><td>${when(r)}</td><td>${r.summary?(+r.summary.final_dev_loss).toFixed(2):r.run===S.running?'training now':"didn't finish"}</td><td><div class="row m-0"><button class="btn" data-run="${esc(r.run)}">Open</button>${r.summary?`<button class="btn" data-print="${esc(r.run)}" aria-label="Print the report for ${esc(r.lesson.name)}, ${when(r)}">Print</button>`:''}${del&&r.run!==S.running?`<button class="btn" data-del="${esc(r.run)}" aria-label="Delete ${esc(r.lesson.name)}, ${when(r)}">Delete</button>`:''}</div></td></tr>`).join('')}</table></div>
+  <p class="soft">${all.length>shown.length?`Showing last ${shown.length} of ${all.length} runs.`:`Showing all ${all.length} run${all.length===1?'':'s'}.`} All existing runs are located in the ${openLink('runs','runs folder','the runs folder')}.</p>
+  <div class="row">${all.length>shown.length?`<button class="btn" id="more">Show ${Math.min(15,all.length-shown.length)} more</button>`:''}${del&&tests.length?`<button class="btn" id="deltests">Delete all ${tests.length} test runs</button>`:''}<span id="hm" class="soft" role="status"></span></div>`:`<p class="soft">No runs yet. Your first one will show up here as soon as it starts training.</p>`}
+  <dialog id="delask" aria-labelledby="delq"><p id="delq"><b>You sure?</b></p><p id="delwhat"></p><p>It goes to your <b>Recycle Bin</b>. You can get it back from there until you empty it.</p><div class="row row-end mb-0"><button class="btn" id="delno" autofocus>Keep it</button><button class="btn" id="delyes">Yes, delete</button></div></dialog>`);
+  const ask=$('#delask');
+  const confirmDelete=async(names,what)=>{let size='';try{size=', '+mb((await api('run_size',{runs:names})).bytes)}catch(e){}
+    $('#delwhat').innerHTML=what+size+'.';ask.showModal();
+    $('#delno').onclick=()=>ask.close();
+    $('#delyes').onclick=async()=>{ask.close();try{const r=await api('delete_runs',{runs:names});if(names.includes(run)){R=null;run=null;clearInterval(timer);timer=null}
+      S=await api('state');nav();runHistory();$('#hm').textContent=`Moved ${r.deleted} run${r.deleted===1?'':'s'} to the Recycle Bin.`}catch(e){$('#hm').textContent=e.message}}};
+  $('#main').onclick=e=>{const r=e.target.closest('[data-run]');if(r)openRun(r.dataset.run);
+    const pr=e.target.closest('[data-print]');if(pr)printRun(pr.dataset.print);
+    const d=e.target.closest('[data-del]');if(d){const x=all.find(a=>a.run===d.dataset.del);confirmDelete([x.run],`<b>${esc(x.lesson.name)}</b>, started ${when(x)}`)}
+    if(e.target.id==='more'){histShown+=15;runHistory()}
+    if(e.target.id==='deltests')confirmDelete(tests.map(x=>x.run),`All <b>${tests.length} test runs</b> (the ones named &ldquo;TEST:&rdquo;, made by the test suite)`)};
+}
+async function openRun(name){run=name;view=0;try{R=await api('run',{run})}catch(e){alertBox(e.message);return}
+  const l=R.lesson;choose({id:l.profile,name:l.name,watch:l.watch,size:l.size,data:l.data,set:l.set});go(WATCH)}
+/* Print from Run history (2026-12-24): borrows the run just long enough to build its report, then puts back whatever you had open. */
+async function printRun(name){const keep={R,run};try{R=await api('run',{run:name});run=name;printReport()}catch(e){alertBox(e.message)}finally{R=keep.R;run=keep.run}}
+function alertBox(m){$('#main').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
+// Every refresh starts fresh (2026-12-23): no lesson, no choices, Welcome page. A run that is still training keeps going and is offered on Welcome.
+const NEEDS_SERVER=3; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};
+/* Closing the black window closes the class (2026-12-24). Browsers won't let a page close a tab it didn't open itself,
+   so the page checks every 3 seconds whether the classroom is still there. Two misses in a row and the page says it's
+   closed (and tries to close itself, which works only in some browsers). When the classroom comes back, the page reloads.
+   Any answer at all counts as "still there", so an older classroom that doesn't know "ping" isn't mistaken for a closed one. */
+let misses=0,closed=false;
+const closedPage=()=>{closed=true;try{window.close()}catch(e){}
+  document.body.innerHTML=`<header class="topbar">Tiny Model Classroom</header><div class="wrap"><nav id="nav" aria-label="Lessons"></nav><main id="main" role="status"><h1>The Classroom Is Closed</h1><p>The black window was closed, so the classroom has stopped. Nothing is lost: your runs and profiles are saved in their folders.</p><p>You can close this tab now. To come back, double-click <b>Open Classroom.bat</b>. If this tab is still open, it will reload by itself when the classroom is ready.</p></main></div>`};
+setInterval(async()=>{try{await fetch('/api/ping',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(closed)location.reload();misses=0}catch(e){if(++misses===2&&!closed)closedPage()}},3000);
+api('state').then(s=>{S=s;nav();go(0);staleNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
+/* Browser self-test (2026-12-24): only runs when the address ends in ?selftest. See tests/README_TESTS.md. */
+if(new URLSearchParams(location.search).has('selftest'))setTimeout(()=>{const x=document.createElement('script');x.src='/selftest.js';document.body.append(x)},800);
+</script>
+</body>
+</html>

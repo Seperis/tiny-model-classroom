@@ -1,0 +1,32 @@
+# Big or personal: never upload
+runs/
+data/
+mockups/
+__pycache__/
+*.pt
+*.bin
+*.safetensors
+
+# Backups made during design sessions
+*.bak*
+
+# Personal results and saved profiles
+results.csv
+my_profiles.json
+profiles/
+tests/last_test.txt
+
+# Belongs to a different project (Iso's lab)
+probe_tracking.py
+
+# Test results are personal; one-off patch scripts were used once
+tests/results/
+tests/one_off_scripts/
+
+# This computer's own settings (where downloads live); every computer has its own
+local_settings.json
+.venv/
+
+# Old design copies: kept on this computer, not part of the release
+classroom.before.html
+classroom.future-own-number.html
