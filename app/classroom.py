@@ -10,18 +10,21 @@ classroom's own trash folder.
 Safety rules (Iso's review, 2026-12-24):
 - Every name the page sends is checked the same way, and every run or dataset folder must really be
   inside its own folder (no links pointing elsewhere, no other spellings of the same name).
+- The classroom's own folders (runs, data, trash, profiles) must be real folders, not links, and every file
+  it reads from a run or dataset must be a real file in that folder (Iso's verification, V1 and V2).
+- Empty trash deletes only things that are recognizably runs; anything else in trash/ is left alone.
 - Deleting never destroys anything: it moves the run into trash/, in one step, and Restore moves it back.
   Only "Empty trash" deletes for good, and the page asks first.
 - The page can't be shown inside another website, and requests from other websites are refused.
 """
-import csv, http.server, json, math, os, pathlib, random, re, shutil, subprocess, sys, threading, time, webbrowser
+import csv, http.server, json, math, os, pathlib, random, re, shutil, stat, subprocess, sys, threading, time, webbrowser
 import numpy as np
 import torch
 import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 5   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 6   # the page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -46,20 +49,73 @@ def safe(name):
     return name
 
 
+def is_link(p):
+    """A symbolic link, a Windows junction, or any other reparse point: something that leads elsewhere."""
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    return (stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+            or bool(getattr(pathlib.Path(p), "is_junction", lambda: False)()))
+
+
+def remove_link(p):
+    """Remove a link itself, never what it points at. On Windows a link to a folder is removed with rmdir."""
+    if sys.platform == "win32" and os.path.isdir(p):
+        os.rmdir(p)
+    else:
+        os.unlink(p)
+
+
+def home(base):
+    """One of the classroom's own folders, checked (Iso V1): if it exists, it must be a real folder sitting
+    where it says it is, not a link or junction leading somewhere else. The classroom's top folder may live
+    anywhere; only the folders inside it are checked. Returns the folder's real path."""
+    if not os.path.lexists(base):
+        return base
+    if is_link(base) or not base.is_dir() or base.resolve() != base.parent.resolve() / base.name:
+        raise Oops(f"The classroom's {base.name} folder is a link to somewhere else, so the classroom won't use it. "
+                   f"Make {base} an ordinary folder again.")
+    return base.resolve()
+
+
+def leaf(folder, name, required=False):
+    """A file inside an already-checked folder, checked the same way (Iso V2): a real file, not a link, really
+    in that folder. Missing: None, or "That isn't here." if it's required."""
+    p = folder / name
+    if not os.path.lexists(p):
+        if required:
+            raise Oops("That isn't here.")
+        return None
+    if is_link(p) or not p.is_file() or p.resolve().parent != folder:
+        raise Oops(f"{name} in {folder.name} leads outside the classroom, so it wasn't opened.")
+    return p
+
+
+def size_of(folder):
+    """Bytes in a folder, counting only real files and never walking into a link."""
+    total = 0
+    for top, dirs, files in os.walk(folder, followlinks=False):
+        dirs[:] = [d for d in dirs if not is_link(os.path.join(top, d))]
+        total += sum(os.lstat(os.path.join(top, f)).st_size for f in files if not is_link(os.path.join(top, f)))
+    return total
+
+
 def inside(base, name, must):
-    """The folder `name` inside `base`, checked: a safe name, no link or junction, really in `base` and
-    spelled the way it is on disk, with the file `must` in it (and that file not a link either)."""
-    folder = base / safe(name)
+    """The folder `name` inside `base`, checked: `base` is a real folder (home), the name is safe, the folder
+    is no link or junction, it's really in `base`, it's spelled exactly as on disk (no other capitals), and
+    the file `must` is a real file in it."""
+    root = home(base)
+    folder = root / safe(name)
+    if is_link(folder):
+        raise Oops("That isn't here.")
     try:
         real = folder.resolve(strict=True)
     except OSError:
         raise Oops("That isn't here.")
-    if (folder.is_symlink() or getattr(folder, "is_junction", lambda: False)() or real.parent != base.resolve()
-            or real.name.lower() != name.lower()):
+    if real.parent != root or real.name != name or not real.is_dir():
         raise Oops("That isn't here.")
-    inner = real / must
-    if not inner.is_file() or inner.is_symlink() or inner.resolve().parent != real:
-        raise Oops("That isn't here.")
+    leaf(real, must, required=True)
     return real
 
 
@@ -81,6 +137,12 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def read_in(folder, name, default=None):
+    """Read a JSON file from a checked folder, checking the file too (Iso V2)."""
+    p = leaf(folder, name)
+    return read(p) if p else default
+
+
 def write_atomic(path, text):
     """Write a whole file at once: readers see the old version or the new one, never half of one (Iso #15)."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -91,10 +153,10 @@ def write_atomic(path, text):
 
 def datasets():
     out = {}
-    for p in sorted(tb.DATA.glob("*/manifest.json")):
+    for p in sorted(home(tb.DATA).glob("*/manifest.json")):
         try:
-            data_folder(p.parent.name)
-            out[p.parent.name] = read(p)
+            folder = data_folder(p.parent.name)
+            out[folder.name] = read_in(folder, "manifest.json")
         except (Oops, ValueError, OSError):
             pass                                     # something odd in the data folder: leave it out rather than trust it
     return out
@@ -105,17 +167,17 @@ def running():
 
 
 def profiles():
-    return read(HERE / "profiles.json") + (read(MINE) if MINE.exists() else [])
+    return read(HERE / "profiles.json") + read_in(home(MINE.parent), MINE.name, [])
 
 
 def trash_items():
     out = []
-    if TRASH.exists():
-        for d in sorted(TRASH.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+    root = home(TRASH)
+    if root.exists():
+        for d in sorted(root.iterdir(), key=lambda p: os.lstat(p).st_mtime, reverse=True):
             try:
                 real = inside(TRASH, d.name, "lesson.json")
-                out.append(dict(run=real.name, lesson=read(real / "lesson.json"), trashed=d.stat().st_mtime,
-                                bytes=sum(f.stat().st_size for f in real.rglob("*") if f.is_file() and not f.is_symlink())))
+                out.append(dict(run=real.name, lesson=read_in(real, "lesson.json"), trashed=os.lstat(d).st_mtime, bytes=size_of(real)))
             except (Oops, ValueError, OSError):
                 pass
     return out
@@ -133,23 +195,37 @@ def state(_):
             except (ValueError, TypeError):
                 pass
     speed = {k: sorted(v[-5:])[len(v[-5:]) // 2] for k, v in speed.items()}   # middle of the last five, so one odd run can't skew it
-    runs = []
-    for p in sorted(tb.RUNS.glob("*/lesson.json"), key=lambda p: p.stat().st_mtime, reverse=True):
-        try:
-            folder = run_folder(p.parent.name)
-        except Oops:
-            continue                          # a link or an oddly named folder: not listed
-        s = folder / "summary.json"
-        runs.append(dict(run=folder.name, lesson=read(folder / "lesson.json"), summary=read(s) if s.exists() else None))
-    return dict(datasets=datasets(), profiles=profiles(), sizes=tb.PRESETS, recipe=tb.RECIPE,
-                speed=speed, runs=runs, running=running(), gpu=torch.cuda.is_available(), trash=len(trash_items()),
+    runs, problems = [], []
+    try:
+        for p in sorted(home(tb.RUNS).glob("*/lesson.json"), key=lambda p: os.lstat(p).st_mtime, reverse=True):
+            try:
+                folder = run_folder(p.parent.name)
+                runs.append(dict(run=folder.name, lesson=read_in(folder, "lesson.json"), summary=read_in(folder, "summary.json")))
+            except (Oops, ValueError, OSError):
+                continue                      # a link, an oddly named folder or a damaged file: not listed
+    except Oops as e:
+        problems.append(str(e))
+    try:
+        trash = len(trash_items())
+    except Oops as e:
+        trash = 0; problems.append(str(e))
+    try:
+        data = datasets()
+    except Oops as e:
+        data = {}; problems.append(str(e))
+    try:
+        profs = profiles()
+    except Oops as e:
+        profs = read(HERE / "profiles.json"); problems.append(str(e))
+    return dict(datasets=data, profiles=profs, sizes=tb.PRESETS, recipe=tb.RECIPE, problems=problems,
+                speed=speed, runs=runs, running=running(), gpu=torch.cuda.is_available(), trash=trash,
                 server_version=SERVER_VERSION, base_dir=str(ROOT), save_dir=str(MINE.parent), runs_dir=str(tb.RUNS),
                 data_dir=str(tb.DATA), trash_dir=str(TRASH))   # where everything is kept, shown in the sidebar
 
 
 def peek(q):
     folder = data_folder(q.get("data"))
-    arr = once(("arr", folder.name), lambda: np.load(folder / "train.npy"))
+    arr = once(("arr", folder.name), lambda: np.load(leaf(folder, "train.npy", True), allow_pickle=False))
     ends = once(("ends", folder.name), lambda: np.flatnonzero(arr == 0))
     i = random.randrange(len(ends) - 1)
     ids = arr[ends[i] + 1:ends[i + 1]].tolist()
@@ -205,9 +281,10 @@ def start(q):
         pid = safe(q.get("profile", "custom"))
         base = f"class-{pid}-{time.strftime('%Y%m%d-%H%M%S')}"
         run, n = base, 2
-        while (tb.RUNS / run).exists() or (TRASH / run).exists():   # two starts in the same second get different names
+        runs_root, trash_root = home(tb.RUNS), home(TRASH)
+        while os.path.lexists(runs_root / run) or os.path.lexists(trash_root / run):   # two starts in the same second get different names
             run, n = f"{base}-{n}", n + 1
-        folder = tb.RUNS / run
+        folder = runs_root / run
         folder.mkdir(parents=True)
         (folder / "lesson.json").write_text(json.dumps(dict(
             profile=pid, name=str(q.get("name", "My own"))[:60], watch=str(q.get("watch", ""))[:400],
@@ -242,28 +319,27 @@ def stop(q):
 
 def run_info(q):
     folder = run_folder(q.get("run"))
-    recs, m = [], folder / "metrics.jsonl"
-    if m.exists():
+    recs, m = [], leaf(folder, "metrics.jsonl")
+    if m:
         for line in m.read_text(encoding="utf-8").splitlines():
             try:
                 recs.append(json.loads(line))
             except ValueError:
                 pass                                   # half-written last line; next poll gets it
     live = (running() or "").lower() == folder.name.lower()
-    done = (folder / "summary.json").exists()
-    out = dict(lesson=read(folder / "lesson.json"), live=live, records=recs,
-               summary=read(folder / "summary.json") if done else None,
-               manifest=read(folder / "manifest.json") if (folder / "manifest.json").exists() else None)
-    if not live and not done:
-        c = folder / "console.txt"
-        out["console"] = c.read_text(encoding="utf-8", errors="replace")[-1500:] if c.exists() else ""
+    summary = read_in(folder, "summary.json")
+    out = dict(lesson=read_in(folder, "lesson.json"), live=live, records=recs, summary=summary,
+               manifest=read_in(folder, "manifest.json"))
+    if not live and summary is None:
+        c = leaf(folder, "console.txt")
+        out["console"] = c.read_text(encoding="utf-8", errors="replace")[-1500:] if c else ""
     return out
 
 
 def model_for(q):
     folder = run_folder(q.get("run"))
-    path = folder / ("best.pt" if q.get("which") == "best" else "final.pt")
-    if not path.is_file() or path.is_symlink():
+    path = leaf(folder, "best.pt" if q.get("which") == "best" else "final.pt")
+    if not path:
         raise Oops("That model didn't finish, so there's nobody to talk to yet.")
     key = ("model", str(path))
     with lock:
@@ -272,7 +348,8 @@ def model_for(q):
             for old in loaded[:max(0, len(loaded) - MAX_MODELS + 1)]:
                 cache.pop(old)                          # keep memory bounded: let the oldest loaded models go
     m, ck = once(key, lambda: tb.load_ckpt(path, "cpu"))   # CPU: never fights a training run
-    return m, tb.load_tok(data_folder(ck["data"]).name)
+    data = data_folder(ck["data"]); leaf(data, "tokenizer.json", True)
+    return m, tb.load_tok(data.name)
 
 
 def talk(q):
@@ -300,7 +377,7 @@ def save_profile(q):
     if pid == "my-":
         raise Oops("Give the profile a name with at least one letter or number.")
     with lock:
-        mine = [p for p in (read(MINE) if MINE.exists() else []) if p["id"] != pid]
+        mine = [p for p in read_in(home(MINE.parent), MINE.name, []) if p["id"] != pid]
         mine.append(dict(id=pid, name=name, kind="mine", data=data, size=size, set=sets,
                          blurb=str(q.get("blurb", ""))[:300] or "Saved by you.", watch=""))
         write_atomic(MINE, json.dumps(mine, indent=2))
@@ -315,8 +392,7 @@ def names_from(q):
 
 
 def run_size(q):
-    total = sum(f.stat().st_size for n in names_from(q) for f in run_folder(n).rglob("*") if f.is_file() and not f.is_symlink())
-    return dict(bytes=total)
+    return dict(bytes=sum(size_of(run_folder(n)) for n in names_from(q)))
 
 
 def drop_cached_models(folder):
@@ -333,13 +409,14 @@ def delete_runs(q):
         now = (running() or "").lower()
         if any(f.name.lower() == now for f in folders):
             raise Oops("That run is still training. Stop it first, then delete it.")
-        TRASH.mkdir(exist_ok=True)
+        home(TRASH); TRASH.mkdir(exist_ok=True)
+        trash_root = home(TRASH)
         moved, failed = [], []
         for f in folders:
             drop_cached_models(f)
-            dest = TRASH / f.name
-            if dest.exists():
-                dest = TRASH / f"{f.name}-{time.strftime('%H%M%S')}"
+            dest = trash_root / f.name
+            if os.path.lexists(dest):
+                dest = trash_root / f"{f.name}-{time.strftime('%H%M%S')}"
             try:
                 os.replace(f, dest)
                 moved.append(f.name)
@@ -359,8 +436,8 @@ def restore_run(q):
         for n in names:
             try:
                 src = inside(TRASH, n, "lesson.json")
-                dest = tb.RUNS / src.name
-                if dest.exists():
+                dest = home(tb.RUNS) / src.name
+                if os.path.lexists(dest):
                     raise Oops("a run with that name is already in Run history")
                 os.replace(src, dest)
                 restored.append(src.name)
@@ -374,18 +451,25 @@ def empty_trash(q):
     if q.get("confirm") is not True:
         raise Oops("Emptying the trash needs a yes first.")
     with lock:
-        gone, failed = 0, []
-        if TRASH.exists():
-            for d in list(TRASH.iterdir()):
+        gone, failed, kept = 0, [], []
+        root = home(TRASH)                             # a trash folder that is itself a link is refused (Iso V1)
+        if root.exists():
+            for d in list(root.iterdir()):
                 try:
-                    if d.is_symlink() or getattr(d, "is_junction", lambda: False)():
-                        d.unlink()                     # a link: remove only the link, never what it points at
-                    elif d.resolve().parent == TRASH.resolve():
-                        shutil.rmtree(d) if d.is_dir() else d.unlink()
+                    if is_link(d):
+                        remove_link(d)                 # a link: remove only the link, never what it points at
+                        gone += 1
+                        continue
+                    try:
+                        real = inside(TRASH, d.name, "lesson.json")
+                    except Oops:
+                        kept.append(d.name)            # not recognizably a run: left alone, and reported
+                        continue
+                    shutil.rmtree(real)                # Python 3.12 never follows links or junctions inside
                     gone += 1
                 except OSError as e:
                     failed.append(dict(run=d.name, why=str(e)))
-    return dict(deleted=gone, failed=failed)
+    return dict(deleted=gone, failed=failed, kept=kept)
 
 
 def open_folder(q):
@@ -397,6 +481,10 @@ def open_folder(q):
     if not isinstance(what, str) or what not in places:
         raise Oops("That isn't one of the classroom's folders.")
     p = places[what]
+    if what in ("runs", "data", "profiles", "trash"):
+        home(p)                                               # never open a folder that leads somewhere else
+    elif what == "profiles_file":
+        home(p.parent)
     if what == "profiles_file" and not p.exists():
         p = p.parent                                          # nothing saved yet: open the folder it will go in
     if what == "trash":

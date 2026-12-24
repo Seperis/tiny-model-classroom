@@ -26,9 +26,12 @@ class Sandbox(unittest.TestCase):
 
     def tearDown(self):
         tb.RUNS, c.TRASH = self.old[0], self.old[1]; c.job.clear(); c.job.update(self.old[2])
-        for p in sorted(self.tmp.rglob("*"), reverse=True):     # remove links as links, never following them
-            if p.is_symlink() or getattr(p, "is_junction", lambda: False)():
-                os.rmdir(p) if p.is_dir() else p.unlink()
+        for top, dirs, files in os.walk(self.tmp, topdown=True, followlinks=False):   # remove links as links, never following them
+            for n in dirs + files:
+                p = os.path.join(top, n)
+                if c.is_link(p):
+                    c.remove_link(p)                 # works for Windows junctions and Mac/Linux symlinks (Iso)
+            dirs[:] = [d for d in dirs if os.path.isdir(os.path.join(top, d))]
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def make_run(self, name, where=None):
@@ -80,6 +83,33 @@ class Containment(Sandbox):
         self.assertTrue(outside.exists())
         self.assertNotIn("sneaky", [r["run"] for r in c.state({})["runs"]])
 
+    def test_other_capitals_refused(self):                # Iso verification #3: names match exactly
+        self.make_run("exact-run")
+        for n in ("EXACT-RUN", "Exact-Run"):
+            with self.assertRaises(c.Oops, msg=n):
+                c.run_folder(n)
+
+    def test_linked_file_inside_a_run_refused(self):      # Iso V2: a real run with a link inside it
+        outside = self.tmp / "elsewhere"; outside.mkdir()
+        (outside / "secret.jsonl").write_text('{"marker":"outside-fixture"}\n', encoding="utf-8")
+        run = self.make_run("good-looking"); (run / "metrics.jsonl").unlink()
+        try:
+            (run / "metrics.jsonl").symlink_to(outside / "secret.jsonl")
+        except OSError:
+            self.skipTest("this computer doesn't allow file links without Developer Mode")
+        with self.assertRaises(c.Oops):
+            c.run_info({"run": "good-looking"})
+
+    def test_linked_runs_folder_refused(self):            # Iso V1: the runs folder itself leads elsewhere
+        real = self.tmp / "elsewhere-runs"; real.mkdir(); self.make_run("r9", where=real)
+        tb.RUNS.rmdir(); self._link(tb.RUNS, real)
+        for call in (lambda: c.run_folder("r9"), lambda: c.delete_runs({"runs": ["r9"]})):
+            with self.assertRaises(c.Oops):
+                call()
+        st_ = c.state({})
+        self.assertEqual(st_["runs"], []); self.assertTrue(st_["problems"])
+        self.assertTrue((real / "r9" / "lesson.json").exists())
+
     def test_link_to_another_run_refused(self):           # Iso #3: a second name for the same run
         self.make_run("real-run")
         self._link(tb.RUNS / "alias-run", tb.RUNS / "real-run")
@@ -124,8 +154,11 @@ class Trash(Sandbox):
         Containment._link(self, c.TRASH / "link-in-trash", outside)
         with self.assertRaises(c.Oops):
             c.empty_trash({})
+        (c.TRASH / "not-a-run.txt").write_text("keep me", encoding="utf-8")
         out = c.empty_trash({"confirm": True})
         self.assertEqual(out["deleted"], 2)
+        self.assertEqual(out["kept"], ["not-a-run.txt"])       # only recognizable runs are deleted (Iso V1)
+        (c.TRASH / "not-a-run.txt").unlink()
         self.assertTrue((outside / "lesson.json").exists(), "emptying the trash must not delete what a link points at")
         self.assertEqual(list(c.TRASH.iterdir()), [])
 
@@ -133,6 +166,25 @@ class Trash(Sandbox):
         self.make_run("twin"); c.delete_runs({"runs": ["twin"]}); self.make_run("twin")
         out = c.restore_run({"runs": ["twin"]})
         self.assertEqual(out["restored"], []); self.assertEqual(len(out["failed"]), 1)
+
+
+class LinkedTrash(Sandbox):
+    def test_trash_that_is_a_link_is_refused(self):       # Iso V1, reproduced: trash itself leads outside
+        outside = self.tmp / "outside"; outside.mkdir()
+        (outside / "fixture.txt").write_text("must survive", encoding="utf-8")
+        self.make_run("fixture-run", where=outside)
+        Containment._link(self, c.TRASH, outside)
+        self.make_run("r10")
+        for call in (lambda: c.empty_trash({"confirm": True}), lambda: c.delete_runs({"runs": ["r10"]}),
+                     lambda: c.trash_list({}), lambda: c.restore_run({"runs": ["fixture-run"]})):
+            try:
+                out = call()
+            except c.Oops:
+                continue
+            self.assertFalse(out and out.get("restored"), "restore must not take runs from a linked trash")
+        self.assertTrue((outside / "fixture.txt").exists(), "the marker outside must survive")
+        self.assertTrue((outside / "fixture-run" / "lesson.json").exists())
+        self.assertTrue((tb.RUNS / "r10").exists())
 
 
 class Stopping(Sandbox):

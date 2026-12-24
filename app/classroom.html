@@ -575,7 +575,9 @@ async function printRun(name){let r;try{r=await api('run',{run:name})}catch(e){a
   const keep={R,run};R=r;run=name;try{printReport()}finally{R=keep.R;run=keep.run}}
 function alertBox(m){$('#main').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
 // Every refresh starts fresh (2026-12-23): no lesson, no choices, Welcome page. A run that is still training keeps going and is offered on Welcome.
-const NEEDS_SERVER=5; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const NEEDS_SERVER=6; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+/* Iso V1 (2026-12-24): if one of the classroom's folders is a link to somewhere else, say so plainly. */
+const problemNotice=()=>{if(S.problems?.length&&!$('#problems'))document.body.insertAdjacentHTML('beforeend',`<div id="problems" class="stale" role="alert">${S.problems.map(esc).join('<br>')}</div>`)};
 const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};
 /* Closing the black window closes the class (2026-12-24). Browsers won't let a page close a tab it didn't open itself,
    so the page checks every 3 seconds whether the classroom is still there. Two misses in a row and the page says it's
@@ -585,7 +587,7 @@ let misses=0,closed=false;
 const closedPage=()=>{closed=true;try{window.close()}catch(e){}
   document.body.innerHTML=`<header class="topbar">Tiny Model Classroom</header><div class="wrap"><nav id="nav" aria-label="Lessons"></nav><main id="main" role="status"><h1>The Classroom Is Closed</h1><p>The black window was closed, so the classroom has stopped. Nothing is lost: your runs and profiles are saved in their folders.</p><p>You can close this tab now. To come back, double-click <b>Open Classroom.bat</b>. If this tab is still open, it will reload by itself when the classroom is ready.</p></main></div>`};
 setInterval(async()=>{try{await fetch('/api/ping',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(closed)location.reload();misses=0}catch(e){if(++misses===2&&!closed)closedPage()}},3000);
-api('state').then(s=>{S=s;nav();go(0);booted=true;staleNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
+api('state').then(s=>{S=s;nav();go(0);booted=true;staleNotice();problemNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
 /* Browser self-test (2026-12-24): only runs when the address ends in ?selftest. See tests/README_TESTS.md. */
 if(new URLSearchParams(location.search).has('selftest'))setTimeout(()=>{const x=document.createElement('script');x.src='/selftest.js';document.body.append(x)},800);
 </script>
