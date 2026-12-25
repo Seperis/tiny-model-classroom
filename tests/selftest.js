@@ -255,6 +255,11 @@
       check('A18 Continue on Talk to it: Complete, and What happened? opens', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
       check('A16/A18 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && visibleText().includes('What happened?'));
       check('Sidebar on a just-finished What happened?: every step is on (Jenn)', [...document.querySelectorAll('#nav [data-step]')].every(b => !b.disabled));
+      await click('#nav [data-history]', 1000);
+      const onlyWelcome = () => [...document.querySelectorAll('#nav [data-step]')].every(b => b.dataset.step === '0' ? !b.disabled : b.disabled);
+      check('…leaving it by Run history opens Run history, with Welcome on (not current) and every other step off', hist && !V && onlyWelcome()
+        && document.querySelector('#nav [data-history]').getAttribute('aria-current') === 'step' && !document.querySelector('#nav [data-step="0"]').hasAttribute('aria-current'));
+      enterView(trainId, await api('run', { run: trainId }), false); go(STEPS.indexOf('What happened?')); await wait(900);   // back to a just-finished What happened?, as Continue on Talk to it leaves it
       await side('Meet the data', 900);
       check('…and any earlier step goes to Welcome, with everything after it off', step === 0 && !V && off('Pick a lesson') && off('Meet the data') && off('Watch it learn'), `step=${STEPS[step]}`);
       await side('Welcome', 900);

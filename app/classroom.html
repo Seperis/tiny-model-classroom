@@ -135,7 +135,8 @@ function choose(p,keepRun){if(p.kind==='good'||p.kind==='broken')lessonKind=p.ki
   if(!keepRun){if(R?.live||(run&&run===S.running))S.running=run;clearInterval(timer);timer=null;run=null;R=null;view=0}}   /* a run still training is never forgotten (2026-12-24) */
 
 /* Start over (Review your choices) and Cancel (Watch it learn) do exactly the same thing, from one place (Jenn, 2026-12-24). */
-function startOver(){clearInterval(timer);timer=null;L=null;V=null;VB=false;brokeOff=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;go(0)}
+function clearVisit(){clearInterval(timer);timer=null;L=null;V=null;VB=false;brokeOff=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;step=0}
+function startOver(){clearVisit();go(0)}
 
 /* ---- Lessons and their statuses (2026-12-24; every rule is in tests/STATUS_MATRIX.md) ---- */
 /* useLesson: take the classroom's copy of the current lesson and rebuild the page's choices from it. A finished
@@ -169,7 +170,7 @@ function enterView(name,data,bar){if(name!==run){clearInterval(timer);timer=null
 let navN=0,navQ=Promise.resolve();
 function goTo(t,how){const me=++navN;navQ=navQ.then(()=>move(t,how,()=>me!==navN)).catch(e=>alertBox(e.message));return navQ}
 async function move(t,how,stale){const H=t==='history',cont=how==='continue';
-  if(!H&&justFinished()&&t<step){startOver();return}   /* Jenn: from a just-finished lesson's What happened?, any earlier step means Welcome */
+  if(justFinished()&&(H||t<step)){clearVisit();if(!H){go(0);return}}   /* Jenn: leaving a just-finished lesson's What happened? (any earlier step, or Run history) ends the visit; earlier steps land on Welcome */
   const base=L?(L.status==='Paused'?L.paused_from:L.status):null;
   if(!H&&base==='Started'&&t>PG('Choose a size')&&t<=PG('Make a guess')&&!(cont&&!V&&step===PG('Choose a size')))return;   /* B1: only Continue on Choose a size opens these */
   if(V&&(H||t<WATCH)){V=null;VB=false;brokeOff=null;useLesson(L)}   /* G3: going back before Watch it learn puts your lesson back */
@@ -193,8 +194,9 @@ async function move(t,how,stale){const H=t==='history',cont=how==='continue';
 /* Jenn's rule (MANUAL_TESTS 3, found again in her fresh-download test, 2026-12-24 19:55): steps you haven't reached are greyed
    out and can't be clicked. "Reached" is the lesson's last page reached, which the classroom keeps (STATUS_MATRIX E5). */
 const NOT_YET='You haven\u2019t reached this page yet';
-/* A lesson you've just finished (Jenn, 2026-12-24 20:01): on What happened? every step is on, and choosing any earlier one
-   (sidebar or Back) ends the visit and starts fresh at Welcome, with everything after it off again. */
+/* A lesson you've just finished (Jenn, 2026-12-24 20:01, 20:11): on What happened? every step is on. Leaving it ends the visit:
+   any earlier step (sidebar or Back) starts fresh at Welcome; Run history opens Run history. Either way, every step after
+   Welcome is off again. */
 const justFinished=()=>!!V&&!VB&&!L&&!hist&&step===PG('What happened?');
 function navLock(i){const s=L?(L.status==='Paused'?L.paused_from:L.status):null;   /* the lesson's own status, even while a past run is open (Iso R3-1: that used to open Choose the settings while Started) */
   if(i===0||justFinished())return'';

@@ -124,7 +124,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | G4 | with no current lesson, the bar offers **Back to Run history** instead | B |
 | G5 | Continue on a past run's pages only moves between pages; no status changes | B |
 | G6 | of two Opens clicked quickly, the newer one wins, whichever answer arrives first (Iso R2-4) | B |
-| G7 | on What happened? right after finishing a lesson (A16, A18), every sidebar step is on; choosing any earlier step, from the sidebar or with Back, goes to Welcome, with every step after it off again (Jenn, 20:01) | B |
+| G7 | on What happened? right after finishing a lesson (A16, A18), every sidebar step is on. Leaving it ends the visit: any earlier step (sidebar or Back) goes to Welcome; Run history opens Run history, with Welcome on but not current. Either way, every step after Welcome is off again (Jenn, 20:01 and 20:11) | B |
 
 ## S. The sidebar (Jenn's rule, MANUAL_TESTS 3; found again in her fresh-download test, 19:55)
 
