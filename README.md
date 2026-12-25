@@ -56,17 +56,22 @@ That's it. You don't need to write any code, build any packages, type a list of 
 
 **Coming soon**
 - Just Watch (auto mode) workflow: create a First Look model with one click
-- Broken on Purpose workflow and lessons: get familiar with common types of failure
-- Additional Create a Model lessons:
-  - Intermediate lessons: *Bigger Brain* and *Longer Practice*
-  - Advanced lesson: *Bigger Brain, Hard Book*
+- Broken on Purpose workflow and lessons: get familiar with common types of failure in pretraining
+- Create a Model workflow
+  - Add Intermediate lessons: *Bigger Brain* and *Longer Practice*
+  - Add Advanced lesson: *Bigger Brain, Hard Book*
 
 **Currently planned**
-- Additional Beginner, Intermediate, Advanced, and Broken on Purpose lessons
-- Additional Just Watch (auto mode) model training profiles
+- Create a Model workflow
+	-  Additional Beginner, Intermediate, and Advanced lessons
+- Broken on Purpose workflow
+  	- Additional Beginner lessons
+  	- Add Intermediate lessons
+- Just Watch (auto mode) workflow
+	- Add more model training profiles
 - Additional training datasets
 - Additional model training profiles
-- Increase in size of models (maximum number of parameters)
+- Increase the maximum size of models (number of parameters) 
 - Support for Just Watch (auto mode) user-created model training profiles
 - Support for user-provided/user-created model training datasets
 - Support for custom training settings (hyperparameter values)
