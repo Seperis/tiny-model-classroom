@@ -125,7 +125,7 @@ That's it. You don't need to write any code, build any packages, type a list of 
 	- Double-click Setup.bat. Setup usually takes 10–20 minutes and will tell you when it's finished.
 	- If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
 	- Once setup completes successfully, double-click Open Classroom.bat.
-
+	
 ## Usage
 **Starting and stopping**
 - Double-click `Open Classroom.bat`. Two things will open.
@@ -148,6 +148,15 @@ That's it. You don't need to write any code, build any packages, type a list of 
 
 **Testing**
 - With the classroom open, double-click `tests\Run Tests.bat` to run the automated tests. They take several minutes and open a test page in your browser. **Keep that tab in front until they finish:** browsers slow down tabs you aren't looking at, and the tests will crawl. Runs named `TEST:` in your Run history come from the tests, and you can delete them. See [tests/README_TESTS.md](tests/README_TESTS.md) for what they check.
+
+**Uninstalling**
+- Close the classroom first (close its terminal window).
+- Want to keep anything? Copy the `runs` folder (your trained models) and the `profiles` folder (your saved training profiles) somewhere else first.
+- Delete the classroom's folder (for example, `C:\TinyModelClassroom`). Everything the classroom made lives inside it: its own copy of Python and PyTorch, the datasets, your runs, your profiles, and the trash.
+- Optional, to free more space: two downloads were cached outside that folder, so the next install would be faster. You can delete them too:
+	- the Hugging Face download cache, where the stories came from: `C:\Users\<your-username>\.cache\huggingface`
+	- pip's download cache, which can hold a copy of PyTorch (a few GB): `C:\Users\<your-username>\AppData\Local\pip\Cache`
+- Python itself was installed separately. If nothing else on your computer uses it, uninstall it from **Settings → Apps → Installed apps → Python 3.12**.
   
 ## Found a bug?
 Please tell me! [Open an issue](https://github.com/Seperis/tiny-model-classroom/issues) and include:
