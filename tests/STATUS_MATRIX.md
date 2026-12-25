@@ -124,6 +124,14 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | G4 | with no current lesson, the bar offers **Back to Run history** instead | B |
 | G5 | Continue on a past run's pages only moves between pages; no status changes | B |
 | G6 | of two Opens clicked quickly, the newer one wins, whichever answer arrives first (Iso R2-4) | B |
+| G7 | on What happened? right after finishing a lesson (A16, A18), every sidebar step is on; choosing any earlier step, from the sidebar or with Back, goes to Welcome, with every step after it off again (Jenn, 20:01) | B |
+
+## S. The sidebar (Jenn's rule, MANUAL_TESTS 3; found again in her fresh-download test, 19:55)
+
+| ID | Expected | Check |
+|---|---|---|
+| S1 | steps you haven't reached are off: a lesson's pages open only up to the last page reached (E5), not the whole stretch its status allows | B |
+| S2 | the page you're on and every page you've reached are on | B |
 
 ## H. Wording (approved by Jenn, 2026-12-24 14:25)
 
@@ -171,6 +179,7 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 
 | Where | Draft |
 |---|---|
+| Sidebar tooltip, a step you haven't reached yet (S1) | You haven't reached this page yet |
 | Stop pressed after training has already finished (B21) | Training had already finished, so there was nothing to stop. |
 | Stop pressed for a run that had already ended (an old tab) | That run had already stopped, so there was nothing to stop. |
 | Spoken after a real Stop (was "Training cancelled…") | Training canceled. You're back at the Welcome page. |

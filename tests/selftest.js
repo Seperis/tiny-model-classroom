@@ -168,6 +168,8 @@
       else { await side('Pick a lesson'); await card('storyteller'); }
       check('A1 a lesson name starts the lesson on Meet the data', isNow('Started', 'Meet the data') && L.lesson.name === 'TEST: Storyteller', L?.status);
       check('B1 Choose the settings is off in the sidebar while Started', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose the settings')}"]`).disabled);
+      const off = name => document.querySelector(`#nav [data-step="${STEPS.indexOf(name)}"]`)?.disabled === true;
+      check('Sidebar: pages not reached yet are off (Split the data, Choose a size); the page you\'re on is on', off('Split the data') && off('Choose a size') && !off('Meet the data'));
       await click('#main [data-go="-1"]');
       check('B3 Back to Pick a lesson keeps it Started', isNow('Started', 'Pick a lesson'), L?.status);
       check('Pick a lesson says how to get back to it', !!document.getElementById('goback'));
@@ -193,6 +195,7 @@
       check('A9 opening it goes back to the last page you reached, Started again', isNow('Started', 'Meet the data') && !L.paused_from, L?.status);
       for (let i = 0; i < 4; i++) await cont();
       check('A2 Continue on Choose a size makes it In Progress', isNow('In Progress', 'Choose the settings'), L?.status);
+      check('Sidebar: every page reached is on, the next ones (Review your choices, Make a guess) are off', !off('Split the data') && !off('Choose a size') && off('Review your choices') && off('Make a guess'));
       await side('Welcome');
       check('A6 Welcome pauses an In Progress lesson', L.status === 'Paused' && L.paused_from === 'In Progress' && !!document.getElementById('goback'));
       await click('#goback', 1000);
@@ -240,6 +243,7 @@
       await until(() => document.getElementById('wgo') && !document.getElementById('wgo').disabled);
       await click('#wgo', 1500);
       check('A12 Continue on Watch it learn: Wrapping Up', isNow('Wrapping Up', 'Watch it grow up'), L?.status);
+      check('Sidebar: Talk to it is off until you reach it; the lesson\'s earlier pages are on', off('Talk to it') && !off('Make a guess') && !off('Meet the data'));
       await side('Welcome', 900);
       check('A17 leaving Watch it grow up: Not Complete', L.status === 'Not Complete', L?.status);
       await side('Choose the settings', 900);
@@ -250,6 +254,9 @@
       await cont(); await until(() => step === STEPS.indexOf('Talk to it')); await wait(800); await cont(); await wait(800);
       check('A18 Continue on Talk to it: Complete, and What happened? opens', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
       check('A16/A18 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && visibleText().includes('What happened?'));
+      check('Sidebar on a just-finished What happened?: every step is on (Jenn)', [...document.querySelectorAll('#nav [data-step]')].every(b => !b.disabled));
+      await side('Meet the data', 900);
+      check('…and any earlier step goes to Welcome, with everything after it off', step === 0 && !V && off('Pick a lesson') && off('Meet the data') && off('Watch it learn'), `step=${STEPS[step]}`);
       await side('Welcome', 900);
       check('D4 nothing is frozen once it\'s Complete', !document.getElementById('busy') && !document.getElementById('going'));
       await click('#nav [data-history]', 1000);

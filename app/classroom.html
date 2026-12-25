@@ -169,6 +169,7 @@ function enterView(name,data,bar){if(name!==run){clearInterval(timer);timer=null
 let navN=0,navQ=Promise.resolve();
 function goTo(t,how){const me=++navN;navQ=navQ.then(()=>move(t,how,()=>me!==navN)).catch(e=>alertBox(e.message));return navQ}
 async function move(t,how,stale){const H=t==='history',cont=how==='continue';
+  if(!H&&justFinished()&&t<step){startOver();return}   /* Jenn: from a just-finished lesson's What happened?, any earlier step means Welcome */
   const base=L?(L.status==='Paused'?L.paused_from:L.status):null;
   if(!H&&base==='Started'&&t>PG('Choose a size')&&t<=PG('Make a guess')&&!(cont&&!V&&step===PG('Choose a size')))return;   /* B1: only Continue on Choose a size opens these */
   if(V&&(H||t<WATCH)){V=null;VB=false;brokeOff=null;useLesson(L)}   /* G3: going back before Watch it learn puts your lesson back */
@@ -189,19 +190,25 @@ async function move(t,how,stale){const H=t==='history',cont=how==='continue';
   if(H){let s;try{s=await api('state')}catch(e){}if(stale())return;if(s)S=s;hist=true;nav();runHistory();scrollTo(0,0);focusHeading();return}   /* fresh list: a lesson picked a moment ago is on it */
   if(t>=WATCH&&run&&!R&&!(L&&L.status==='In Training')){let r;try{r=await api('run',{run})}catch(e){}if(stale())return;if(r&&!R)R=r}
   go(t)}
+/* Jenn's rule (MANUAL_TESTS 3, found again in her fresh-download test, 2026-12-24 19:55): steps you haven't reached are greyed
+   out and can't be clicked. "Reached" is the lesson's last page reached, which the classroom keeps (STATUS_MATRIX E5). */
+const NOT_YET='You haven\u2019t reached this page yet';
+/* A lesson you've just finished (Jenn, 2026-12-24 20:01): on What happened? every step is on, and choosing any earlier one
+   (sidebar or Back) ends the visit and starts fresh at Welcome, with everything after it off again. */
+const justFinished=()=>!!V&&!VB&&!L&&!hist&&step===PG('What happened?');
 function navLock(i){const s=L?(L.status==='Paused'?L.paused_from:L.status):null;   /* the lesson's own status, even while a past run is open (Iso R3-1: that used to open Choose the settings while Started) */
-  if(i===0)return'';
+  if(i===0||justFinished())return'';
   if(i===PG('Pick a lesson'))return door||L||V?'':'Choose Create a Model on the Welcome page first';
-  if(i<WATCH)return!L?'Pick a lesson first':i>=PG('Choose the settings')&&s==='Started'?'Continue from Choose a size first':'';   /* B1 */
+  if(i<WATCH)return!L?'Pick a lesson first':i>=PG('Choose the settings')&&s==='Started'?'Continue from Choose a size first':i>(L.page||0)?NOT_YET:'';   /* B1; and only pages you've reached (Jenn, MANUAL_TESTS 3) */
   if(i===WATCH)return run?'':'Start training first';
   if(V)return i===WATCH+1||R?.summary?'':'Opens when training finishes';
   if(s==='In Training')return L.summary?'Press Continue on Watch it learn first':'Opens when training finishes';
-  if(FROZEN.includes(s))return i<PG('What happened?')?'':'Press Continue on Talk to it first';
+  if(FROZEN.includes(s))return i===PG('What happened?')?'Press Continue on Talk to it first':i>(L.page||0)?NOT_YET:'';
   return'Start training first'}
 /* A past run opened from Run history says so, and leads back (G1, G4). */
 function viewBar(){if(!V||!VB||hist||step<WATCH||!R)return;const l=R.lesson||{},w=l.started||l.created;
   $('#main h1')?.insertAdjacentHTML('afterend',`<p class="aside" id="viewbar">You&rsquo;re looking at a past run: <b>${esc(l.name||V)}</b>${w?`, started ${new Date(w*1000).toLocaleString()}`:''}. <button class="link" id="viewback">${L?'Back to your lesson':'Back to Run history'}</button></p>`);
-  $('#viewback').onclick=()=>{if(!L)return goTo('history');V=null;VB=false;useLesson(L);goTo(L.page)}}   /* G2: the page you left */
+  $('#viewback').onclick=()=>{if(!L)return goTo('history');V=null;VB=false;useLesson(L);goTo(L.page)}}   /* G2: the last page you reached */
 /* Picking a lesson (Jenn, 2026-12-24): with a lesson going (Started, In Progress or Paused), any lesson name asks first,
    the same lesson included. "Yes" cancels it and starts the new one (A4, A8, A11); "Keep my lesson" changes nothing (B14). */
 function pickLesson(p){const start=async cancel=>{try{await saving;const r=await api('lesson_new',{profile:p.id,cancel,test:TESTING||undefined});V=null;VB=false;brokeOff=null;useLesson(r.lesson);go(PG('Meet the data'))}catch(e){resync(e.message)}};
