@@ -8,6 +8,8 @@ Learn the basics of pretraining a Large Language Model (LLM), the vocabulary nee
   <a href="docs/images/model-what-you-see.png"><img src="docs/images/model-what-you-see.png" width="32%" alt="What You'll See While It Learns: a numbered picture of the training page, with an explanation for each number"></a>
 </p>
 
+Please note: this is a public barely-beta release. I'm releasing it now in the hope that a least a few people will be willing to try it and report any bugs they find. 
+
 ## About
 You are my target audience if you:
 - have never taken Machine Learning and/or didn't even know Machine Learning was a thing (it happens)
