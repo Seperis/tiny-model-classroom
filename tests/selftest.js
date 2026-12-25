@@ -92,7 +92,9 @@
       check(`${l.name} has a finished test run${SINCE ? ' from this test session' : ''}`, r ? r.lesson.started >= SINCE : (SINCE ? false : null),
         r ? 'started ' + new Date(r.lesson.started * 1000).toLocaleString() : 'none'); }
     for (const k of Object.keys(latest)) {
-      const name = latest[k].run; await openRun(name); await wait(2500);
+      const name = latest[k].run; await openRun(name); await wait(1500);
+      check(k.replace('TEST: ', '') + ': opening a finished run lands on What happened? (G8)', step === STEPS.indexOf('What happened?'), STEPS[step]);
+      go(WATCH); await wait(2500);                                                     // then its Watch it learn, to compare with the server
       const B = await api('run', { run: name }), ev = B.records.filter(x => x.type === 'eval' && typeof x.val_loss === 'number'), sm = B.records.filter(x => x.type === 'sample');
       const z = ev.at(-1), stp = B.records.filter(x => x.type === 'step').at(-1), now = B.summary ? (B.lesson.set.steps ?? S.recipe.steps) : Math.max(stp?.step || 0, z?.step || 0),   /* a finished run did every step: worked out on its own, not copied from the page (Iso #18) */ max = B.lesson.set.steps ?? S.recipe.steps, s3 = sm.at(-3) || sm.at(-1);
       const L = k.replace('TEST: ', '') + ': ';
@@ -268,10 +270,13 @@
       check('F2 a finished lesson says Finished', document.querySelector(`#main [data-run="${trainId}"]`)?.closest('tr')?.textContent.includes('Finished'));
       await click(`#main [data-run="${trainId}"]`, 2500);
       check('G4 a past run with no lesson going: the bar offers Back to Run history', /past run/.test($('#viewbar')?.textContent || '') && $('#viewback')?.textContent === 'Back to Run history', $('#viewbar')?.textContent);
+      check('G8 a Complete run opens on What happened?, with every step on (Jenn, 20:47)', step === STEPS.indexOf('What happened?') && [...document.querySelectorAll('#nav [data-step]')].every(b => !b.disabled), STEPS[step]);
+      await side('Welcome', 900);                                                     // leaving it: a fresh start at Welcome (G7)
       door = true; nav(); await side('Pick a lesson'); await card('storyteller'); await cont(); id = L.id;
       await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500);
       check('G1 a past run opens without touching your lesson', V === trainId && L?.id === id && L.status === 'Paused' && $('#viewback')?.textContent === 'Back to your lesson');
       check('B1/G3 with a past run open, Choose the settings stays off while your lesson is Started (Iso R3-1)', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose the settings')}"]`).disabled);
+      await side('Watch it learn', 1500);
       await cont(); await wait(500);
       check('G5 Continue on a past run only moves between pages', step === WATCH + 1 && L?.status === 'Paused' && (await srv(trainId)).status === 'Complete');
       await click('#viewback', 1200);

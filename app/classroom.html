@@ -194,10 +194,11 @@ async function move(t,how,stale){const H=t==='history',cont=how==='continue';
 /* Jenn's rule (MANUAL_TESTS 3, found again in her fresh-download test, 2026-12-24 19:55): steps you haven't reached are greyed
    out and can't be clicked. "Reached" is the lesson's last page reached, which the classroom keeps (STATUS_MATRIX E5). */
 const NOT_YET='You haven\u2019t reached this page yet';
-/* A lesson you've just finished (Jenn, 2026-12-24 20:01, 20:11): on What happened? every step is on. Leaving it ends the visit:
-   any earlier step (sidebar or Back) starts fresh at Welcome; Run history opens Run history. Either way, every step after
-   Welcome is off again. */
-const justFinished=()=>!!V&&!VB&&!L&&!hist&&step===PG('What happened?');
+/* A finished run's What happened? (Jenn, 2026-12-24 20:01, 20:11, 20:47): right after finishing a lesson, or opening a
+   Complete run from Run history, every step is on. With no lesson going, leaving it ends the visit: any earlier step
+   (sidebar or Back) starts fresh at Welcome; Run history opens Run history. Either way, every step after Welcome is off again.
+   With a lesson going, the past-run rules (G2, G3) lead back to it instead. */
+const justFinished=()=>!!V&&!L&&!hist&&step===PG('What happened?')&&!!R?.summary;
 function navLock(i){const s=L?(L.status==='Paused'?L.paused_from:L.status):null;   /* the lesson's own status, even while a past run is open (Iso R3-1: that used to open Choose the settings while Started) */
   if(i===0||justFinished())return'';
   if(i===PG('Pick a lesson'))return door||L||V?'':'Choose Create a Model on the Welcome page first';
@@ -720,7 +721,7 @@ function runHistory(){
 async function openRun(name){if(L&&name===L.id)return goTo(L.page);   /* F3: your own lesson: back to the last page you reached */
   const g=gen,me=++navN;let r;try{r=await api('run',{run:name})}catch(e){if(g===gen&&me===navN)alertBox(e.message);return}
   if(g!==gen||me!==navN)return;   /* Iso V4, R2-4: moved on, or opened another run, while it loaded? the newest click wins */
-  enterView(name,r,true);go(WATCH)}
+  enterView(name,r,true);go(r.summary?PG('What happened?'):WATCH)}   /* a Complete run opens on its last step (Jenn, 20:47); one that didn't finish, on Watch it learn */
 /* Print from Run history (2026-12-24): borrows the run just long enough to build its report, then puts back whatever you had open. */
 async function printRun(name){let r;try{r=await api('run',{run:name})}catch(e){alertBox(e.message);return}
   const keep={R,run};R=r;run=name;try{printReport()}finally{R=keep.R;run=keep.run}}

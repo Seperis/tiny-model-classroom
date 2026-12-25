@@ -118,20 +118,65 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 
 | ID | Expected | Check |
 |---|---|---|
-| G1 | a past run opens on Watch it learn with a bar saying it's a past run; the current lesson isn't touched | B |
+| G1 | a past run opens with a bar saying it's a past run; the current lesson isn't touched. A Complete run opens on What happened? (G8); one that trained but didn't finish opens on Watch it learn | B |
 | G2 | the bar's **Back to your lesson** goes to the last page you reached, with A9/A10 for a Paused lesson | B |
 | G3 | going to any page before Watch it learn from a past run puts the current lesson back; while a past run is open, the sidebar still follows the current lesson's status (Iso R3-1: it used to open Choose the settings while Started) | B |
 | G4 | with no current lesson, the bar offers **Back to Run history** instead | B |
 | G5 | Continue on a past run's pages only moves between pages; no status changes | B |
 | G6 | of two Opens clicked quickly, the newer one wins, whichever answer arrives first (Iso R2-4) | B |
 | G7 | on What happened? right after finishing a lesson (A16, A18), every sidebar step is on. Leaving it ends the visit: any earlier step (sidebar or Back) goes to Welcome; Run history opens Run history, with Welcome on but not current. Either way, every step after Welcome is off again (Jenn, 20:01 and 20:11) | B |
+| G8 | Open on a Complete run in Run history lands on its What happened?, with every step on; leaving it follows G7 (no lesson going) or G2/G3 (a lesson going) (Jenn, 20:47) | B |
 
-## S. The sidebar (Jenn's rule, MANUAL_TESTS 3; found again in her fresh-download test, 19:55)
+## S. The sidebar (Jenn's rules, 2026-12-24 20:31, from her fresh-download test)
+
+Jenn's rules, as she wrote them ("white" = on, "greyed out" = off, "bold" = the page you're on):
+
+```
+- Starting new run,
+	- when user is on first workflow item Welcome
+		- workflow item Welcome is bold and white
+		- no previous workflow items
+		- all future workflow items are greyed out
+	- when user reaches workflow item Pick a lesson
+		- workflow item Pick a lesson is bold and white
+		- previous workflow item Welcome is white
+		- all future workflow items are greyed out
+	- when user reaches workflow item Meet the data
+		- workflow item Meet the data is bold and white
+		- previous workflow items Welcome and Pick a lesson are white
+		- all future workflow items are greyed out
+	- when user reaches workflow items $current_item
+		- workflow item $current_item is bold and white
+		- previous workflow items $previous_items are white
+		- future workflow items $future_items are greyed out
+	- when user reaches last workflow item What happened?
+		- workflow item What happened? is bold and white
+		- previous workflow items Welcome, Pick a lesson, Meet the data, Split the data, See like a model, Choose a size, Choose the settings, Review your choices, What you'll see, Make a guess, Watch it learn, Watch it grow up, and Talk to it are white
+		- no future workflow items
+
+- After completing run:
+	- when user leaves What happened?
+		- by clicking ANY PREVIOUS WORKFLOW ITEM
+			- user is sent to first workflow item, Welcome
+				- when user is on first workflow item Welcome
+					- workflow item Welcome is bold and white
+					- no previous workflow items
+					- all future workflow items are greyed out
+		- by clicking Run history
+			- user is taken to Run history
+				- when user is on Run history
+					- Run history is bold and white
+			- first workflow item Welcome is NOT bold but IS white
+			- all other workflow items are greyed out
+```
+
+And (Jenn, 20:32): **going back to an earlier page doesn't make the pages you left future pages; it only makes the page you're on current (bold).** "Future" means not reached yet: every page you've reached stays white. (Jenn, 20:47) **Open on a Complete run in Run history** lands on its What happened?, as the last rule block describes (G8).
 
 | ID | Expected | Check |
 |---|---|---|
 | S1 | steps you haven't reached are off: a lesson's pages open only up to the last page reached (E5), not the whole stretch its status allows | B |
-| S2 | the page you're on and every page you've reached are on | B |
+| S2 | the page you're on and every page you've reached are on, including after going back to an earlier page | B |
+| S3 | What happened? of a finished run (just finished, or opened from Run history): every step on; leaving it as in G7 | B |
 
 ## H. Wording (approved by Jenn, 2026-12-24 14:25)
 
