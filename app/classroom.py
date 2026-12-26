@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 8   # 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 11  # 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -196,6 +196,7 @@ PAGE_CHANGES = {STARTED: {IN_PROGRESS, PAUSED}, IN_PROGRESS: {PAUSED, CANCELED},
                 IN_TRAINING: {WRAPPING_UP}, WRAPPING_UP: {COMPLETE, NOT_COMPLETE}, NOT_COMPLETE: {COMPLETE}}
 STATUSES = set(PAGE_CHANGES) | FINISHED
 CHOICES_OPEN = {STARTED, IN_PROGRESS}                 # the Point of No Return: no choice changes from In Training on
+AUTO_MODES = {"watch": "Just Watch", "quick": "Quick Start"}   # lessons that make every choice for you (2026-12-25)
 NEW_LESSON_CANCELS = {STARTED, IN_PROGRESS, PAUSED}   # picking a lesson cancels these (after the page asks); nothing else
 FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 12         # Meet the data, Watch it learn, Talk to it: the page's own numbering
 SIZE_PAGE, GUESS_PAGE = 5, 9                          # Choose a size, Make a guess
@@ -337,6 +338,14 @@ def lesson_new(q):
     is canceled, so a broken saved profile or a failed write never costs you the lesson you had."""
     p = profile_by_id(q.get("profile"))
     L = from_profile(p)
+    mode = q.get("mode")                               # 2026-12-25. watch: Just Watch, every page with every choice made for you.
+    if mode is not None:                               # quick: Quick Start, one click straight to training. Neither asks for a guess.
+        if not isinstance(mode, str) or mode not in AUTO_MODES:   # a list or a dict would otherwise crash the lookup
+            raise Oops("That mode isn't one the classroom knows.")
+        if not L["locked"]:
+            raise Oops(f"{AUTO_MODES[mode]} only works with a lesson whose settings are fixed.")
+        L["auto"] = mode
+        L["name"] = (f"{AUTO_MODES[mode]}: " + L["name"])[:60]   # Jenn: Run history says how the run was made, e.g. "Just Watch: First Look"
     if q.get("test") is True:                          # made by the browser self-test: named like the test suite's runs
         L["name"] = ("TEST: " + L["name"])[:60]
     size, data, sets = check_settings(dict(size=p.get("size"), data=p.get("data"), set=p.get("set")))   # a saved profile is a file anyone can edit
@@ -370,6 +379,22 @@ def _mine(q):
     if f is None or q.get("lesson") != f.name:
         raise Oops("That lesson isn't your current lesson any more. Refresh the page to catch up.")
     return f, st
+
+
+def lesson_start_clean(q):
+    """Start clean (Jenn, 2026-12-25), from the Welcome Back page: the classroom reopens with a lesson left unfinished, and
+    the learner ends it instead of continuing. Before training (Started, In Progress, Paused), or once its model has
+    finished training (a summary exists). Never while a model is training: that's Stop. The lesson is Canceled and kept
+    in Run history, with its trained model if it has one."""
+    with lock:
+        f, st = _mine(q)
+        trained = st["status"] in (IN_TRAINING, WRAPPING_UP, NOT_COMPLETE) and leaf(f, "summary.json") is not None
+        if (running() or "").lower() == f.name.lower():
+            raise Oops("Its model is still training. Stop it on Watch it learn first.")
+        if st["status"] not in NEW_LESSON_CANCELS and not trained:
+            raise Oops("That lesson can't be started clean.")
+        st = write_status(f, dict(st, status=CANCELED, reason="start_clean"))
+    return dict(lesson=lesson_view(f, st))
 
 
 def lesson_save(q):
@@ -444,7 +469,7 @@ def start_lesson(q):
         if running():
             raise Oops("A model is already training. Let it finish, or stop it first.")
         L = _choices(read_in(f, "lesson.json"), q)
-        if not L.get("guess"):
+        if not L.get("guess") and not L.get("auto"):  # Just Watch and Quick Start make no decisions, the guess included
             raise Oops("Pick a guess first.")
         L["started"] = time.time()
         write_atomic(f / "lesson.json", json.dumps(L))
@@ -850,7 +875,7 @@ def selftest_save(q):
 API = dict(ping=ping, open_folder=open_folder, run_size=run_size, delete_runs=delete_runs, trash_list=trash_list,
            restore_run=restore_run, empty_trash=empty_trash, selftest_save=selftest_save, state=state, peek=peek,
            tokenize=tokenize, start=start, stop=stop, run=run_info, talk=talk, guesses=guesses, save_profile=save_profile,
-           lesson_new=lesson_new, lesson_save=lesson_save)
+           lesson_new=lesson_new, lesson_save=lesson_save, lesson_start_clean=lesson_start_clean)
 MAX_BODY = 100_000
 
 

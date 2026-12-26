@@ -722,6 +722,68 @@ class LessonStatuses(Sandbox):
         self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise"))))
         self.assertIsNone(c.running())
 
+    # Just Watch (2026-12-25): the same steps as any lesson, but no guess, and only for a lesson whose settings are fixed
+    def test_JW1_just_watch_trains_without_a_guess(self):
+        L = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]
+        L = self.save(self.save(self.save(L, page=5), to="In Progress", action="continue"), page=9)
+        L = c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]
+        self.assertEqual((L["status"], L["page"], L["lesson"]["guess"]), ("In Training", 10, ""))
+        self.assertEqual(L["lesson"]["name"], "Just Watch: First Look")
+
+    def test_JW1b_test_runs_still_start_with_TEST(self):                # Delete all test runs looks for "TEST: " first
+        L = c.lesson_new(dict(profile="first-look", mode="watch", test=True))["lesson"]
+        self.assertEqual(L["lesson"]["name"], "TEST: Just Watch: First Look")
+
+    def test_JW1c_quick_start_is_named_and_needs_no_guess(self):
+        L = c.lesson_new(dict(profile="first-look", mode="quick"))["lesson"]
+        self.assertEqual((L["lesson"]["name"], L["lesson"]["auto"]), ("Quick Start: First Look", "quick"))
+        L = self.save(self.save(self.save(L, page=5), to="In Progress", action="continue"), page=9)
+        self.assertEqual(c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]["status"], "In Training")
+
+    def test_JW1d_unknown_modes_refused(self):
+        for m in ("auto", True, "Watch", "", ["watch"], {"watch": 1}):
+            self.refused(lambda: c.lesson_new(dict(profile="first-look", mode=m)))
+        self.assertIsNone(self.current())
+
+    def test_JW2_other_lessons_still_need_a_guess(self):
+        L = self.save(self.in_progress("first-look"), page=9)
+        self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess=""))))
+        self.assertIsNone(c.running())
+
+    def test_JW3_just_watch_only_with_fixed_settings(self):
+        self.refused(lambda: c.lesson_new(dict(profile="storyteller", mode="watch")))
+        self.assertIsNone(self.current())
+
+    def test_JW4_just_watch_still_needs_make_a_guess(self):             # no shortcut past the status rules
+        L = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]
+        self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess=""))))
+        self.assertIsNone(c.running())
+
+    # Start clean (2026-12-25), from Welcome Back: before training, or once the model has finished; never while it trains
+    def test_SC1_start_clean_cancels_a_lesson_before_training(self):
+        for make in (lambda: self.new(), lambda: self.in_progress(), lambda: self.save(self.new(), to="Paused")):
+            self.clear(); L = make()
+            got = c.lesson_start_clean(dict(lesson=L["id"]))["lesson"]
+            self.assertEqual((got["status"], self.status(L)["reason"]), ("Canceled", "start_clean"))
+            self.assertIsNone(self.current())
+
+    def test_SC2_start_clean_refused_once_training_has_started(self):
+        L = self.training()
+        self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
+        self.assertEqual(self.status(L)["status"], "In Training")
+
+    def test_SC2b_start_clean_ends_a_trained_lesson_and_keeps_its_model(self):   # Wrapping Up, and In Training once finished
+        for make in (self.wrapping, lambda: (lambda L: (self.finish(L), L)[1])(self.training())):
+            self.clear(); L = make(); f = c.run_folder(L["id"])
+            self.assertEqual(c.lesson_start_clean(dict(lesson=L["id"]))["lesson"]["status"], "Canceled")
+            self.assertTrue((f / "summary.json").exists())
+            self.assertIsNone(self.current())
+
+    def test_SC3_start_clean_needs_the_current_lesson(self):
+        L = self.new()
+        self.refused(lambda: c.lesson_start_clean(dict(lesson="class-not-mine")))
+        self.assertEqual(self.status(L)["status"], "Started")
+
     def test_R3_2_B13_first_look_cannot_switch_to_an_unlocked_profile(self):
         L = self.new("first-look")                                          # my-mine: saved by you, same dataset, unlocked
         self.refused(lambda: self.save(L, choices=self.choices(L, profile="my-mine", size="small", set={})))
