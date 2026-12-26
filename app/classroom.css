@@ -39,7 +39,7 @@
    DISCLOSURE STANDARD. Never overclaim; say what is saved and where; nothing runs or changes
      out of sight (a run still training is shown on Welcome).
    PARKED FOR THE FUTURE VERSION (see classroom.future-own-number.html):
-     the Just Watch (auto mode) and Broken on Purpose doors: shown on Welcome but disabled (DOORS_ON);
+     the Broken on Purpose door: shown on Welcome but disabled (DOORS_ON; Just Watch switched on 2026-12-25);
      the bottom-row lessons Bigger Brain, Longer Practice, and Bigger Brain, Hard Book: shown but disabled (LESSONS_OFF);
      typing your own numbers ("My own number"); info boxes (.info) until generalized;
      the "standard is X" note on settings.
@@ -96,15 +96,24 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t-body)/var(--lh)
 --bar-text:1.375rem;--hero-size:calc(var(--bar-text) - 0.0625rem);--hero-gap:1.75rem;--bar-h:2.75rem}
 /* The classroom's name lives in a bar fixed to the top of every page (moved out of the left bar 2026-12-23) */
 .topbar{position:fixed;top:0;left:0;right:0;height:var(--bar-h);z-index:10;display:flex;align-items:center;padding:0 max(1.375rem,calc(((100vw - 67.5rem)/3 + 0.9375rem)*2/3));background:var(--bar-bg);border-bottom:1px solid var(--line);font-weight:var(--w-bold);font-size:var(--bar-text);letter-spacing:0.01em}
+/* Lesson notices in the top bar (2026-12-25): right-hand side, small and soft, so they're seen without taking over the page */
+.barnote{margin-left:auto;padding-left:var(--s-6);max-width:60%;text-align:right;font-weight:var(--w-regular);font-size:var(--t-small);line-height:var(--lh-tight);letter-spacing:0;color:var(--soft)}
+.barnote b{color:var(--ink)}
 nav{position:sticky;top:calc(1.75rem + var(--bar-h));align-self:start;margin-top:calc(var(--hero-size)*var(--lh) + var(--hero-gap))}
 nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);
 color:var(--soft);padding:var(--s-2) var(--s-4);font:inherit;font-size:var(--t-nav);line-height:var(--lh-tight);cursor:pointer;border-radius:0}
 nav button[aria-current=step]{border-color:var(--unseen);color:var(--ink);font-weight:var(--w-semi)}
 nav button:hover{color:var(--ink)}
+/* The furthest step reached (Jenn, 2026-12-25): thick white underline, set a little below the text so it reads as a mark, not a link */
+nav button.far{color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink);text-decoration-thickness:3px;text-underline-offset:4px}
 /* Steps not reachable yet: greyed out until the learner gets there (2026-12-24) */
 nav button:disabled{opacity:.4;cursor:default}nav button:disabled:hover{color:var(--soft)}
 /* Sidebar info block: where training profiles are saved (2026-12-24) */
 nav .navinfo{font-size:var(--t-micro);color:var(--soft);padding:0 var(--s-4);line-height:var(--lh-tight);overflow-wrap:anywhere}nav .navinfo div{margin-bottom:var(--s-1)}nav .navinfo-h{font-weight:var(--w-semi);color:var(--ink);margin-bottom:var(--s-2)!important}nav .navinfo-sub{font-weight:var(--w-semi);padding-left:var(--s-3);margin-top:var(--s-3)}nav .navinfo-note{font-style:italic;opacity:.85}nav .navinfo-item{padding-left:var(--s-5)}
+/* Sidebar section headers (2026-12-25): the steps' header (names the workflow you're in), and Tools. A step up from the items under them, bold and bright, lined up with
+   their text (past the 3px bar). A one-line note can sit under a section's buttons (.navnote). */
+nav .navsec{font-size:var(--t-lead);font-weight:var(--w-bold);color:var(--ink);padding:0 0 0 calc(var(--s-4) + 3px);margin-bottom:var(--s-3);line-height:var(--lh-tight)}
+nav .navnote{font-size:var(--t-micro);color:var(--soft);padding:var(--s-1) var(--s-4) 0;line-height:var(--lh-tight)}
 nav .navsep{height:1px;background:var(--line);margin:var(--s-5) var(--s-4) var(--s-5) 0}
 /* Every page title uses the same size and gap, so every first paragraph lines up with the left bar */
 h1{font-size:var(--hero-size);margin:0 0 var(--hero-gap);font-weight:var(--w-bold);text-wrap:balance}
@@ -142,11 +151,36 @@ input,select,textarea{background:var(--bg);border:1px solid var(--line);border-r
 textarea{resize:vertical}
 input[readonly]{background:var(--panel);color:var(--soft);cursor:default}
 label{display:block;font-size:var(--t-body);color:var(--soft)}
+/* hidden always wins (2026-12-25): without this, a class that sets display (.row, .stats) would show a hidden element anyway */
+[hidden]{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:var(--s-4);align-items:center;margin:var(--s-5) 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14.375rem,1fr));gap:var(--s-4)}
 .card{background:var(--panel);border:2px solid transparent;border-radius:var(--r-m);padding:var(--s-5) var(--s-5);text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%}
 .card.cc{justify-content:center;align-items:center;text-align:center}
 .card .sub{display:block;color:var(--seen);font-weight:var(--w-semi);margin:var(--s-1) 0 var(--s-3)}
+/* How pretraining works: a timeline (Welcome, Jenn 2026-12-25 17:44). One line across the page; the eight steps take turns
+   above and below it, left to right, each with a stem down (or up) to a gold dot on the line. Nine thin columns, each step
+   two wide, so the ones above and the ones below interleave and the dots land evenly along the line. --g is a step's
+   distance from the line: two near, two far, so they float around it instead of sitting in rows. Only the step's name
+   shows; clicked, it gets a lighter outline and background and shows the whole explanation. Narrow screens: a plain list. */
+.ptl{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:auto var(--s-6) auto;column-gap:var(--s-3);margin:var(--s-5) 0 0}
+.ptl-line{grid-row:2;grid-column:1/-1;align-self:center;height:2px;background:var(--line)}
+.ptl-step{--g:var(--s-4);position:relative;background:var(--panel);border:2px solid transparent;border-radius:var(--r-m);padding:var(--s-3) var(--s-4);text-align:center;cursor:pointer;line-height:var(--lh-tight)}
+.ptl-step:nth-of-type(4n+3),.ptl-step:nth-of-type(4n+4){--g:var(--s-7)}
+.ptl-step:nth-of-type(odd){grid-row:1;align-self:end;margin-bottom:var(--g)}
+.ptl-step:nth-of-type(even){grid-row:3;align-self:start;margin-top:var(--g)}
+.ptl-step:nth-of-type(1){grid-column:1/3}.ptl-step:nth-of-type(2){grid-column:2/4}.ptl-step:nth-of-type(3){grid-column:3/5}.ptl-step:nth-of-type(4){grid-column:4/6}
+.ptl-step:nth-of-type(5){grid-column:5/7}.ptl-step:nth-of-type(6){grid-column:6/8}.ptl-step:nth-of-type(7){grid-column:7/9}.ptl-step:nth-of-type(8){grid-column:8/10}
+.ptl-step::after{content:"";position:absolute;left:calc(50% - 1px);width:2px;height:calc(var(--g) + var(--s-6) / 2);background:var(--line)}
+.ptl-step::before{content:"";position:absolute;left:calc(50% - 0.3125rem);width:0.625rem;height:0.625rem;border-radius:50%;background:var(--unseen)}
+.ptl-step:nth-of-type(odd)::after{top:100%}.ptl-step:nth-of-type(odd)::before{top:calc(100% + var(--g) + var(--s-6) / 2 - 0.3125rem)}
+.ptl-step:nth-of-type(even)::after{bottom:100%}.ptl-step:nth-of-type(even)::before{bottom:calc(100% + var(--g) + var(--s-6) / 2 - 0.3125rem)}
+.ptl-step:hover{border-color:var(--line)}
+.ptl-step[aria-expanded=true]{border-color:var(--soft);background:var(--raise)}
+.ptl-step b{display:block;font-size:var(--t-body)}
+.ptl-more{display:block;margin-top:var(--s-2);color:var(--soft);font-size:var(--t-small);text-align:left}
+.ptl-more b{display:inline;font-size:inherit;color:var(--ink)}
+@media(max-width:47.5rem){.ptl{display:flex;flex-direction:column;gap:var(--s-3)}.ptl-line,.ptl-step::before,.ptl-step::after{display:none}.ptl-step{margin:0!important}}
 .doors{margin-top:var(--s-7);grid-template-columns:repeat(3,minmax(0,1fr))} /* always three doors: three equal columns that fill the row */
 @media(max-width:47.5rem){.doors{grid-template-columns:1fr}}
 .lessons{grid-template-columns:repeat(3,minmax(0,1fr))} /* lesson cards: always rows of three (top row: meet a model; bottom row: change one thing) */
@@ -184,6 +218,14 @@ select:disabled{opacity:.55;cursor:default}.card:disabled:hover{border-color:tra
 /* Several tags on one card sit side by side on one line */
 .card .tags{display:flex;flex-wrap:wrap;gap:var(--s-3);margin-bottom:var(--s-3)}.card .tags .tag{margin-bottom:0}
 .card[aria-pressed=true]{border-color:var(--unseen)}
+/* Picking while you watch (Just Watch, 2026-12-25): the highlight that moves across the options, the small pop when one is
+   picked, and the reason fading in after. Switched off when the computer asks for reduced motion (the page skips it too). */
+.picking{outline:2px dashed var(--unseen);outline-offset:3px}
+.picked{animation:picked .5s ease-out}
+@keyframes picked{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+.fade-in{animation:fadein .6s ease-out}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.picked,.fade-in{animation:none}}
 .card b{display:block;font-size:var(--t-lead)}
 .card.cc b{font-size:var(--t-body)}
 .card span{display:block;color:var(--soft);font-size:var(--t-body);margin-top:var(--s-2)}

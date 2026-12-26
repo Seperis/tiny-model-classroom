@@ -1,5 +1,7 @@
 [
   {"id": "first-look", "name": "First Look", "kind": "good", "locked": true, "data": "storytime", "size": "350k", "set": {"steps": 300, "eval_every": 50},
+   "why": {"size": "We picked the smallest size, so you see results fast: babble turns into words in seconds with a graphics card, and in longer without one.",
+           "settings": "We picked a very short run, 300 steps instead of the usual 3,000, and kept the standard value for everything else. It's short enough to finish fast and long enough for real words to appear."},
    "blurb": "The smallest model and a very short run. You'll see babble turn into words in seconds with a graphics card, and in longer without one.",
    "watch": "The steep drop at the start. The easiest lessons come first, and they pay off the most."},
   {"id": "storyteller", "name": "Storyteller", "kind": "good", "data": "storytime", "size": "1m", "set": {},

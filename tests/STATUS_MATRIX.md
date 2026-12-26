@@ -177,6 +177,43 @@ And (Jenn, 20:32): **going back to an earlier page doesn't make the pages you le
 | S1 | steps you haven't reached are off: a lesson's pages open only up to the last page reached (E5), not the whole stretch its status allows | B |
 | S2 | the page you're on and every page you've reached are on, including after going back to an earlier page | B |
 | S3 | What happened? of a finished run (just finished, or opened from Run history): every step on; leaving it as in G7 | B |
+| S4 | (Jenn, 2026-12-25) the steps belong to the lesson: with no lesson going and no past run open, the sidebar shows only Welcome and Pick a lesson (where the ways in are), with "The rest of the steps appear once you pick a lesson."; the other steps are hidden, not just greyed out. This also changes what "every step after Welcome is off" looks like in the rule block above: those steps are now hidden. Just Watch and Quick Start lessons (and their past runs) have no Pick a lesson step unless a door has been chosen. The header above the steps names the workflow (Lesson Steps when there's none) | B |
+
+## W. Welcome and the ways in (2026-12-25)
+
+Welcome only introduces: who we are, what pretraining is, and the How Pretraining Works timeline, then a "Ready?" button. The three ways in (Just Watch, Create a Model, Broken on Purpose) are on Pick a lesson, which is always open. Until a way in is chosen, Pick a lesson shows only those three; Create a Model shows its lessons on the same page, and Back there returns to the three ways in.
+
+## JW. Just Watch and Quick Start (2026-12-25)
+
+Both make every choice in First Look for you (lesson.json `auto`: `watch` or `quick`) and skip the guess. **Just Watch** goes through every page like any lesson: same statuses, same Continue rules, each choice shown as already made with a line on why (profiles.json `why`). **Quick Start** (the sidebar's Tools section, under the workflow; it works from any page) takes the lesson through A1, A2 and A5 in one click and opens Watch it learn. Nothing skips a rule: the server checks each change exactly as it does for a person pressing the buttons.
+
+| ID | Expected | Check |
+|---|---|---|
+| JW1 | Pick a lesson → Just Watch, no lesson going: a lesson named "Just Watch: First Look", Started, on Meet the data; the top bar says "Just Watch: every choice is made for you" | S B |
+| JW1b | test runs are named "TEST: Just Watch: First Look", so Delete all test runs still finds them | S |
+| JW1c | sidebar → Quick Start: "Quick Start: First Look" goes (none) → Started → In Progress → In Training, with no guess, and Watch it learn opens | S B |
+| JW1d | any other mode is refused | S |
+| JW2 | a lesson not started by Just Watch or Quick Start still needs a guess before Start training | S |
+| JW3 | both only work with a lesson whose settings are fixed (First Look) | S |
+| JW4 | a Just Watch lesson still can't train before reaching Make a guess | S |
+| JW5 | with a lesson going (Started, In Progress, Paused): both ask first ("Start Just Watch?" / "Start Quick Start?"); "Yes" cancels it (`new_lesson`, as A4/A8/A11), "Keep my lesson" changes nothing | B |
+| JW6 | from In Training until Complete or Canceled, the Just Watch card is off on Pick a lesson and Quick Start is off in the sidebar ("Finish your lesson first") (the freeze, D) | B |
+| JW7 | Just Watch pages: Choose a size and Choose the settings show why each was picked instead of "Why can't I…?", with no Reset; Review says the classroom picked everything, "Picked for you", and has no Save training profile; Make a guess is **Here We Go**, with no guess and Start training on | B |
+| JW7b | Just Watch, picking while you watch: the first time Choose a size opens, no size is picked; a dashed highlight steps down from the biggest size to the picked one, which then lights up, and the reason fades in. The first time Choose the settings opens, each setting says "Choosing…" and is filled in one at a time, top to bottom, then the totals and the reason appear. Going back shows the choice already made. Reduced motion: no animation. Screen readers hear what was picked | B |
+| JW8 | Just Watch after training: Watch it grow up plays by itself (Pause, Play, Play again; dragging the slider stops it); Talk to it writes once by itself | B |
+
+## SC. Welcome Back: reopening with a lesson left unfinished (2026-12-25)
+
+A page outside the workflow, like Run history. No sidebar step is current while it shows.
+
+| ID | Expected | Check |
+|---|---|---|
+| SC1 | the classroom opens in a new tab (or the tab reloads because the classroom came back) with a lesson Started, In Progress, Paused, or trained but not finished (In Training with its model finished, Wrapping Up, Not Complete): the Welcome Back page, with the lesson's name, when it started, where you left off, what it reads, its size, its steps, your guess if any, and its final loss if trained | B |
+| SC2 | "Continue where I left off": the last page you reached, as "Go back to it" does (A9, A10 for Paused) | B |
+| SC3 | "Start clean": the lesson is Canceled (`start_clean`, "Canceled: you started clean" in Run history), a trained model stays in its folder and can be opened from Run history; Welcome, no current lesson | S B |
+| SC4 | a refresh in the same tab doesn't show it; you come back to your place as before (E1, E2) | B |
+| SC5 | a model still training: no Welcome Back, straight to Watch it learn; the server refuses Start clean ("Stop it on Watch it learn first") | S B |
+| SC6 | the lesson notices ("You have a lesson going", and the freeze notices D1-D3) are in the top bar, on the right, not in the page | B |
 
 ## H. Wording (approved by Jenn, 2026-12-24 14:25)
 

@@ -44,8 +44,11 @@ The full list is `tests\STATUS_MATRIX.md`. Most of it is checked by the safety t
 
 Do this once each for **First Look**, **Storyteller** and **Bard in Training**. Read every page as if you'd never seen it.
 
-- [ ] Welcome: only **Create a Model** is clickable; Just Watch and Broken on Purpose say Coming soon.
+- [ ] Welcome: the introduction and the How Pretraining Works timeline, then a **Ready?** button. No lesson choices on Welcome.
+- [ ] Pick a lesson, first: **How Do You Want to Learn?** with the three ways in. **Just Watch** and **Create a Model** are clickable; Broken on Purpose says Coming soon. **Create a Model** shows its lessons on the same page; **Back** there returns to the three ways in. The three ways in have no Back button (Welcome is in the sidebar).
+- [ ] Sidebar, before you pick a lesson: only **Welcome** shows and **Pick a lesson**, with "The rest of the steps appear once you pick a lesson." Pick a lesson → the lesson's steps appear.
 - [ ] Sidebar: steps you haven't reached are greyed out and can't be clicked.
+- [ ] Just Watch or Quick Start lesson: the sidebar has no **Pick a lesson** step.
 - [ ] Pick a lesson: clicking a lesson goes straight to the next page; the three Coming soon lessons can't be picked.
 - [ ] Every page: Back and Continue go where they say. Every **•••** question opens and closes.
 - [ ] See like a model: typing in the box updates the tokens live; **Reset textbox** brings the example back.
@@ -64,6 +67,42 @@ Once per release:
 - [ ] **Stop this run** partway through training → the run stops; Run history lists it as "Canceled: you stopped it".
 - [ ] **Save a training profile** on Storyteller after changing one setting → it appears on the Pick a lesson page, and in `profiles\my_profiles.json`.
 - [ ] While a model is training, refresh the page → Welcome says a model is still training and offers to go watch it.
+
+## 3a. Just Watch and Quick Start (auto modes)
+
+Just Watch, start to finish, with no lesson going:
+- [ ] Welcome → **Ready?** → **Just Watch** → Meet the data. The top bar says "Just Watch: every choice is made for you. Read along and press Continue."
+- [ ] Choose a size: says "Below is the size picked for this lesson". The first time, no size is picked; a dashed highlight steps down from the biggest size to the smallest, that one lights up, and then the line on why fades in (no "Why can't I…?" slide-out). Only the picked size can be clicked.
+- [ ] Choose the settings: says they're picked for you. The first time, each setting says "Choosing…" and fills in one at a time, then the three totals and the line on why appear. No Reset hyperparameters button.
+- [ ] Back to Choose a size, then forward again: both pages show their choices already made, with no animation.
+- [ ] With Windows' "Animation effects" turned off (Settings → Accessibility → Visual effects), the choices are simply there, with no animation.
+- [ ] Review: **Here's What We Cooked Up**, "Picked for you", no Save training profile. Start Over still works.
+- [ ] Make a guess: **Here We Go**, no guess cards, **Start training** is on → Watch it learn fills in live.
+- [ ] Watch it grow up: plays from birth to the end by itself. **Pause** stops it; **Play** goes on; at the end it says **Play again**. Dragging the slider stops it.
+- [ ] Talk to it: it has already written once when the page opens; **Let it write** still works with your own beginning.
+- [ ] What happened? says **Its final work**, not "Your guess was". Run history: the first column is headed **Run**, and the run is **Just Watch: First Look**.
+
+Quick Start:
+- [ ] The sidebar has a header above Welcome that names the workflow you're in (**Lesson Steps** with nothing going; **Just Watch**, **Quick Start**, **Create a Model** or **Broken on Purpose** once you've started one, including for a past run you open), and a **Tools** section under the workflow steps, above Run history: **Quick Start**, with "A First Look model in one click, straight to training." under it. Welcome has no Quick Start line.
+- [ ] Sidebar → **Quick Start**, from any page → Watch it learn, training, with no other page in between. Run history: **Quick Start: First Look**.
+- [ ] While it trains, the sidebar shows every page up to Make a guess as reached, each read-only. Quick Start is greyed out ("Finish your lesson first") and the Just Watch card is off on Welcome until the lesson is finished.
+
+Both:
+- [ ] With a Storyteller lesson going (say, on Choose a size), Pick a lesson → **Just Watch** asks **Start Just Watch?**, and **Quick Start** asks **Start Quick Start?**, naming your lesson. **Keep my lesson** changes nothing; **Yes** cancels it (Run history: canceled for a new lesson).
+- [ ] A First Look started from Create a Model is still plain **First Look**, asks for a guess, and shows "Why can't I…?" as before.
+- [ ] Keyboard and Narrator: the Start question (Tab between the buttons, Escape closes it as "Keep my lesson"); Pause on Watch it grow up can be reached and pressed.
+
+## 3b. Welcome Back (reopening with a lesson left unfinished)
+
+- [ ] Start Storyteller and Continue to Choose the settings. Close the black window, then open **Open Classroom.bat** again → the **Welcome Back** page: Storyteller, when it started, Choose the settings, Storytime, its size, its steps. No sidebar step is bold.
+- [ ] **Continue where I left off** → Choose the settings, with your choices kept.
+- [ ] Do it again, and choose **Start clean** → Welcome with no lesson going; Run history says "Canceled: you started clean".
+- [ ] Finish training a lesson but don't press Continue on Watch it learn. Close and reopen → Welcome Back says its model finished training and shows its final loss. **Start clean** → Run history still has the run, and **Open** shows its charts.
+- [ ] With a lesson going, refresh the page (F5) → no Welcome Back; you stay where you were.
+- [ ] Leave the tab open, close the black window (the tab says the classroom is closed), then open **Open Classroom.bat** → the old tab reloads by itself and shows Welcome Back too.
+- [ ] While a model is still training, close the tab and open the classroom's address again → no Welcome Back, straight to Watch it learn.
+- [ ] Top bar: with a lesson going, Welcome shows "You have a lesson going" on the right of the top bar, not in the page. While training, earlier pages show the read-only notice there too, and its link works.
+- [ ] Keyboard and Narrator: Welcome Back's heading is read first; Tab reaches both buttons; the top-bar notice and its link can be reached.
 
 ## 4. Run history
 

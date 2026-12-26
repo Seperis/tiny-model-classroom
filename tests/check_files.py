@@ -128,7 +128,7 @@ try:
     check("switched-off lessons still exist", off and all(o in ids for o in off), ", ".join(off))
 except Exception as e:
     check("lessons file is valid", False, e)
-check("switches set for this version", "const DOORS_ON=false" in script and "const ALLOW_OWN=false" in script)
+check("switches set for this version", "const DOORS_ON=false" in script and "const JUST_WATCH_ON=true" in script and "const ALLOW_OWN=false" in script)
 for f in ("tests/selftest.js", "requirements.txt", "setup/datasets.lock.json", "LICENSE", "README.md", "Setup.bat", "Open Classroom.bat"):
     check(f"{f} is present", (HERE / f).exists())
 
