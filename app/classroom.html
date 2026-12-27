@@ -145,6 +145,10 @@ const wayName=()=>{const x=L?.lesson;if(x)return x.auto?MODES[x.auto]||null:x.ki
    NOTE: this only decides what the sidebar shows. Continue and Back still walk every page in order (and the server numbers
    pages the same way); a lesson that truly skips a page needs those changed too. */
 const stepShown=x=>i=>i===0||(i===PG('Pick a lesson')?!x||door||!x.auto:i===PG('Review your choices')&&x?.auto==='watch'?false:!!x);   /* Watch First skips Review Your Choices (Jenn, 2026-12-27 09:11) */   /* Pick a lesson holds the ways in, so it shows until a Just Watch or Quick Start lesson is going */
+/* The Current lesson box names the lesson, not the run (Jenn, 2026-12-27 10:09: "It should just be Hatchling"): the way in
+   under Classroom already says Watch First or Model Workshop. Older auto runs lose their prefix the same way. */
+const AUTO_PREFIX=/^((?:TEST: )?)(?:Watch First|Model Workshop|Just Watch|Quick Start): /;
+const lessonLabel=x=>String(x?.name||'').replace(AUTO_PREFIX,'$1');
 function nav(){
   // Steps light up as the learner reaches them (2026-12-24): lesson first, then training, then a finished run.
   const lock=navLock;   /* which steps are open follows the lesson's status (2026-12-24) */
@@ -163,7 +167,7 @@ function nav(){
     const head=st==='done'&&s!==here?`<button type="button" class="stage" data-stage="${s}" aria-expanded="${open}">${mk}${chev(open)}</button>`:`<div class="stage ${st}">${mk}</div>`;
     return head+`<div class="npages"${open?'':' hidden'}>${pages.map(p=>btn(PG(p))).join('')}</div>`}).join('');
   const what=V?'Past run':'Current lesson';
-  const box=`<div class="nlesson" role="group" aria-label="${what}"${x?'':' hidden'}><div class="nlesson-h">${what}${x?.name?` &middot; <b>${esc(x.name)}</b>`:''}</div>${stages}</div>`;
+  const box=`<div class="nlesson" role="group" aria-label="${what}"${x?'':' hidden'}><div class="nlesson-h">${what}${x?.name?` &middot; <b>${esc(V?x.name:lessonLabel(x))}</b>`:''}</div>${stages}</div>`;
   /* Classroom (notes 57, 58): always on and always shown, since the doors live there. It keeps data-step="1": with a way in
      chosen it opens the lesson list (step 1), otherwise the doors. The way in sits under it, with "change?" to the doors. */
   const way=wayName(),room=`<button type="button" data-step="1" ${xp==='classroom'||(step===1&&!out())?'aria-current="page"':''}>${ic('board')}<span>Classroom</span></button>`
@@ -237,18 +241,18 @@ const barNote=(id,h)=>{const b=$('#barnote');if(b)b.innerHTML=h?`<span id="${id}
    reached. Notices that explain a locked page (Just Watch, read-only while training) take the line's place on those pages.
    Nothing for a finished lesson. A finished model waiting for Continue says so instead of a state (note 61). */
 const BARWORD={'Started':'Started','In Progress':'In Progress','Paused':'Paused','In Training':'Now Training'};
-const lessonBar=()=>{if(!L||FIN(L.status))return'';
+const lessonBar=ro=>{if(!L||FIN(L.status))return'';   /* ro: Watch First's read-only pages (Jenn, 10:14) */
   const far=Number.isInteger(L.page)?L.page:-1,cur=stageOf(Math.max(far,PG('Meet the data')));
   const marks=STAGES.map((_,s)=>{const k=s<cur?'done':s===cur?'cur':'up';return `<svg class="mk mk-${k}" aria-hidden="true" viewBox="0 0 16 16">${MK[k]}</svg>`}).join('');
   const away=out()||!!V||step<=PG('Pick a lesson'),waits=['Started','In Progress','Paused'].includes(L.status);
-  return `<i class="lname">${esc(L.lesson.name)}</i><span class="marks">${marks}</span><span class="sr-only">, part ${cur+1} of ${STAGES.length}, </span>`
-    +(away&&waits?'<button class="link" id="goback">Ready to go back?</button>':trainedWaiting()?'<span class="lstate" id="ready">Your model is ready. Press Continue to see what happened.</span>':`<span class="lstate">${BARWORD[L.status]||esc(L.status)}</span>`)};   /* "Your model is ready...": DRAFT wording (Claude), note 61 */
+  return `<i class="lname">${esc(lessonLabel(L.lesson))}</i><span class="marks">${marks}</span><span class="sr-only">, part ${cur+1} of ${STAGES.length}, </span>`
+    +(away&&waits?'<button class="link" id="goback">Ready to go back?</button>':trainedWaiting()?'<span class="lstate" id="ready">Your model is ready. Press Continue to see what happened.</span>':`<span class="lstate">${BARWORD[L.status]||esc(L.status)}${ro?' (Read Only)':''}</span>`)};   /* "Your model is ready...": DRAFT wording (Claude), note 61 */
 function lockPage(){const m=$('#main');barNote('lessonbar',lessonBar());if($('#goback'))$('#goback').onclick=()=>goTo(L.page);watchFrozen();
   if(trainedWaiting()&&(out()||!!V||step!==WATCH)){freezeAll(m);return}   /* the lock (note 61): already elsewhere when training finished */
   if(hist||V||back)return;
   if(L&&!frozen()&&(xp||step<=PG('Pick a lesson')))return;   /* the lesson line says how to get back (it used to be its own note, 'going') */
   if(xp)return;   /* Welcome Aboard and the files page have nothing to lock */
-  if(watching()&&!frozen()&&step>=PG('Meet the data')&&step<WATCH){barNote('watching','<b>Watch First:</b> every choice is made for you. Read along and press Continue.');return}
+  if(watching()&&!frozen()&&step>=PG('Meet the data')&&step<WATCH){barNote('lessonbar',lessonBar(true));return}   /* Watch First reads like any lesson, marked Read Only (Jenn, 2026-12-27 10:14; was its own note) */
   if(!frozen()||step>=WATCH)return;
   m.querySelectorAll('button,input,select,textarea').forEach(x=>{if(!x.matches(KEEP)){x.disabled=true;x.setAttribute('aria-disabled','true')}});
   barNote('busy','Your model is training, so these pages are read-only until your lesson is finished or you cancel the run. <button class="link" id="gobusy">Go watch it</button>');   /* D1. A finished model is the lock above (D2); D3's Finish it is gone (note 61) */

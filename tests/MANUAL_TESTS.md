@@ -73,7 +73,7 @@ Once per release:
 ## 3a. Watch First and Quick Start (auto modes)
 
 Watch First, start to finish, with no lesson going:
-- [ ] Welcome → **Ready?** → **Watch First** → Meet the data. The top bar says "Watch First: every choice is made for you. Read along and press Continue."
+- [ ] Welcome → **Ready?** → **Watch First** → Meet the data. The top bar shows *Hatchling*, its stage markers and **Started (Read Only)**; the sidebar's Current lesson box says **Hatchling**, and WATCH FIRST is under Classroom. Run history still calls the run **Watch First: Hatchling**.
 - [ ] Choose a size: says "Below is the size picked for this lesson". The first time, no size is picked; a dashed highlight steps down from the biggest size to the smallest, that one lights up, and then the line on why fades in (no "Why can't I…?" slide-out). Only the picked size can be clicked.
 - [ ] Choose the settings: says they're picked for you. The first time, each setting says "Choosing…" and fills in one at a time, then the three totals and the line on why appear. No Reset hyperparameters button.
 - [ ] Back to Choose a size, then forward again: both pages show their choices already made, with no animation.
