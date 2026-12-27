@@ -16,6 +16,7 @@ HERE = pathlib.Path(__file__).resolve().parent.parent
 OUT = HERE / "tests" / "results"; OUT.mkdir(parents=True, exist_ok=True)
 LOG = OUT / "files-latest.txt"
 BASE = __import__("os").environ.get("TMC_URL", "http://127.0.0.1:8770")   # TMC_URL lets the tests point at another copy
+__import__("os").environ["npm_config_update_notifier"] = "false"   # npm's "new version available" notice would read as a CSS failure (2026-12-27)
 APP = HERE / "app"
 html = (APP / "classroom.html").read_text(encoding="utf-8")
 css = (APP / "classroom.css").read_text(encoding="utf-8")
