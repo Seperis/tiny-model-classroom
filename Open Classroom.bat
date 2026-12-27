@@ -1,10 +1,9 @@
 @echo off
 title Tiny Model Classroom (close this window to close the classroom)
 cd /d "%~dp0"
-rem Use the classroom's own Python (made by Setup.bat). On the computer it was built on, a shared one one folder up also works.
+rem Use the classroom's own Python (made by Setup.bat).
 set "V="
 if exist "%~dp0.venv\Scripts\python.exe" set "V=%~dp0.venv\Scripts\python.exe"
-if not defined V if exist "%~dp0..\.venv\Scripts\python.exe" set "V=%~dp0..\.venv\Scripts\python.exe"
 if not defined V goto nosetup
 if not exist "data\storytime\manifest.json" goto nosetup
 rem Check every dataset's real files against the fingerprints the classroom was tested with (Iso #4).

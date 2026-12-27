@@ -34,5 +34,8 @@ classroom.future-own-number.html
 # Backups and old copies kept on this computer only
 _backups/
 
+# Working notes for the people (and AIs) building the classroom: kept on this computer only
+_dev/
+
 # Runs you deleted: kept until you empty the trash
 trash/

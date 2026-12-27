@@ -453,7 +453,9 @@ class LessonStatuses(Sandbox):
     PROFILES = [dict(id="storyteller", name="Storyteller", kind="good", size="small", data="storytime", set={}),
                 dict(id="first-look", name="First Look", kind="good", size="tiny", data="storytime", set={"steps": 300}, locked=True),
                 dict(id="bard", name="Bard in Training", kind="good", size="small", data="shakespeare", set={}),
-                dict(id="my-mine", name="Mine", kind="mine", size="small", data="storytime", set={"steps": 500})]
+                dict(id="my-mine", name="Mine", kind="mine", size="small", data="storytime", set={"steps": 500}),
+                dict(id="hatch", name="Hatchling", kind="good", size="tiny", data="storytime", set={"steps": 300}, auto=True,
+                     limits={"sizes": ["tiny"], "steps": [100, 600]})]
 
     class Proc:
         def __init__(self): self.code = None
@@ -487,18 +489,19 @@ class LessonStatuses(Sandbox):
         return c.status_of(c.run_folder(L["id"]))
     def current(self):
         return c.state({})["lesson"]
-    def in_progress(self, pid="storyteller"):          # reach Choose a size, then Continue (A2)
-        L = self.save(self.new(pid), page=5)
-        return self.save(L, to="In Progress", action="continue", page=6)
+    def in_progress(self, pid="storyteller"):          # reach See like a model, Continue (A2, Jenn 10:40), then on to Choose the settings
+        L = self.save(self.new(pid), page=4)
+        L = self.save(L, to="In Progress", action="continue", page=5)
+        return self.save(L, page=6)
     def training(self):                                # reach Make a guess, then Start training (A5)
         L = self.save(self.in_progress(), page=9)
         return c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise")))["lesson"]
     def finish(self, L):
         (c.run_folder(L["id"]) / "summary.json").write_text("{}", encoding="utf-8"); c.job["proc"].code = 0
-    def wrapping(self):                                # Continue on Watch it learn (A12)
-        L = self.training(); self.finish(L); return self.save(L, to="Wrapping Up", action="continue", page=11)
-    def complete(self, L):                             # reach Talk to it, then Continue (A16, A18)
-        return self.save(self.save(L, page=12), to="Complete", action="continue")
+    def trained(self):                                 # training finished, waiting for Continue (note 61's lock)
+        L = self.training(); self.finish(L); return L
+    def complete(self):                                # Continue on Watch it learn: the lesson ends at What happened? (A12, note 61)
+        return self.save(self.trained(), to="Complete", action="continue")
     def refused(self, call):
         with self.assertRaises(c.Oops):
             call()
@@ -517,7 +520,7 @@ class LessonStatuses(Sandbox):
         self.assertEqual(self.current()["id"], L["id"])
         self.assertEqual(c.state({})["runs"][0]["status"]["status"], "Started")        # F1: listed from Started on, untrained
 
-    def test_A2_continue_on_choose_a_size(self):
+    def test_A2_continue_on_see_like_a_model(self):
         self.assertEqual(self.in_progress()["status"], "In Progress")
 
     def test_A3_A6_leaving_pauses_and_remembers(self):
@@ -551,7 +554,8 @@ class LessonStatuses(Sandbox):
             self.assertEqual((L["status"], L["paused_from"], L["page"]), (was, None, place))
 
     def test_A12_continue_after_training(self):
-        self.assertEqual(self.wrapping()["status"], "Wrapping Up")
+        L = self.complete()
+        self.assertEqual((L["status"], self.current()), ("Complete", None))
 
     def test_A13_stop_cancels(self):
         L = self.training()
@@ -572,12 +576,15 @@ class LessonStatuses(Sandbox):
         self.assertIsNone(self.current())
         self.assertEqual(self.status(L)["reason"], "closed")
 
-    def test_A16_A17_A18_finishing(self):
-        L = self.complete(self.wrapping())
-        self.assertEqual((L["status"], self.current()), ("Complete", None))
-        L = self.save(self.wrapping(), to="Not Complete")
-        self.assertEqual(self.current()["status"], "Not Complete")
-        self.assertEqual(self.complete(L)["status"], "Complete")
+    def test_A16_old_wrapping_up_and_not_complete_read_as_complete(self):   # note 61: those statuses are gone
+        for old in ("Wrapping Up", "Not Complete"):
+            self.clear(); L = self.trained(); f = c.run_folder(L["id"]); c.job.update(proc=None, run=None)
+            c.write_status(f, dict(c.status_of(f), status=old, page=11))
+            self.assertEqual((self.status(L)["status"], self.current()), ("Complete", None))
+            self.assertEqual(next(r for r in c.state({})["runs"] if r["run"] == L["id"])["status"]["status"], "Complete")
+            self.refused(lambda: self.save(L, to="Complete", action="continue"))      # it isn't the current lesson any more
+        f = self.make_run("old-wrap-no-model"); c.write_status(f, dict(status="Wrapping Up", page=11))
+        self.assertEqual(c.status_of(f)["status"], "Canceled")                       # no finished model: it can't be Complete
 
     # ---- B. changes that must not happen ----
     def test_B1_no_training_from_started(self):
@@ -587,15 +594,15 @@ class LessonStatuses(Sandbox):
         self.assertEqual(self.status(L)["status"], "Started")
 
     def test_B4_nothing_new_while_frozen(self):
-        for get in (self.training, self.wrapping, lambda: self.save(self.wrapping(), to="Not Complete")):
+        for get in (self.training, self.trained):
             self.clear(); L = get()
             self.refused(lambda: self.new("bard", cancel=L["id"]))
             self.refused(lambda: self.new("bard"))
             self.assertEqual(self.current()["id"], L["id"])
 
-    def test_B6_no_wrapping_up_before_training_finishes(self):
+    def test_B6_no_complete_before_training_finishes(self):
         L = self.training()
-        self.refused(lambda: self.save(L, to="Wrapping Up"))
+        self.refused(lambda: self.save(L, to="Complete", action="continue"))   # Continue can't end it before the model has finished
         self.refused(lambda: self.save(L, to="Complete"))
         self.refused(lambda: self.save(L, to="Canceled"))                 # only Stop cancels training
         self.refused(lambda: self.save(L, to="Paused"))                   # B5: leaving Watch it learn pauses nothing
@@ -606,13 +613,13 @@ class LessonStatuses(Sandbox):
         self.assertFalse(c.stop(dict(run=L["id"]))["stopped"])
         self.assertEqual(self.current()["status"], "In Training")
 
-    def test_B8_B9_no_way_out_of_wrapping_up_but_complete(self):
-        for get in (self.wrapping, lambda: self.save(self.wrapping(), to="Not Complete")):
-            self.clear(); L = get()
-            for to in ("Canceled", "Paused", "Started", "In Progress", "In Training"):
-                self.refused(lambda: self.save(L, to=to))
-        self.refused(lambda: self.save(L, to="Wrapping Up"))                # Not Complete never goes back to Wrapping Up
-        self.assertEqual(self.save(L, page=11)["status"], "Not Complete")  # coming back keeps it Not Complete
+    def test_B8_B9_a_finished_model_waits_for_continue(self):        # note 61's lock: Continue is the only way on
+        L = self.trained()
+        for to in ("Canceled", "Paused", "Started", "In Progress", "Wrapping Up", "Not Complete"):
+            self.refused(lambda: self.save(L, to=to))
+        self.refused(lambda: self.save(L, page=11))                              # no page past Watch it learn
+        self.refused(lambda: self.new("bard", cancel=L["id"]))
+        self.assertEqual((self.current()["status"], self.save(L, page=3)["page"]), ("In Training", 10))
 
     def test_B10_paused_resumes_only_what_it_was(self):
         L = self.save(self.new(), to="Paused")
@@ -623,11 +630,11 @@ class LessonStatuses(Sandbox):
         L = self.save(self.in_progress(), to="Canceled")
         for kw in (dict(to="In Progress"), dict(page=3), dict(choices=self.choices(L))):
             self.refused(lambda: self.save(L, **kw))
-        done = self.complete(self.wrapping())
-        self.refused(lambda: self.save(done, to="Not Complete"))
+        done = self.complete()
+        self.refused(lambda: self.save(done, to="In Training"))
 
     def test_B12_choices_locked_from_in_training_on(self):
-        for get in (self.training, self.wrapping, lambda: self.save(self.new(), to="Paused")):
+        for get in (self.training, self.trained, lambda: self.save(self.new(), to="Paused")):
             self.clear(); L = get()
             self.refused(lambda: self.save(L, choices=self.choices(L, size="tiny")))
         self.clear(); L = self.new()
@@ -670,9 +677,9 @@ class LessonStatuses(Sandbox):
 
     def test_pages_are_checked(self):
         L = self.new()
-        for pg in (1, 13, True, "3", 2.5, None, 6, 9):     # 6 and 9: past Choose a size while Started (B1)
+        for pg in (1, 13, True, "3", 2.5, None, 5, 6, 9):  # 5, 6 and 9: past See like a model while Started (B1, Jenn 10:40)
             self.refused(lambda: self.save(L, page=pg))
-        self.assertEqual(self.save(L, page=5)["page"], 5)
+        self.assertEqual(self.save(L, page=4)["page"], 4)
         self.refused(lambda: self.save(L, action="sideways"))
 
     # ---- Iso's round 3 (2026-12-24): each test reproduces her finding and checks it can't happen any more ----
@@ -681,19 +688,17 @@ class LessonStatuses(Sandbox):
         self.refused(lambda: self.save(L, page=9))
         self.assertEqual((self.status(L)["status"], c.reach(self.status(L))), ("Started", 2))
 
-    def test_R3_1_A2_only_continue_from_choose_a_size(self):
+    def test_R3_1_A2_only_continue_from_see_like_a_model(self):
         L = self.new()
-        self.refused(lambda: self.save(L, to="In Progress", page=6))                      # no Continue: the sidebar, a stale tab
-        self.refused(lambda: self.save(L, to="In Progress", action="continue", page=6))   # Continue, but Choose a size never reached
-        L = self.save(L, page=5)
-        self.assertEqual(self.save(L, to="In Progress", action="continue", page=6)["status"], "In Progress")
+        self.refused(lambda: self.save(L, to="In Progress", page=5))                      # no Continue: the sidebar, a stale tab
+        self.refused(lambda: self.save(L, to="In Progress", action="continue", page=5))   # Continue, but See like a model never reached
+        L = self.save(L, page=4)
+        self.assertEqual(self.save(L, to="In Progress", action="continue", page=5)["status"], "In Progress")
 
-    def test_R3_1_A12_A16_A18_need_continue(self):
-        L = self.training(); self.finish(L)
-        self.refused(lambda: self.save(L, to="Wrapping Up", page=11))
-        L = self.save(L, to="Wrapping Up", action="continue", page=11)
-        self.refused(lambda: self.save(L, to="Complete", action="continue"))    # Talk to it never reached
-        self.refused(lambda: self.save(self.save(L, page=12), to="Complete"))   # reached, but no Continue
+    def test_R3_1_A12_needs_continue(self):
+        L = self.trained()
+        self.refused(lambda: self.save(L, to="Complete"))                                  # no Continue: the sidebar, a stale tab
+        self.refused(lambda: self.save(L, to="Complete", action="continue", page=11))      # a page that isn't the lesson's any more
         self.assertEqual(self.save(L, to="Complete", action="continue")["status"], "Complete")
 
     def test_R3_1_B18_E1_a_stale_page_never_moves_your_place(self):     # her second probe: page 3 during training
@@ -715,12 +720,155 @@ class LessonStatuses(Sandbox):
     def test_R3_1_old_lessons_land_inside_their_status(self):             # saved before this rule: page 3 while In Progress
         L = self.in_progress(); f = c.run_folder(L["id"])
         c.write_status(f, dict(c.status_of(f), page=3))
-        self.assertEqual(self.current()["page"], 6)
+        self.assertEqual(self.current()["page"], 5)                         # In Progress starts at Choose a size (Jenn, 10:40)
 
     def test_A5_training_starts_only_from_make_a_guess(self):
         L = self.in_progress()
         self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise"))))
         self.assertIsNone(c.running())
+
+    # Just Watch (2026-12-25): the same steps as any lesson, but no guess, and only for a lesson whose settings are fixed
+    def test_JW1_just_watch_trains_without_a_guess(self):
+        L = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]
+        L = self.save(self.save(self.save(L, page=4), to="In Progress", action="continue"), page=9)
+        L = c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]
+        self.assertEqual((L["status"], L["page"], L["lesson"]["guess"]), ("In Training", 10, ""))
+        self.assertEqual(L["lesson"]["name"], "Watch First: First Look")
+
+    def test_JW1b_test_runs_still_start_with_TEST(self):                # Delete all test runs looks for "TEST: " first
+        L = c.lesson_new(dict(profile="first-look", mode="watch", test=True))["lesson"]
+        self.assertEqual(L["lesson"]["name"], "TEST: Watch First: First Look")
+
+    def test_JW1c_model_workshop_is_named_and_needs_no_guess(self):
+        L = c.lesson_new(dict(profile="first-look", mode="quick"))["lesson"]
+        self.assertEqual((L["lesson"]["name"], L["lesson"]["auto"]), ("Model Workshop: First Look", "quick"))
+        L = self.save(self.save(self.save(L, page=4), to="In Progress", action="continue"), page=9)
+        self.assertEqual(c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]["status"], "In Training")
+
+    def test_JW1d_unknown_modes_refused(self):
+        for m in ("auto", True, "Watch", "", ["watch"], {"watch": 1}):
+            self.refused(lambda: c.lesson_new(dict(profile="first-look", mode=m)))
+        self.assertIsNone(self.current())
+
+    def test_JW2_other_lessons_still_need_a_guess(self):
+        L = self.save(self.in_progress("first-look"), page=9)
+        self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess=""))))
+        self.assertIsNone(c.running())
+
+    def test_JW3_just_watch_only_with_fixed_settings(self):
+        self.refused(lambda: c.lesson_new(dict(profile="storyteller", mode="watch")))
+        self.assertIsNone(self.current())
+
+    def test_JW4_just_watch_still_needs_make_a_guess(self):             # no shortcut past the status rules
+        L = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]
+        self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess=""))))
+        self.assertIsNone(c.running())
+
+    # Watch First keeps only its newest finished run (Jenn, 2026-12-27 11:06: "so it can be used for comparison")
+    def watch_done(self, test=False):
+        self.clear()
+        L = c.lesson_new(dict(profile="first-look", mode="watch", test=test or None))["lesson"]
+        L = self.save(self.save(self.save(L, page=4), to="In Progress", action="continue"), page=9)
+        L = c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]
+        self.finish(L)
+        return c.lesson_save(dict(lesson=L["id"], to="Complete", action="continue"))
+
+    def test_JW9_only_the_newest_watch_first_run_is_kept(self):
+        old = self.watch_done()["lesson"]
+        self.clear(); canceled = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]; self.clear()
+        self.clear(); other = self.complete()                                   # a Storyteller lesson: never touched
+        got = self.watch_done(); new = got["lesson"]
+        self.assertEqual(sorted(got["tidied"]), sorted([old["id"], canceled["id"]]))
+        runs = {r["run"] for r in c.state({})["runs"]}
+        self.assertEqual([x in runs for x in (old["id"], canceled["id"], other["id"], new["id"])], [False, False, True, True])
+        self.assertTrue({old["id"], canceled["id"]} <= {x["run"] for x in c.trash_items()})   # in the trash, so Restore works
+        test = self.watch_done(test=True)                                       # a TEST run never tidies a real one
+        self.assertEqual(test["tidied"], [])
+        self.assertIn(new["id"], {r["run"] for r in c.state({})["runs"]})
+        c.restore_run(dict(runs=[old["id"]]))                                   # a restored older run stays only until the next finish (Jenn, 12:47)
+        self.assertIn(old["id"], {r["run"] for r in c.state({})["runs"]})
+        self.assertIn(old["id"], self.watch_done()["tidied"])
+
+    # Hatchling (2026-12-27, note 66): unlocked within its limits; Watch First and Model Workshop may use it and keep it fixed
+    def test_LIM1_hatchling_changes_inside_its_limits(self):
+        L = self.new("hatch")
+        L = self.save(L, choices=self.choices(L, set={"steps": 600}))
+        self.assertEqual(L["lesson"]["set"], {"steps": 600})
+
+    def test_LIM2_hatchling_refuses_a_size_or_setting_outside_them(self):
+        L = self.new("hatch")
+        for ch in (dict(size="small"), dict(set={"steps": 601}), dict(set={"steps": 99})):
+            self.refused(lambda: self.save(L, choices=self.choices(L, **ch)))
+        self.assertEqual(c.read(c.run_folder(L["id"]) / "lesson.json")["set"], {"steps": 300})
+
+    def test_LIM3_a_saved_profile_cant_lift_the_limits(self):           # my-mine: same dataset, size small
+        L = self.new("hatch")
+        self.refused(lambda: self.save(L, choices=self.choices(L, profile="my-mine", size="small", set={})))
+        got = self.save(L, choices=self.choices(L, profile="my-mine", size="tiny", set={"steps": 500}))
+        self.assertEqual((got["lesson"]["profile"], got["lesson"]["limits"]["sizes"]), ("my-mine", ["tiny"]))
+
+    def test_LIM4_limits_hold_at_start_too(self):
+        L = self.save(self.in_progress("hatch"), page=9)
+        self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, size="small", guess="Words"))))
+        self.assertIsNone(c.running())
+
+    def test_JW3b_watch_first_uses_an_auto_lesson_and_keeps_it_fixed(self):
+        L = c.lesson_new(dict(profile="hatch", mode="watch"))["lesson"]
+        self.assertEqual((L["lesson"]["name"], L["lesson"]["locked"], L["lesson"]["limits"]), ("Watch First: Hatchling", True, None))
+        self.refused(lambda: self.save(L, choices=self.choices(L, set={"steps": 200})))
+
+    # Start clean (2026-12-25), from Welcome Back: before training, or once the model has finished; never while it trains
+    def test_SC1_start_clean_cancels_a_lesson_before_training(self):
+        for make in (lambda: self.new(), lambda: self.in_progress(), lambda: self.save(self.new(), to="Paused")):
+            self.clear(); L = make()
+            got = c.lesson_start_clean(dict(lesson=L["id"]))["lesson"]
+            self.assertEqual((got["status"], self.status(L)["reason"]), ("Canceled", "start_clean"))
+            self.assertIsNone(self.current())
+
+    def test_SC2_start_clean_refused_once_training_has_started(self):
+        L = self.training()
+        self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
+        self.assertEqual(self.status(L)["status"], "In Training")
+
+    def test_ISO_020_02_no_test_route_run_beside_a_lesson_in_training(self):   # Iso's report on c5e61bf
+        L = self.trained()                                                  # at the lock
+        q = dict(profile="first-look", size="tiny", data="storytime", set={}, name="NON-TEST bypass")
+        self.refused(lambda: c.start(dict(q)))
+        self.save(L, to="Complete", action="continue")
+        self.assertTrue(c.start(dict(q))["run"])                           # after Continue the test route works again
+
+    def test_ISO_020_04_a_damaged_old_watch_first_record_never_breaks_continue(self):
+        old = self.watch_done()["lesson"]
+        bad = tb.RUNS / "class-first-look-damaged"; bad.mkdir()
+        (bad / "lesson.json").write_text(json.dumps(dict(name="Watch First: Damaged", auto="watch", started=time.time())), encoding="utf-8")
+        (bad / "status.json").write_text("{", encoding="utf-8")
+        got = self.watch_done()                                                # Continue succeeds
+        self.assertEqual((got["lesson"]["status"], got["tidied"]), ("Complete", [old["id"]]))
+        self.assertTrue(bad.exists())                                          # the damaged record is kept, not trashed
+
+    def test_ISO_020_05_only_a_readable_finished_status_is_tidied(self):   # Iso's retest of e224fa0
+        for i, content in enumerate(("[]", "null", '{"status": "UNKNOWN"}', '"Complete"', "{", None)):   # None: no status.json at all
+            old = self.watch_done()["lesson"]
+            bad = tb.RUNS / f"class-first-look-odd-{i}"; bad.mkdir()
+            (bad / "lesson.json").write_text(json.dumps(dict(name="Watch First: Odd", auto="watch", started=time.time())), encoding="utf-8")
+            if content is not None:
+                (bad / "status.json").write_text(content, encoding="utf-8")
+            got = self.watch_done()
+            self.assertEqual(got["lesson"]["status"], "Complete", content)
+            self.assertIn(old["id"], got["tidied"], content)                  # the healthy old run still goes
+            self.assertNotIn(bad.name, got["tidied"], content)
+            self.assertTrue(bad.exists(), content)                             # the odd one is kept
+
+    def test_SC2b_start_clean_refused_at_the_lock(self):              # Iso's review (Jenn, 2026-12-27 12:47): the lock holds on the server
+        L = self.trained()
+        self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
+        self.assertEqual(self.status(L)["status"], "In Training")
+        self.assertEqual(self.save(L, to="Complete", action="continue")["status"], "Complete")   # Continue still ends it
+
+    def test_SC3_start_clean_needs_the_current_lesson(self):
+        L = self.new()
+        self.refused(lambda: c.lesson_start_clean(dict(lesson="class-not-mine")))
+        self.assertEqual(self.status(L)["status"], "Started")
 
     def test_R3_2_B13_first_look_cannot_switch_to_an_unlocked_profile(self):
         L = self.new("first-look")                                          # my-mine: saved by you, same dataset, unlocked

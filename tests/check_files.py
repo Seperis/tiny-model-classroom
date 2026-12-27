@@ -16,6 +16,7 @@ HERE = pathlib.Path(__file__).resolve().parent.parent
 OUT = HERE / "tests" / "results"; OUT.mkdir(parents=True, exist_ok=True)
 LOG = OUT / "files-latest.txt"
 BASE = __import__("os").environ.get("TMC_URL", "http://127.0.0.1:8770")   # TMC_URL lets the tests point at another copy
+__import__("os").environ["npm_config_update_notifier"] = "false"   # npm's "new version available" notice would read as a CSS failure (2026-12-27)
 APP = HERE / "app"
 html = (APP / "classroom.html").read_text(encoding="utf-8")
 css = (APP / "classroom.css").read_text(encoding="utf-8")
@@ -111,7 +112,7 @@ check("tooltip helper is a real button with a spoken name", 'tip=(t,label=' in s
 unnamed = [t for t in re.findall(r"\$\{tip\((.*?)\)\}", script) if not re.search(r",\s*'What[^']*\?'\s*$", t)]
 check("every tooltip has a question as its name", not unnamed, f"{len(unnamed)} without one")
 svgs = re.findall(r"<svg[^>]*>", script)
-check("every graphic has alt text", all('role="img"' in s and "aria-label=" in s for s in svgs), f"{len(svgs)} graphics")
+check("every graphic has alt text, or is marked decorative", all(('role="img"' in s and "aria-label=" in s) or 'aria-hidden="true"' in s for s in svgs), f"{len(svgs)} graphics")   # sidebar icons are decorative: the link says what it is (2026-12-27)
 check("every image has alt text", all("alt=" in i for i in re.findall(r"<img[^>]*>", script)))
 check("the progress bar says its value in words", 'aria-valuetext=' in script or "'aria-valuetext'" in script)
 check("the slide-out badge is silent for screen readers", re.search(r'content:"[^"]*"\s*/\s*""', css) is not None)
@@ -122,13 +123,13 @@ try:
     prof = json.loads((APP / "profiles.json").read_text(encoding="utf-8"))
     check("lessons file is valid", True, f"{len(prof)} lessons")
     ids = {p["id"]: p for p in prof}
-    check("First Look is locked", ids.get("first-look", {}).get("locked") is True)
+    check("Hatchling (first-look) has limits and is the auto lesson", ids.get("first-look", {}).get("auto") is True and bool(ids.get("first-look", {}).get("limits", {}).get("sizes")))
     off = re.search(r"const LESSONS_OFF=\[(.*?)\]", script)
     off = re.findall(r"'([^']+)'", off.group(1)) if off else []
     check("switched-off lessons still exist", off and all(o in ids for o in off), ", ".join(off))
 except Exception as e:
     check("lessons file is valid", False, e)
-check("switches set for this version", "const DOORS_ON=false" in script and "const ALLOW_OWN=false" in script)
+check("switches set for this version", "const DOORS_ON=false" in script and "const JUST_WATCH_ON=true" in script and "const ALLOW_OWN=false" in script)
 for f in ("tests/selftest.js", "requirements.txt", "setup/datasets.lock.json", "LICENSE", "README.md", "Setup.bat", "Open Classroom.bat"):
     check(f"{f} is present", (HERE / f).exists())
 

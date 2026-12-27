@@ -1,10 +1,9 @@
 @echo off
 title Tiny Model Classroom tests
 cd /d "%~dp0.."
-rem Same Python as Open Classroom.bat: the classroom's own, or the shared one a folder up.
+rem Same Python as Open Classroom.bat: the classroom's own (made by Setup.bat).
 set "V="
 if exist ".venv\Scripts\python.exe" set "V=.venv\Scripts\python.exe"
-if not defined V if exist "..\.venv\Scripts\python.exe" set "V=..\.venv\Scripts\python.exe"
 if not defined V (
   echo The classroom isn't set up on this computer yet. Double-click Setup.bat first.
   pause
