@@ -846,6 +846,19 @@ class LessonStatuses(Sandbox):
         self.assertEqual((got["lesson"]["status"], got["tidied"]), ("Complete", [old["id"]]))
         self.assertTrue(bad.exists())                                          # the damaged record is kept, not trashed
 
+    def test_ISO_020_05_only_a_readable_finished_status_is_tidied(self):   # Iso's retest of e224fa0
+        for i, content in enumerate(("[]", "null", '{"status": "UNKNOWN"}', '"Complete"', "{", None)):   # None: no status.json at all
+            old = self.watch_done()["lesson"]
+            bad = tb.RUNS / f"class-first-look-odd-{i}"; bad.mkdir()
+            (bad / "lesson.json").write_text(json.dumps(dict(name="Watch First: Odd", auto="watch", started=time.time())), encoding="utf-8")
+            if content is not None:
+                (bad / "status.json").write_text(content, encoding="utf-8")
+            got = self.watch_done()
+            self.assertEqual(got["lesson"]["status"], "Complete", content)
+            self.assertIn(old["id"], got["tidied"], content)                  # the healthy old run still goes
+            self.assertNotIn(bad.name, got["tidied"], content)
+            self.assertTrue(bad.exists(), content)                             # the odd one is kept
+
     def test_SC2b_start_clean_refused_at_the_lock(self):              # Iso's review (Jenn, 2026-12-27 12:47): the lock holds on the server
         L = self.trained()
         self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
