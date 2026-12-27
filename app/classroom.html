@@ -174,8 +174,8 @@ function nav(){
     +(way?`<div class="nway"><span class="nway-name">${way}</span><span class="nway-dot" aria-hidden="true">&middot;</span><button type="button" class="link nway-chg" data-page="classroom" aria-label="Change how you learn">change?</button></div>`:'');
   $('#nav').innerHTML=sec('Welcome',`<button type="button" data-page="aboard" ${xp==='aboard'?'aria-current="page"':''}>${ic('home')}<span>Welcome Aboard</span></button>${btn(0,ic('map'))}${soon('sliders','Settings')}${soon('info','About')}`)   /* The Big Picture moved up (Jenn, 07:01, note 56) */   /* next section: Learn by Doing (was Let's Train a Tiny Model; Jenn, 08:22) */
     +sec('Learn by Doing',room+box+`<button type="button" data-history ${hist?'aria-current="step"':''}>${ic('history')}<span>Run History</span></button>`)
-    +sec('Explore a Model',soon('eye','Where It Looks')+soon('bulb','What It Learned')+soon('thermo','Temperature &amp; Sampling'))
-    +sec('How AI Works',soon('book','2017: When AI Said Bingo')+soon('book','Raising a Silicon Toddler')+soon('book','Algebra Remembers Caesar'),'nsec-ai')   /* Jenn's lesson titles (05:36; Caesar shortened 05:38 so all three fit at the normal size) */
+    +sec('Explore a Model',soon('eye','Where It Looks')+soon('bulb','What It Learned'))   /* Temperature & Sampling removed (Jenn, 2026-12-27 11:54) */
+    +sec('More About AI',soon('book','2017: A Transformer Is Born')+soon('book','The Education of a Function')+soon('book','Algebra Can Remember Caesar'),'nsec-ai')   /* Jenn, 2026-12-27 11:54: section renamed from How AI Works, new lesson titles. Earlier titles (05:36; Caesar shortened 05:38 so all three fit at the normal size) */
     +modelGen()
     +'<p class="nfoot" aria-hidden="true"><em>* Coming soon</em></p>'
     +`<button type="button" class="nfiles" data-page="files" ${xp==='files'?'aria-current="page"':''}>${ic('folder')}<span>Wait, where are my files stored?</span></button>`;

@@ -391,7 +391,7 @@ nav .nfiles{color:var(--seen);margin-left:var(--s-1)}nav .nfiles .ic{stroke:var(
 /* A button that moves the page forward sits at the right; Back stays left (note 43). */
 .row .btn[data-go="1"]{margin-left:auto}
 /* Sidebar: links 26px each (note 42), pageless links get an asterisk explained once under the boxes, and How AI Works'
-   lesson titles fit at the normal size (05:38). */
+   lesson titles fit at the normal size (05:38; More About AI since 11:54). */
 nav .nbox>button,nav .npages button{min-height:1.857em;padding-top:var(--s-1);padding-bottom:var(--s-1)}   /* in em, so link height follows font size: 26px at 14px, 22px at 12px (Jenn, 05:39) */
 nav .star{color:var(--soft);margin-left:0.1em}
 nav .nfoot{margin:calc(-1 * var(--s-3)) 0 var(--s-4) var(--s-2);font-size:var(--t-small);color:var(--soft);line-height:var(--lh-tight)}
