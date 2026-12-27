@@ -12,16 +12,17 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | Classroom: the lesson list (step 1) | `Pick a lesson` |
 | Classroom: the doors (How Do You Want to Learn?; an extra page, not a step) | `xp='classroom'` |
 | Welcome Aboard / Where Are My Files Stored? (sidebar link: "Wait, where are my files stored?") | `xp='aboard'` / `xp='files'` |
-| Meet the Data, Split the Data, See like a Model, Choose a Size, Choose the Settings, Review Your Choices, What You'll See, Make a Guess, Watch It Learn, Watch It Grow Up, Talk to It, What Happened? | the same words in sentence case (`Meet the data` and so on) |
+| Meet the Data, Split the Data, See like a Model, Choose the Size, Choose the Settings, Review Your Choices, What You'll See, Make a Guess, Watch It Learn, Watch It Grow Up, Talk to It, What Happened? | the same words in sentence case (`Meet the data` and so on) |
 | Run History | `history` |
+| Stages (Current lesson box, top bar markers): Explore Your Training Data, Configure Your Model, Get Ready to Train, Train Your Model, Wrapping Up | `STAGES` in classroom.html. The **Wrapping Up stage** (Talk to It, What Happened?) is not the **Wrapping Up status** (Watch It Grow Up to Talk to It, shown as Training Done) until note 59 retires the status |
 | Model Workshop | mode `quick` |
 
 ## The statuses
 
 | Status | Its pages | Frozen pages show | Ends |
 |---|---|---|---|
-| Started | Meet the Data → Choose a Size | nothing (everything usable) | no |
-| In Progress | Choose the Settings → Make a Guess (Meet the Data → Choose a Size still count as inside the lesson) | nothing | no |
+| Started | Meet the Data → Choose the Size | nothing (everything usable) | no |
+| In Progress | Choose the Settings → Make a Guess (Meet the Data → Choose the Size still count as inside the lesson) | nothing | no |
 | In Training | Watch It Learn | training notice | no |
 | Wrapping Up | Watch It Grow Up → Talk to It | (never seen: leaving makes it Not Complete) | no |
 | Not Complete | Watch It Grow Up → Talk to It | "Finish it" notice | no |
@@ -35,7 +36,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 - **Paused** means leaving the lesson's pages for anywhere except Classroom (The Big Picture, Welcome Aboard, Where Are My Files Stored?, Run History). (Jenn, 2026-12-27 07:51: pages renamed and added since notes 56-58.) It remembers what it was paused from and goes back to exactly that.
 - **Point of No Return:** from In Training until Complete or Canceled, every page before Watch It Learn is read-only.
 - When a lesson ends (Complete or Canceled), it isn't the current lesson any more. Anything still on screen from it is a past run.
-- Coming back to a lesson opens **the last page in the workflow you reached**, not the page you happened to be rereading (Jenn, 17:39). Going back to an earlier page never moves your place back, and your place never goes past the pages your status allows (Started: Meet the Data → Choose a Size; In Progress: Choose the Settings → Make a Guess; In Training: Watch It Learn; Wrapping Up and Not Complete: Watch It Grow Up → Talk to It).
+- Coming back to a lesson opens **the last page in the workflow you reached**, not the page you happened to be rereading (Jenn, 17:39). Going back to an earlier page never moves your place back, and your place never goes past the pages your status allows (Started: Meet the Data → Choose the Size; In Progress: Choose the Settings → Make a Guess; In Training: Watch It Learn; Wrapping Up and Not Complete: Watch It Grow Up → Talk to It).
 - **Only Continue moves a lesson on** (Iso R3-1). A2, A12, A16 and A18 happen only when Continue is pressed on their page, and only after that page has been reached. Arriving at the next page any other way (the sidebar, an old tab, a past run's sidebar) changes nothing, and the server checks the same thing.
 - **Changes reach the classroom in the order you made them** (Iso R3-4): one save waits for the one before, and a move you've already overtaken with a newer one never redraws the page.
 - Statuses are internal names. Students see the friendly labels in section F.
@@ -49,15 +50,15 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | ID | From → To | How (page → button) | Then | Check |
 |---|---|---|---|---|
 | A1 | (none) → Started | Classroom → a lesson name, with no current lesson | Meet the Data opens with that lesson | S B |
-| A2 | Started → In Progress | Choose a Size → Continue | Choose the Settings opens | S B |
-| A3 | Started → Paused | from Meet the Data → Choose a Size, go to The Big Picture or Run History | paused from Started | S B |
+| A2 | Started → In Progress | Choose the Size → Continue | Choose the Settings opens | S B |
+| A3 | Started → Paused | from Meet the Data → Choose the Size, go to The Big Picture or Run History | paused from Started | S B |
 | A4a | Started → Canceled | Back to the lesson list → **the same** lesson name → "Yes, start over" | old lesson Canceled (`new_lesson`), a new one Started, Meet the Data | S B |
 | A4b | Started → Canceled | Back to the lesson list → **another** lesson name → "Yes, start X" | same, with the other lesson | S B |
 | A5 | In Progress → In Training | Make a Guess → a guess → Start training | Watch It Learn, training | S B |
-| A6 | In Progress → Paused | from Choose the Settings → Make a Guess (or back on Meet the Data → Choose a Size), go to The Big Picture or Run History | paused from In Progress | S B |
+| A6 | In Progress → Paused | from Choose the Settings → Make a Guess (or back on Meet the Data → Choose the Size), go to The Big Picture or Run History | paused from In Progress | S B |
 | A7 | In Progress → Canceled | Review Your Choices → Start Over → "Yes, start over" | `start_over`; The Big Picture, no current lesson | S B |
 | A8 | In Progress → Canceled | sidebar → Classroom → a lesson name → "Yes" | `new_lesson`; the new lesson Started (Claude's addition, follows the front-door rule) | S B |
-| A9 | Paused → Started | (paused from Started) back to a page from Meet the Data to Choose a Size: sidebar, "Ready to go back?" in the top bar, or its Run History entry | "Go back to it" and Run History: the last page you reached | S B |
+| A9 | Paused → Started | (paused from Started) back to a page from Meet the Data to Choose the Size: sidebar, "Ready to go back?" in the top bar, or its Run History entry | "Go back to it" and Run History: the last page you reached | S B |
 | A10 | Paused → In Progress | (paused from In Progress) the same ways | the same | S B |
 | A11 | Paused → Canceled | Classroom → a lesson name → "Yes" | `new_lesson` | S B |
 | A12 | In Training → Wrapping Up | Watch It Learn → Continue (on once training has finished) | Watch It Grow Up | S B |
@@ -72,7 +73,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 
 | ID | Status | Attempt | Must happen instead | Check |
 |---|---|---|---|---|
-| B1 | Started | reach Choose the Settings → Make a Guess without Continue on Choose a Size (sidebar) | those sidebar entries are off; the server refuses In Progress-only actions | S B |
+| B1 | Started | reach Choose the Settings → Make a Guess without Continue on Choose the Size (sidebar) | those sidebar entries are off; the server refuses In Progress-only actions | S B |
 | B2 | Started | click a size card | still Started (only Continue moves it on); First Look's other sizes stay off | B |
 | B3 | Started / In Progress | Back to the lesson list, or the sidebar to Classroom | no change (front door, not Paused) | S B |
 | B4 | In Training, Wrapping Up, Not Complete | start another lesson | lesson names are off on the lesson list; the server refuses a new lesson | S B |
@@ -195,7 +196,7 @@ And (Jenn, 20:32): **going back to an earlier page doesn't make the pages you le
 
 ## W. Welcome and the ways in (2026-12-25, rewritten 2026-12-27)
 
-The classroom opens on **Welcome Aboard** (three cards). **The Big Picture** (step 0, in the Welcome section) introduces pretraining and the timeline. **Classroom** has two pages: **the doors** (Just Watch, Train a Model, Broken on Purpose; an extra page, not a step) and **the lesson list** (step 1). Without a way in chosen, Classroom opens the doors; with one, the lesson list. Back on the lesson list returns to the doors and keeps the way in.
+The classroom opens on **Welcome Aboard** (three cards). **The Big Picture** (step 0, in the Welcome section) introduces pretraining and the timeline. **Classroom** has two pages: **the doors** (Just Watch, Train a Tiny Model, Broken on Purpose; an extra page, not a step) and **the lesson list** (step 1). Without a way in chosen, Classroom opens the doors; with one, the lesson list. Back on the lesson list returns to the doors and keeps the way in.
 
 ## JW. Just Watch and Model Workshop (2026-12-25; Quick Start renamed Model Workshop 2026-12-27)
 
@@ -212,8 +213,8 @@ Both make every choice in First Look for you (lesson.json `auto`: `watch` or `qu
 | JW4 | a Just Watch lesson still can't train before reaching Make a Guess | S |
 | JW5 | with a lesson going (Started, In Progress, Paused): both ask first ("Start Just Watch?" / "Start Model Workshop?"); "Yes" cancels it (`new_lesson`, as A4/A8/A11), "Keep my lesson" changes nothing | B |
 | JW6 | from In Training until Complete or Canceled, the Just Watch card is off on the doors and Model Workshop is off in the sidebar ("Finish your lesson first") (the freeze, D) | B |
-| JW7 | Just Watch pages: Choose a Size and Choose the Settings show why each was picked instead of "Why can't I…?", with no Reset; Review says the classroom picked everything, "Picked for you", and has no Save training profile; Make a Guess is **Here We Go**, with no guess and Start training on | B |
-| JW7b | Just Watch, picking while you watch: the first time Choose a Size opens, no size is picked; a dashed highlight steps down from the biggest size to the picked one, which then lights up, and the reason fades in. The first time Choose the Settings opens, each setting says "Choosing…" and is filled in one at a time, top to bottom, then the totals and the reason appear. Going back shows the choice already made. Reduced motion: no animation. Screen readers hear what was picked | B |
+| JW7 | Just Watch pages: Choose the Size and Choose the Settings show why each was picked instead of "Why can't I…?", with no Reset; Review says the classroom picked everything, "Picked for you", and has no Save training profile; Make a Guess is **Here We Go**, with no guess and Start training on | B |
+| JW7b | Just Watch, picking while you watch: the first time Choose the Size opens, no size is picked; a dashed highlight steps down from the biggest size to the picked one, which then lights up, and the reason fades in. The first time Choose the Settings opens, each setting says "Choosing…" and is filled in one at a time, top to bottom, then the totals and the reason appear. Going back shows the choice already made. Reduced motion: no animation. Screen readers hear what was picked | B |
 | JW8 | Just Watch after training: Watch It Grow Up plays by itself (Pause, Play, Play again; dragging the slider stops it); Talk to It writes once by itself | B |
 
 ## SC. Welcome Back: reopening with a lesson left unfinished (2026-12-25)
@@ -258,7 +259,7 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 | Question, another lesson (A4b, A8, A11) | **Start a new lesson?** Picking **X** cancels your current lesson, **Y**, and clears the choices you've made for it. Your saved profiles and past runs stay safe. [Keep my lesson] [Yes, start X] |
 | Watch it learn after A14 | This run stopped before it finished, so this lesson is over. Its charts and writing stay in Run history. **Start over** |
 | Spoken, when frozen pages unlock after A14/A15 | Training stopped before it finished, so your lesson was canceled. |
-| Sidebar tooltip, Choose the settings → Make a guess while Started (B1) | Continue from Choose a size first |
+| Sidebar tooltip, Choose the settings → Make a guess while Started (B1) | Continue from Choose the Size first (page renamed 2026-12-27) |
 | Sidebar tooltip, Watch it grow up and Talk to it while In Training | Press Continue on Watch it learn first (while still training: "Opens when training finishes", as before) |
 | Sidebar tooltip, What happened? during Wrapping Up and Not Complete | Press Continue on Talk to it first |
 | Past-run bar (G1, G4) | You're looking at a past run: **Storyteller**, started 12/24/2026, 2:05:00 PM (the computer's own date format). [Back to your lesson] or [Back to Run history] |

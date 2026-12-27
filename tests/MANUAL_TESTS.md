@@ -45,7 +45,7 @@ The full list is `tests\STATUS_MATRIX.md`. Most of it is checked by the safety t
 Do this once each for **First Look**, **Storyteller** and **Bard in Training**. Read every page as if you'd never seen it.
 
 - [ ] Welcome: the introduction and the How Pretraining Works timeline, then a **Ready?** button. No lesson choices on Welcome.
-- [ ] Pick a lesson, first: **How Do You Want to Learn?** with the three ways in. **Just Watch** and **Train a Model** are clickable; Broken on Purpose says Coming soon. **Train a Model** shows its lessons on the same page; **Back** there returns to the three ways in. The three ways in have no Back button (Welcome is in the sidebar).
+- [ ] Pick a lesson, first: **How Do You Want to Learn?** with the three ways in. **Just Watch** and **Train a Tiny Model** are clickable; Broken on Purpose says Coming soon. **Train a Tiny Model** shows its lessons on the same page; **Back** there returns to the three ways in. The three ways in have no Back button (Welcome is in the sidebar).
 - [ ] Sidebar, before you pick a lesson: only **Welcome** shows and **Pick a lesson**, with "The rest of the steps appear once you pick a lesson." Pick a lesson → the lesson's steps appear.
 - [ ] Sidebar: steps you haven't reached are greyed out and can't be clicked.
 - [ ] Just Watch or Quick Start lesson: the sidebar has no **Pick a lesson** step.
@@ -83,13 +83,13 @@ Just Watch, start to finish, with no lesson going:
 - [ ] What happened? says **Its final work**, not "Your guess was". Run history: the first column is headed **Run**, and the run is **Just Watch: First Look**.
 
 Quick Start:
-- [ ] The sidebar has a header above Welcome that names the workflow you're in (**Lesson Steps** with nothing going; **Just Watch**, **Quick Start**, **Train a Model** or **Broken on Purpose** once you've started one, including for a past run you open), and a **Tools** section under the workflow steps, above Run history: **Quick Start**, with "A First Look model in one click, straight to training." under it. Welcome has no Quick Start line.
+- [ ] The sidebar has a header above Welcome that names the workflow you're in (**Lesson Steps** with nothing going; **Just Watch**, **Quick Start**, **Train a Tiny Model** or **Broken on Purpose** once you've started one, including for a past run you open), and a **Tools** section under the workflow steps, above Run history: **Quick Start**, with "A First Look model in one click, straight to training." under it. Welcome has no Quick Start line.
 - [ ] Sidebar → **Quick Start**, from any page → Watch it learn, training, with no other page in between. Run history: **Model Workshop: First Look** (runs made before 2026-12-27 keep **Quick Start: First Look**).
 - [ ] While it trains, the sidebar shows every page up to Make a guess as reached, each read-only. Quick Start is greyed out ("Finish your lesson first") and the Just Watch card is off on Welcome until the lesson is finished.
 
 Both:
 - [ ] With a Storyteller lesson going (say, on Choose a size), Pick a lesson → **Just Watch** asks **Start Just Watch?**, and **Quick Start** asks **Start Quick Start?**, naming your lesson. **Keep my lesson** changes nothing; **Yes** cancels it (Run history: canceled for a new lesson).
-- [ ] A First Look started from Train a Model is still plain **First Look**, asks for a guess, and shows "Why can't I…?" as before.
+- [ ] A First Look started from Train a Tiny Model is still plain **First Look**, asks for a guess, and shows "Why can't I…?" as before.
 - [ ] Keyboard and Narrator: the Start question (Tab between the buttons, Escape closes it as "Keep my lesson"); Pause on Watch it grow up can be reached and pressed.
 
 ## 3b. Welcome Back (reopening with a lesson left unfinished)
