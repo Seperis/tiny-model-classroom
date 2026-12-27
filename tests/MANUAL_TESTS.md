@@ -82,6 +82,7 @@ Watch First, start to finish, with no lesson going:
 - [ ] Make a guess: **Here We Go**, no guess cards, **Start training** is on → Watch it learn fills in live.
 - [ ] Meet Your Model, Watch It Grow Up tab: plays from birth to the end by itself. **Pause** stops it; **Play** goes on; at the end it says **Play again**. Dragging the slider stops it.
 - [ ] Talk to It tab: it has already written once the first time the tab opens; **Let it write** still works with your own beginning.
+- [ ] Do Watch First twice, to the end. Run history has only the newer **Watch First: Hatchling**; the older one is in **What's in the trash?** and **Restore** brings it back. Start a third and Start Over partway → the second one is still there.
 - [ ] What happened? says **Its final work**, not "Your guess was". Run history: the first column is headed **Run**, and the run is **Watch First: Hatchling**.
 
 Quick Start:

@@ -764,6 +764,28 @@ class LessonStatuses(Sandbox):
         self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess=""))))
         self.assertIsNone(c.running())
 
+    # Watch First keeps only its newest finished run (Jenn, 2026-12-27 11:06: "so it can be used for comparison")
+    def watch_done(self, test=False):
+        self.clear()
+        L = c.lesson_new(dict(profile="first-look", mode="watch", test=test or None))["lesson"]
+        L = self.save(self.save(self.save(L, page=4), to="In Progress", action="continue"), page=9)
+        L = c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]
+        self.finish(L)
+        return c.lesson_save(dict(lesson=L["id"], to="Complete", action="continue"))
+
+    def test_JW9_only_the_newest_watch_first_run_is_kept(self):
+        old = self.watch_done()["lesson"]
+        self.clear(); canceled = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]; self.clear()
+        self.clear(); other = self.complete()                                   # a Storyteller lesson: never touched
+        got = self.watch_done(); new = got["lesson"]
+        self.assertEqual(sorted(got["tidied"]), sorted([old["id"], canceled["id"]]))
+        runs = {r["run"] for r in c.state({})["runs"]}
+        self.assertEqual([x in runs for x in (old["id"], canceled["id"], other["id"], new["id"])], [False, False, True, True])
+        self.assertTrue({old["id"], canceled["id"]} <= {x["run"] for x in c.trash_items()})   # in the trash, so Restore works
+        test = self.watch_done(test=True)                                       # a TEST run never tidies a real one
+        self.assertEqual(test["tidied"], [])
+        self.assertIn(new["id"], {r["run"] for r in c.state({})["runs"]})
+
     # Hatchling (2026-12-27, note 66): unlocked within its limits; Watch First and Model Workshop may use it and keep it fixed
     def test_LIM1_hatchling_changes_inside_its_limits(self):
         L = self.new("hatch")

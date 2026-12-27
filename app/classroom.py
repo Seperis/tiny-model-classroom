@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 15  # 15: In Progress starts with Continue on See like a model, so the statuses follow the stages (Jenn, 2026-12-27 10:40). 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 16  # 16: only the newest finished Watch First run is kept; older ones go to the trash (Jenn, 2026-12-27 11:06). 15: In Progress starts with Continue on See like a model, so the statuses follow the stages (Jenn, 2026-12-27 10:40). 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -486,7 +486,13 @@ def lesson_save(q):
         if "choices" in q:
             write_atomic(f / "lesson.json", json.dumps(L))
         st = write_status(f, st)
-    return dict(lesson=lesson_view(f, st))
+        tidied = []
+        if st["status"] == COMPLETE and status != COMPLETE and (L or {}).get("auto") == "watch":
+            try:
+                tidied = _keep_newest_watch_first(f)
+            except (Oops, OSError):                    # tidying never stops a lesson from finishing
+                pass
+    return dict(lesson=lesson_view(f, st), tidied=tidied)
 
 
 def _train(folder, pid, size, data, sets):
@@ -809,21 +815,45 @@ def delete_runs(q):
         cur, _ = _current()
         if cur is not None and any(f.name.lower() == cur.name.lower() for f in folders):
             raise Oops("That's your current lesson, so it can't be deleted. Finish it or cancel it first.")
-        home(TRASH); TRASH.mkdir(exist_ok=True)
-        trash_root = home(TRASH)
-        moved, failed = [], []
-        for f in folders:
-            with model_lock:                            # order is always lock, then model_lock: never the other way
-                drop_cached_models(f)
-            dest = trash_root / f.name
-            if os.path.lexists(dest):
-                dest = trash_root / f"{f.name}-{time.strftime('%H%M%S')}"
-            try:
-                os.replace(f, dest)
-                moved.append(f.name)
-            except OSError as e:
-                failed.append(dict(run=f.name, why=str(e)))
+        moved, failed = _to_trash(folders)
     return dict(moved=moved, failed=failed)
+
+
+def _to_trash(folders):
+    """The one move both Delete and the Watch First tidy-up use: one rename each, into trash/. Caller holds lock."""
+    home(TRASH); TRASH.mkdir(exist_ok=True)
+    trash_root = home(TRASH)
+    moved, failed = [], []
+    for f in folders:
+        with model_lock:                                # order is always lock, then model_lock: never the other way
+            drop_cached_models(f)
+        dest = trash_root / f.name
+        if os.path.lexists(dest):
+            dest = trash_root / f"{f.name}-{time.strftime('%H%M%S')}"
+        try:
+            os.replace(f, dest)
+            moved.append(f.name)
+        except OSError as e:
+            failed.append(dict(run=f.name, why=str(e)))
+    return moved, failed
+
+
+def _keep_newest_watch_first(done):
+    """Jenn, 2026-12-27 11:06: "keep only the most recent Watch First so it can be used for comparison". Called once a Watch First
+    lesson is Complete: every other Watch First run (older, finished or canceled) goes to the trash, where Restore still works.
+    Test runs and real runs never tidy each other. A move that fails is left in Run History. Caller holds lock."""
+    test = str(read_in(done, "lesson.json").get("name", "")).startswith("TEST: ")
+    now, old = (running() or "").lower(), []
+    for p in home(tb.RUNS).glob("*/lesson.json"):
+        try:
+            f = run_folder(p.parent.name)
+            L = read_in(f, "lesson.json")
+        except (Oops, ValueError, OSError):
+            continue
+        if (isinstance(L, dict) and L.get("auto") == "watch" and f.name.lower() not in (done.name.lower(), now)
+                and str(L.get("name", "")).startswith("TEST: ") == test and status_of(f)["status"] in FINISHED):
+            old.append(f)
+    return _to_trash(old)[0] if old else []
 
 
 def trash_list(_):
