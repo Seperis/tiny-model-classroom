@@ -497,10 +497,10 @@ class LessonStatuses(Sandbox):
         return c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise")))["lesson"]
     def finish(self, L):
         (c.run_folder(L["id"]) / "summary.json").write_text("{}", encoding="utf-8"); c.job["proc"].code = 0
-    def wrapping(self):                                # Continue on Watch it learn (A12)
-        L = self.training(); self.finish(L); return self.save(L, to="Wrapping Up", action="continue", page=11)
-    def complete(self, L):                             # reach Talk to it, then Continue (A16, A18)
-        return self.save(self.save(L, page=12), to="Complete", action="continue")
+    def trained(self):                                 # training finished, waiting for Continue (note 61's lock)
+        L = self.training(); self.finish(L); return L
+    def complete(self):                                # Continue on Watch it learn: the lesson ends at What happened? (A12, note 61)
+        return self.save(self.trained(), to="Complete", action="continue")
     def refused(self, call):
         with self.assertRaises(c.Oops):
             call()
@@ -553,7 +553,8 @@ class LessonStatuses(Sandbox):
             self.assertEqual((L["status"], L["paused_from"], L["page"]), (was, None, place))
 
     def test_A12_continue_after_training(self):
-        self.assertEqual(self.wrapping()["status"], "Wrapping Up")
+        L = self.complete()
+        self.assertEqual((L["status"], self.current()), ("Complete", None))
 
     def test_A13_stop_cancels(self):
         L = self.training()
@@ -574,12 +575,15 @@ class LessonStatuses(Sandbox):
         self.assertIsNone(self.current())
         self.assertEqual(self.status(L)["reason"], "closed")
 
-    def test_A16_A17_A18_finishing(self):
-        L = self.complete(self.wrapping())
-        self.assertEqual((L["status"], self.current()), ("Complete", None))
-        L = self.save(self.wrapping(), to="Not Complete")
-        self.assertEqual(self.current()["status"], "Not Complete")
-        self.assertEqual(self.complete(L)["status"], "Complete")
+    def test_A16_old_wrapping_up_and_not_complete_read_as_complete(self):   # note 61: those statuses are gone
+        for old in ("Wrapping Up", "Not Complete"):
+            self.clear(); L = self.trained(); f = c.run_folder(L["id"]); c.job.update(proc=None, run=None)
+            c.write_status(f, dict(c.status_of(f), status=old, page=11))
+            self.assertEqual((self.status(L)["status"], self.current()), ("Complete", None))
+            self.assertEqual(next(r for r in c.state({})["runs"] if r["run"] == L["id"])["status"]["status"], "Complete")
+            self.refused(lambda: self.save(L, to="Complete", action="continue"))      # it isn't the current lesson any more
+        f = self.make_run("old-wrap-no-model"); c.write_status(f, dict(status="Wrapping Up", page=11))
+        self.assertEqual(c.status_of(f)["status"], "Canceled")                       # no finished model: it can't be Complete
 
     # ---- B. changes that must not happen ----
     def test_B1_no_training_from_started(self):
@@ -589,15 +593,15 @@ class LessonStatuses(Sandbox):
         self.assertEqual(self.status(L)["status"], "Started")
 
     def test_B4_nothing_new_while_frozen(self):
-        for get in (self.training, self.wrapping, lambda: self.save(self.wrapping(), to="Not Complete")):
+        for get in (self.training, self.trained):
             self.clear(); L = get()
             self.refused(lambda: self.new("bard", cancel=L["id"]))
             self.refused(lambda: self.new("bard"))
             self.assertEqual(self.current()["id"], L["id"])
 
-    def test_B6_no_wrapping_up_before_training_finishes(self):
+    def test_B6_no_complete_before_training_finishes(self):
         L = self.training()
-        self.refused(lambda: self.save(L, to="Wrapping Up"))
+        self.refused(lambda: self.save(L, to="Complete", action="continue"))   # Continue can't end it before the model has finished
         self.refused(lambda: self.save(L, to="Complete"))
         self.refused(lambda: self.save(L, to="Canceled"))                 # only Stop cancels training
         self.refused(lambda: self.save(L, to="Paused"))                   # B5: leaving Watch it learn pauses nothing
@@ -608,13 +612,13 @@ class LessonStatuses(Sandbox):
         self.assertFalse(c.stop(dict(run=L["id"]))["stopped"])
         self.assertEqual(self.current()["status"], "In Training")
 
-    def test_B8_B9_no_way_out_of_wrapping_up_but_complete(self):
-        for get in (self.wrapping, lambda: self.save(self.wrapping(), to="Not Complete")):
-            self.clear(); L = get()
-            for to in ("Canceled", "Paused", "Started", "In Progress", "In Training"):
-                self.refused(lambda: self.save(L, to=to))
-        self.refused(lambda: self.save(L, to="Wrapping Up"))                # Not Complete never goes back to Wrapping Up
-        self.assertEqual(self.save(L, page=11)["status"], "Not Complete")  # coming back keeps it Not Complete
+    def test_B8_B9_a_finished_model_waits_for_continue(self):        # note 61's lock: Continue is the only way on
+        L = self.trained()
+        for to in ("Canceled", "Paused", "Started", "In Progress", "Wrapping Up", "Not Complete"):
+            self.refused(lambda: self.save(L, to=to))
+        self.refused(lambda: self.save(L, page=11))                              # no page past Watch it learn
+        self.refused(lambda: self.new("bard", cancel=L["id"]))
+        self.assertEqual((self.current()["status"], self.save(L, page=3)["page"]), ("In Training", 10))
 
     def test_B10_paused_resumes_only_what_it_was(self):
         L = self.save(self.new(), to="Paused")
@@ -625,11 +629,11 @@ class LessonStatuses(Sandbox):
         L = self.save(self.in_progress(), to="Canceled")
         for kw in (dict(to="In Progress"), dict(page=3), dict(choices=self.choices(L))):
             self.refused(lambda: self.save(L, **kw))
-        done = self.complete(self.wrapping())
-        self.refused(lambda: self.save(done, to="Not Complete"))
+        done = self.complete()
+        self.refused(lambda: self.save(done, to="In Training"))
 
     def test_B12_choices_locked_from_in_training_on(self):
-        for get in (self.training, self.wrapping, lambda: self.save(self.new(), to="Paused")):
+        for get in (self.training, self.trained, lambda: self.save(self.new(), to="Paused")):
             self.clear(); L = get()
             self.refused(lambda: self.save(L, choices=self.choices(L, size="tiny")))
         self.clear(); L = self.new()
@@ -690,12 +694,10 @@ class LessonStatuses(Sandbox):
         L = self.save(L, page=5)
         self.assertEqual(self.save(L, to="In Progress", action="continue", page=6)["status"], "In Progress")
 
-    def test_R3_1_A12_A16_A18_need_continue(self):
-        L = self.training(); self.finish(L)
-        self.refused(lambda: self.save(L, to="Wrapping Up", page=11))
-        L = self.save(L, to="Wrapping Up", action="continue", page=11)
-        self.refused(lambda: self.save(L, to="Complete", action="continue"))    # Talk to it never reached
-        self.refused(lambda: self.save(self.save(L, page=12), to="Complete"))   # reached, but no Continue
+    def test_R3_1_A12_needs_continue(self):
+        L = self.trained()
+        self.refused(lambda: self.save(L, to="Complete"))                                  # no Continue: the sidebar, a stale tab
+        self.refused(lambda: self.save(L, to="Complete", action="continue", page=11))      # a page that isn't the lesson's any more
         self.assertEqual(self.save(L, to="Complete", action="continue")["status"], "Complete")
 
     def test_R3_1_B18_E1_a_stale_page_never_moves_your_place(self):     # her second probe: page 3 during training
@@ -802,8 +804,8 @@ class LessonStatuses(Sandbox):
         self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
         self.assertEqual(self.status(L)["status"], "In Training")
 
-    def test_SC2b_start_clean_ends_a_trained_lesson_and_keeps_its_model(self):   # Wrapping Up, and In Training once finished
-        for make in (self.wrapping, lambda: (lambda L: (self.finish(L), L)[1])(self.training())):
+    def test_SC2b_start_clean_ends_a_trained_lesson_and_keeps_its_model(self):   # In Training once its model has finished (Wrapping Up is gone, note 61)
+        for make in (self.trained,):
             self.clear(); L = make(); f = c.run_folder(L["id"])
             self.assertEqual(c.lesson_start_clean(dict(lesson=L["id"]))["lesson"]["status"], "Canceled")
             self.assertTrue((f / "summary.json").exists())

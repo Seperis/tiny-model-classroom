@@ -108,9 +108,6 @@
       check(L + 'chart: one dot per exam, per line', document.querySelectorAll('#lvB svg circle').length === ev.length * 2, `${document.querySelectorAll('#lvB svg circle').length} dots, ${ev.length} exams`);
       check(L + "chart alt text gives today's loss", document.querySelector('#lvB svg').getAttribute('aria-label').includes(fx(z.val_loss)));
       check(L + 'progress bar says it in words', document.querySelector('#lvA .bar').getAttribute('aria-valuetext').startsWith(`${num(now)} of ${num(max)}`));
-      go(STEPS.indexOf('Watch it grow up')); await wait(1200);
-      const sl = document.getElementById('sl'), ages = new Set(sm.map(x => x.step)).size;
-      check(L + 'grow-up slider has one stop per sample age', Number(sl?.max) + 1 === ages, `${Number(sl?.max) + 1} vs ${ages}`);
       go(STEPS.indexOf('What happened?')); await wait(1500);
       const fl = Number(B.summary.final_dev_loss).toFixed(2);
       check(L + 'What happened? shows the final loss', visibleText().includes(fl), fl);
@@ -119,12 +116,20 @@
       const pr = document.getElementById('printout'), prText = pr?.innerText || '';
       check(L + 'Print or save as PDF builds the full report', asked === 1 && pr.querySelectorAll('h2').length === 7 && prText.includes(fl) && pr.querySelectorAll('svg circle').length === ev.length * 2 && !/\$\{|undefined|NaN|\[object /.test(prText),
         `${pr?.querySelectorAll('h2').length} sections, ${pr?.querySelectorAll('svg circle').length} chart dots`);
-      go(STEPS.indexOf('Talk to it')); await wait(1000);
+      check(L + 'What happened? ends with GO MEET YOUR MODEL!', document.getElementById('meetgo')?.textContent === 'GO MEET YOUR MODEL!');
+      document.getElementById('meetgo')?.click(); await wait(1500);
+      const tabs = [...document.querySelectorAll('#main [role=tab]')].map(b => b.textContent).join(' | ');
+      check(L + 'GO MEET YOUR MODEL! opens Meet Your Model, two tabs, on Watch It Grow Up (note 62)', xp === 'meet' && tabs === 'Watch It Grow Up | Talk to It' && document.getElementById('tab-grow')?.getAttribute('aria-selected') === 'true', tabs);
+      const sl = document.getElementById('sl'), ages = new Set(sm.map(x => x.step)).size;
+      check(L + 'Watch It Grow Up tab: the slider has one stop per sample age', Number(sl?.max) + 1 === ages, `${Number(sl?.max) + 1} vs ${ages}`);
+      check(L + 'Meet Your Model is off the sidebar (no links for its tabs)', !document.querySelector(`#nav [data-step="${STEPS.indexOf('Watch it grow up')}"],#nav [data-step="${STEPS.indexOf('Talk to it')}"]`));
+      document.querySelector('#main [role=tablist]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await wait(1000);
+      check(L + 'the right arrow key moves to the Talk to It tab', document.getElementById('tab-talk')?.getAttribute('aria-selected') === 'true' && document.activeElement?.id === 'tab-talk' && !!document.getElementById('pr'));
       // Iso #18: check the writing box itself, not whether the page grew (a short answer can be shorter than the placeholder)
       const tx = () => document.getElementById('tx')?.textContent || '', placeholder = tx(), prompt = document.getElementById('pr')?.value || '';
       document.getElementById('wr')?.click();
       for (let i = 0; i < 40 && (tx() === placeholder || /^Writing/.test(tx())); i++) await wait(250);
-      check(L + 'Talk to it: "Let it write" answers', tx() !== placeholder && tx().startsWith(prompt) && tx().length > prompt.length, JSON.stringify(tx().slice(0, 60)));
+      check(L + 'Talk to It tab: "Let it write" answers', tx() !== placeholder && tx().startsWith(prompt) && tx().length > prompt.length, JSON.stringify(tx().slice(0, 60)));
     }
 
     head('Run history');
@@ -145,6 +150,13 @@
       const pr = document.getElementById('printout');
       check('Print builds that run\'s report', asked === 1 && pr?.innerText.includes(pb.dataset.print) && pr.querySelectorAll('h2').length === 7);
       check('Print leaves the open run as it was', R === keepR);
+    }
+    const meetBtn = document.querySelector('#main [data-meet]');
+    if (!meetBtn) check('Meet it on finished runs', null, 'no finished runs yet');
+    else {
+      meetBtn.click(); await wait(2000);
+      check('Meet it on a finished run opens Meet Your Model for that run (note 62)', xp === 'meet' && V === meetBtn.dataset.meet && document.getElementById('tab-grow')?.getAttribute('aria-selected') === 'true', `xp=${xp}`);
+      xp = null; V = null; VB = false; R = null; run = null; clearInterval(timer); timer = null;
     }
 
     /* 5. Lesson statuses, clicked the way a student would (tests/STATUS_MATRIX.md; each check starts with its row ID).
@@ -235,27 +247,27 @@
       check('B4 every lesson name is off', [...document.querySelectorAll('#main [data-p]')].every(b => b.disabled));
       await click('#nav [data-history]', 1000);
       check('F2 Run history says Training now', document.querySelector(`#main [data-run="${trainId}"]`)?.closest('tr')?.textContent.includes('Training now'));
-      await side('Watch it learn', 1500);
-      await until(() => L && L.summary && !R?.live, 150000);
+      const lockedNav = () => [...document.querySelectorAll('#nav button:not(.stage)')].every(b => b.dataset.step === String(WATCH) ? !b.disabled : b.disabled);
+      if (!L?.summary) await side('Meet the data', 900);   // be on another page when training finishes: it freezes (note 61)
+      await until(() => L && L.summary && /^Your model has finished training\./.test($('#busy')?.textContent || ''), 150000);
       check('training finished', L?.summary === true, L?.status);
-      await side('Meet the data', 900);
-      check('D2 the finished-training notice, with Go see it', /^Your model has finished training\./.test($('#busy')?.textContent || ''), $('#busy')?.textContent);
+      check('D2 the lock, already elsewhere: the page freezes, with the finished-training notice and Go see it', /^Your model has finished training\./.test($('#busy')?.textContent || '') && !!document.getElementById('gobusy'), $('#busy')?.textContent);
+      check('D2 the lock: every control on the page is off', [...document.querySelectorAll('#main button,#main input,#main select,#main textarea')].every(x => x.disabled || x.matches('.tip,[data-open]')));
+      check('D2 the lock: every sidebar link is off except Watch it learn', lockedNav());
+      const spot = [step, hist, xp].join(); goTo(0); await wait(700); goTo('history'); await wait(700);
+      check('D2 the lock: moving away is refused, to a step or to Run History', [step, hist, xp].join() === spot, `${spot} -> ${[step, hist, xp].join()}`);
+      check('Reopening: a finished model waiting for Continue skips Welcome Back and opens Watch it learn', !leftOff() && L.page === WATCH);
       await click('#gobusy', 1500);
-      check('Go see it opens Watch it learn', step === WATCH);
+      check('Go see it opens Watch it learn', step === WATCH && !hist && !back && !xp);   // not out(): this block has its own const out
       await until(() => document.getElementById('wgo') && !document.getElementById('wgo').disabled);
+      check('the lock on Watch it learn: every sidebar link is off except Watch it learn, Run History included', lockedNav() && document.querySelector('#nav [data-history]').disabled);
+      check('the lock on Watch it learn: no Back, and Continue is on', !document.querySelector('#main [data-go="-1"]') && !document.getElementById('wgo').disabled);
+      check('the lock: the top bar says the model is ready', /^Your model is ready\./.test(document.getElementById('ready')?.textContent || ''), $('#barnote')?.textContent);
+      goTo('history'); await wait(800); goTo(STEPS.indexOf('Make a guess')); await wait(800);
+      check('the lock: Run History and earlier steps are refused even when asked for directly', !hist && step === WATCH && L?.status === 'In Training');
       await click('#wgo', 1500);
-      check('A12 Continue on Watch it learn: Wrapping Up', isNow('Wrapping Up', 'Watch it grow up'), L?.status);
-      check('Sidebar: Talk to it is off until you reach it; the lesson\'s earlier pages are on', off('Talk to it') && !off('Make a guess') && !off('Meet the data'));
-      await side('Welcome', 900);
-      check('A17 leaving Watch it grow up: Not Complete', L.status === 'Not Complete', L?.status);
-      await side('Choose the settings', 900);
-      check('D3 the Finish it notice', /^This lesson isn.t finished yet\./.test($('#busy')?.textContent || ''), $('#busy')?.textContent);
-      await click('#gobusy', 1500);
-      check('Finish it goes back to the last page you reached', step === STEPS.indexOf('Watch it grow up'));
-      check('B9 coming back keeps it Not Complete', L.status === 'Not Complete');
-      await cont(); await until(() => step === STEPS.indexOf('Talk to it')); await wait(800); await cont(); await wait(800);
-      check('A18 Continue on Talk to it: Complete, and What happened? opens', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
-      check('A16/A18 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && /what happened\?/i.test(visibleText()));   // any case: titles are title case since 2026-12-27 (note 50)
+      check('A12 Continue on Watch it learn: Complete, and What happened? opens (note 61)', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
+      check('A12 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && /what happened\?/i.test(visibleText()));   // any case: titles are title case since 2026-12-27 (note 50)
       check('Sidebar on a just-finished What happened?: every step is on (Jenn)', [...document.querySelectorAll('#nav [data-step]')].every(b => !b.disabled));
       await click('#nav [data-history]', 1000);
       const bigPictureAndClassroom = () => [...document.querySelectorAll('#nav [data-step]')].every(b => (b.dataset.step === '0' || b.dataset.step === '1') ? !b.disabled : b.disabled);   // Classroom is always on since note 58 (Jenn, 2026-12-27 07:34)
@@ -280,7 +292,7 @@
       check('B1/G3 with a past run open, Choose the settings stays off while your lesson is Started (Iso R3-1)', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose the settings')}"]`).disabled);
       await side('Watch it learn', 1500);
       await cont(); await wait(500);
-      check('G5 Continue on a past run only moves between pages', step === WATCH + 1 && L?.status === 'Paused' && (await srv(trainId)).status === 'Complete');
+      check('G5 Continue on a past run only moves between pages (Watch it learn to What happened?)', step === STEPS.indexOf('What happened?') && L?.status === 'Paused' && (await srv(trainId)).status === 'Complete');
       await click('#viewback', 1200);
       check('G2 Back to your lesson: the last page you reached, Started again', !V && isNow('Started', 'Split the data'), L?.status);
       await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500); await side('Meet the data', 900);

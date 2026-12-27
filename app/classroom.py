@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 13  # 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 14  # 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -188,27 +188,28 @@ def trash_items():
 # ---- Lessons and their statuses (2026-12-24, Jenn's status table; tests/STATUS_MATRIX.md has every rule) ----
 # A lesson is a folder in runs/ from the moment it's picked: lesson.json holds its choices, status.json its status.
 # Training writes into the same folder, so trash, restore and empty work on lessons exactly as on runs.
-STARTED, IN_PROGRESS, IN_TRAINING, WRAPPING_UP = "Started", "In Progress", "In Training", "Wrapping Up"
-COMPLETE, CANCELED, PAUSED, NOT_COMPLETE = "Complete", "Canceled", "Paused", "Not Complete"
+STARTED, IN_PROGRESS, IN_TRAINING = "Started", "In Progress", "In Training"
+COMPLETE, CANCELED, PAUSED = "Complete", "Canceled", "Paused"
 FINISHED = {COMPLETE, CANCELED}
+# The lesson ends at What happened? (Jenn, 2026-12-27, note 61): Continue on Watch it learn, once the model has finished,
+# makes it Complete. Wrapping Up and Not Complete are gone; a lesson saved in one of them reads as Complete (status_of).
+OLD_STATUSES = {"Wrapping Up", "Not Complete"}
 # What the page may change by itself (lesson_save). Starting training, picking a new lesson and Stop have calls of their own.
 PAGE_CHANGES = {STARTED: {IN_PROGRESS, PAUSED}, IN_PROGRESS: {PAUSED, CANCELED}, PAUSED: set(),   # Paused: only what it was paused from
-                IN_TRAINING: {WRAPPING_UP}, WRAPPING_UP: {COMPLETE, NOT_COMPLETE}, NOT_COMPLETE: {COMPLETE}}
+                IN_TRAINING: {COMPLETE}}
 STATUSES = set(PAGE_CHANGES) | FINISHED
 CHOICES_OPEN = {STARTED, IN_PROGRESS}                 # the Point of No Return: no choice changes from In Training on
 AUTO_MODES = {"watch": "Watch First", "quick": "Model Workshop"}   # lessons that make every choice for you (2026-12-25)
 NEW_LESSON_CANCELS = {STARTED, IN_PROGRESS, PAUSED}   # picking a lesson cancels these (after the page asks); nothing else
-FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 12         # Meet the data, Watch it learn, Talk to it: the page's own numbering
+FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 10         # Meet the data, Watch it learn, the last page a lesson saves (Watch it learn since note 61): the page's own numbering
 SIZE_PAGE, GUESS_PAGE = 5, 9                          # Choose a size, Make a guess
 # Where you come back to (Jenn, 2026-12-24 17:39): the last page in the workflow you reached, not the page you happened
 # to be reading. Each status has its own stretch of pages. The saved place never goes past its status's stretch, and
 # going back to reread a page never moves it back (Iso R3-1; STATUS_MATRIX E1). Paused keeps what it was paused from.
-REACH = {STARTED: (FIRST_PAGE, SIZE_PAGE), IN_PROGRESS: (SIZE_PAGE + 1, GUESS_PAGE), IN_TRAINING: (WATCH_PAGE, WATCH_PAGE),
-         WRAPPING_UP: (WATCH_PAGE + 1, LAST_PAGE), NOT_COMPLETE: (WATCH_PAGE + 1, LAST_PAGE)}
+REACH = {STARTED: (FIRST_PAGE, SIZE_PAGE), IN_PROGRESS: (SIZE_PAGE + 1, GUESS_PAGE), IN_TRAINING: (WATCH_PAGE, WATCH_PAGE)}
 # Changes only Continue makes, and the page you must have reached before it counts (Iso R3-1: arriving at a page,
-# from the sidebar or anywhere else, isn't proof that Continue was pressed). STATUS_MATRIX A2, A12, A16, A18.
-BY_CONTINUE = {(STARTED, IN_PROGRESS): SIZE_PAGE, (IN_TRAINING, WRAPPING_UP): WATCH_PAGE,
-               (WRAPPING_UP, COMPLETE): LAST_PAGE, (NOT_COMPLETE, COMPLETE): LAST_PAGE}
+# from the sidebar or anywhere else, isn't proof that Continue was pressed). STATUS_MATRIX A2, A12.
+BY_CONTINUE = {(STARTED, IN_PROGRESS): SIZE_PAGE, (IN_TRAINING, COMPLETE): WATCH_PAGE}
 
 
 def reach(st):
@@ -226,6 +227,8 @@ def status_of(folder):
     """A lesson's status record. A run from before statuses (no status.json) counts as Complete if it finished,
     In Training if it's the one training now, and Canceled otherwise; those are marked old and are never the current lesson."""
     st = read_in(folder, "status.json")
+    if isinstance(st, dict) and st.get("status") in OLD_STATUSES:   # saved before note 61: its model had finished, so Complete
+        return dict(st, status=COMPLETE if leaf(folder, "summary.json") else CANCELED, was=st["status"])
     if isinstance(st, dict) and st.get("status") in STATUSES:
         return st
     if leaf(folder, "summary.json"):
@@ -426,7 +429,7 @@ def lesson_start_clean(q):
     in Run history, with its trained model if it has one."""
     with lock:
         f, st = _mine(q)
-        trained = st["status"] in (IN_TRAINING, WRAPPING_UP, NOT_COMPLETE) and leaf(f, "summary.json") is not None
+        trained = st["status"] == IN_TRAINING and leaf(f, "summary.json") is not None
         if (running() or "").lower() == f.name.lower():
             raise Oops("Its model is still training. Stop it on Watch it learn first.")
         if st["status"] not in NEW_LESSON_CANCELS and not trained:
@@ -458,7 +461,7 @@ def lesson_save(q):
             need = BY_CONTINUE.get((status, to))
             if need is not None and (action != "continue" or reach(st) < need):
                 raise Oops("That only happens with Continue, from the page before it. Refresh the page to catch up.")
-            if to in (WRAPPING_UP, COMPLETE) and not leaf(f, "summary.json"):
+            if to == COMPLETE and not leaf(f, "summary.json"):
                 raise Oops("The model hasn't finished training yet.")
             st = dict(st, status=to)
             if to == PAUSED:

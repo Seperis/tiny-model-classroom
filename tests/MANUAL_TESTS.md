@@ -58,8 +58,10 @@ Do this once each for **Hatchling**, **Storyteller** and **Bard in Training**. R
 - [ ] Review your choices: any change you made is marked "Your change", with what the lesson would have used.
 - [ ] Review → **Start Over** → **Keep going** stays; **Yes, start over** goes to Welcome with everything cleared.
 - [ ] Make a guess → **Start training** → Watch it learn fills in live: the progress bar, the three boxes, the coach line, the chart, and the writing. Write down how long it took.
-- [ ] Watch it grow up: the slider steps through every age, and the writing changes with it.
-- [ ] Talk to it: **Let it write** writes something. Temperature at 0.1 is repetitive; at 1.5 it's strange. Clicking a guess adds it to the text and updates the guesses.
+- [ ] When training finishes, Watch it learn's **Continue** goes straight to **What happened?**, and the lesson is finished (Run history: Finished).
+- [ ] What happened? ends with **GO MEET YOUR MODEL!** → Meet Your Model, with two tabs, **Watch It Grow Up** first.
+- [ ] Watch It Grow Up tab: the slider steps through every age, and the writing changes with it.
+- [ ] Talk to It tab: **Let it write** writes something. Temperature at 0.1 is repetitive; at 1.5 it's strange. Clicking a guess adds it to the text and updates the guesses.
 - [ ] What happened?: the numbers match the end of Watch it learn; your guess is shown.
 - [ ] **Print or save as PDF** → the print window opens → **Save as PDF** → open the PDF: every section is there and readable, and the chart is lines, not blocks.
 
@@ -78,8 +80,8 @@ Watch First, start to finish, with no lesson going:
 - [ ] With Windows' "Animation effects" turned off (Settings → Accessibility → Visual effects), the choices are simply there, with no animation.
 - [ ] Review: **Here's What We Cooked Up**, "Picked for you", no Save training profile. Start Over still works.
 - [ ] Make a guess: **Here We Go**, no guess cards, **Start training** is on → Watch it learn fills in live.
-- [ ] Watch it grow up: plays from birth to the end by itself. **Pause** stops it; **Play** goes on; at the end it says **Play again**. Dragging the slider stops it.
-- [ ] Talk to it: it has already written once when the page opens; **Let it write** still works with your own beginning.
+- [ ] Meet Your Model, Watch It Grow Up tab: plays from birth to the end by itself. **Pause** stops it; **Play** goes on; at the end it says **Play again**. Dragging the slider stops it.
+- [ ] Talk to It tab: it has already written once the first time the tab opens; **Let it write** still works with your own beginning.
 - [ ] What happened? says **Its final work**, not "Your guess was". Run history: the first column is headed **Run**, and the run is **Watch First: Hatchling**.
 
 Quick Start:
@@ -90,14 +92,25 @@ Quick Start:
 Both:
 - [ ] With a Storyteller lesson going (say, on Choose a size), Pick a lesson → **Watch First** asks **Start Watch First?**, and **Quick Start** asks **Start Quick Start?**, naming your lesson. **Keep my lesson** changes nothing; **Yes** cancels it (Run history: canceled for a new lesson).
 - [ ] A Hatchling started from Train a Tiny Model is still plain **Hatchling**, asks for a guess, and shows "Why can't I…?" as before.
-- [ ] Keyboard and Narrator: the Start question (Tab between the buttons, Escape closes it as "Keep my lesson"); Pause on Watch it grow up can be reached and pressed.
+- [ ] Keyboard and Narrator: the Start question (Tab between the buttons, Escape closes it as "Keep my lesson"); Pause on the Watch It Grow Up tab can be reached and pressed.
+
+## 3c. The lock and Meet Your Model (notes 61 and 62, 2026-12-27)
+
+- [ ] Start a Hatchling lesson and train it. While it trains, go to Meet the data. When training finishes (within about 3 seconds) → the page freezes: everything on it is off, the top bar says "Your model has finished training. **Go see it**, then finish your lesson.", and every sidebar link is off except Watch it learn.
+- [ ] Do the same on Run History, Welcome Aboard and the files page → each freezes the same way.
+- [ ] **Go see it** → Watch it learn: no Back, **Continue** on, every sidebar link off except Watch it learn (Run History too), the top bar says "Your model is ready. Press Continue to see what happened."
+- [ ] Close the tab and open the classroom's address again → straight back to Watch it learn, Continue waiting (no Welcome Back).
+- [ ] Stop a run partway through (A13) → no lock: Canceled, as before.
+- [ ] **Continue** → What happened?, the lesson is finished. **GO MEET YOUR MODEL!** → Meet Your Model. Click **Talk to It** → its tab; Left and Right arrow keys move between tabs, Home and End too.
+- [ ] Run History: a finished run has **Meet it** → Meet Your Model for that run. An unfinished or canceled-before-training run has none.
+- [ ] Keyboard and Narrator: the tabs are read as tabs, "1 of 2"; Tab moves from the chosen tab into its contents.
 
 ## 3b. Welcome Back (reopening with a lesson left unfinished)
 
 - [ ] Start Storyteller and Continue to Choose the settings. Close the black window, then open **Open Classroom.bat** again → the **Welcome Back** page: Storyteller, when it started, Choose the settings, Storytime, its size, its steps. No sidebar step is bold.
 - [ ] **Continue where I left off** → Choose the settings, with your choices kept.
 - [ ] Do it again, and choose **Start clean** → Welcome with no lesson going; Run history says "Canceled: you started clean".
-- [ ] Finish training a lesson but don't press Continue on Watch it learn. Close and reopen → Welcome Back says its model finished training and shows its final loss. **Start clean** → Run history still has the run, and **Open** shows its charts.
+- [ ] Finish training a lesson but don't press Continue on Watch it learn. Close and reopen → no Welcome Back: straight to Watch it learn, with **Continue** on (note 61, the lock).
 - [ ] With a lesson going, refresh the page (F5) → no Welcome Back; you stay where you were.
 - [ ] Leave the tab open, close the black window (the tab says the classroom is closed), then open **Open Classroom.bat** → the old tab reloads by itself and shows Welcome Back too.
 - [ ] While a model is still training, close the tab and open the classroom's address again → no Welcome Back, straight to Watch it learn.

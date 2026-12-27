@@ -424,3 +424,12 @@ nav .nway-dot{color:var(--soft)}
 #nav .nway-chg{display:inline;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:var(--t-micro);font-weight:var(--w-regular);color:var(--soft)}
 #nav .nway-chg:hover{background:none;color:var(--ink)}
 
+/* Meet Your Model's tabs (Jenn, 2026-12-27, note 62): the chosen tab has a gold line under it. Claude's draft styling. */
+.tabs{display:flex;gap:var(--s-2);border-bottom:1px solid var(--line);margin:0 0 var(--s-5)}
+.tabs [role=tab]{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:var(--s-3) var(--s-4);color:var(--soft);font-weight:var(--w-semi);cursor:pointer}
+.tabs [role=tab]:hover{color:var(--ink)}
+.tabs [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--unseen)}
+.tabs [role=tab]:disabled{opacity:.45;cursor:default}
+/* GO MEET YOUR MODEL! (Jenn's words): the big button at the end of What happened?, centered (alignment not decided yet). */
+.meet-row{margin-top:var(--s-6)}
+.btn.meet-go{font-size:var(--t-lead);padding:var(--s-4) var(--s-7);letter-spacing:0.04em}

@@ -39,8 +39,13 @@ let door=false,lessonKind='good',hist=false,gen=0,pollN=0,S,step=0,pick=null,cfg
    keeps it (status, choices, the page you left), or null. V: a past run being looked at, or null; VB: it was opened from
    Run history, so the page says it's a past run (G1). brokeOff: a run whose training broke off while you watched (A14). */
 let L=null,V=null,VB=false,brokeOff=null,TESTING=false,back=false,xp=null;   /* xp: a page outside the workflow is showing ('aboard', 'files'; 2026-12-27) */   /* TESTING: set by the browser self-test, so its lessons are named TEST:. back: the Welcome Back page is showing (outside the workflow, like Run history) */
-const FIN=s=>s==='Complete'||s==='Canceled',ON=['Started','In Progress'],FROZEN=['In Training','Wrapping Up','Not Complete'];
+const FIN=s=>s==='Complete'||s==='Canceled',ON=['Started','In Progress'],FROZEN=['In Training'];   /* Wrapping Up and Not Complete are gone (Jenn, 2026-12-27, note 61) */
 const PG=n=>STEPS.indexOf(n),frozen=()=>!!L&&!V&&FROZEN.includes(L.status);
+/* The lock (Jenn, 2026-12-27 08:49, note 61: "If they try to leave, don't let them."): once training has finished, Continue on
+   Watch it learn is the only way on, so the lesson ends at What happened?. Stopped or broken training is Canceled: no lock. */
+const trainedWaiting=()=>!!L&&L.status==='In Training'&&!!L.summary;
+/* Meet Your Model's tabs (note 62): these two pages left the lesson's flow. Continue and Back step over them. */
+const OFFFLOW=['Watch it grow up','Talk to it'];
 // Writing panel (2026-12-24): the prompt alone on line one in bold (it never changes), a blank line, then what the model wrote.
 // Only leading spaces are trimmed; the model's own line breaks are kept.
 const writing=(r,tips)=>`<div class="panel story"><span class="prompt-label">Prompt:</span> <b class="prompt">${esc(r.prompt)}</b>\n\n${esc(r.text.slice(r.prompt.length).replace(/^[ \t]+/,''))}</div>`;
@@ -121,8 +126,8 @@ const modelGen=()=>QUICK_START_ON?sec('Tools',`<button type="button" data-quick 
 const STAGES=[['Explore Your Training Data',['Meet the data','Split the data','See like a model']],
  ['Configure Your Model',['Choose a size','Choose the settings','Review your choices']],
  ['Get Ready to Train',['What you\'ll see','Make a guess']],
- ['Train Your Model',['Watch it learn','Watch it grow up']],
- ['Wrapping Up',['Talk to it','What happened?']]];
+ ['Train Your Model',['Watch it learn']],
+ ['Wrapping Up',['What happened?']]];   /* one page each since note 61 (Jenn, 08:34: the five stages stay); Watch it grow up and Talk to it are Meet Your Model's tabs (note 62) */
 const stageOf=i=>STAGES.findIndex(([,p])=>p.includes(STEPS[i]));
 let opened=new Set(),openedFor=null;   /* earlier stages you've opened, for this lesson or past run */
 const MK={done:'<circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/>',cur:'<path d="M8 1.5L14.5 8 8 14.5 1.5 8z"/>',up:'<circle cx="8" cy="8" r="6"/>'};
@@ -170,6 +175,8 @@ function nav(){
     +modelGen()
     +'<p class="nfoot" aria-hidden="true"><em>* Coming soon</em></p>'
     +`<button type="button" class="nfiles" data-page="files" ${xp==='files'?'aria-current="page"':''}>${ic('folder')}<span>Wait, where are my files stored?</span></button>`;
+  /* The lock (note 61): with a finished model waiting for Continue, only Watch it learn stays on (earlier stages still open and close). */
+  if(trainedWaiting())$('#nav').querySelectorAll('button').forEach(b=>{if(b.classList.contains('stage')||b.dataset.step===String(WATCH)&&!V)return;b.disabled=true;b.setAttribute('aria-disabled','true');b.title='Press Continue on Watch it learn first'});
 }
 function go(i){hist=false;back=false;xp=null;step=Math.max(0,Math.min(STEPS.length-1,i));nav();PAGES[step]();scrollTo(0,0);if(booted)focusHeading()}
 document.addEventListener('click',e=>{
@@ -226,31 +233,39 @@ let busyTimer=null;
 const barNote=(id,h)=>{const b=$('#barnote');if(b)b.innerHTML=h?`<span id="${id}">${h}</span>`:''};
 /* The lesson line (Jenn, 2026-12-27 06:43-07:15, note 54): the lesson's name in italics, its five stage markers, then its
    state. Away from the lesson's pages (Welcome, Classroom, Run History, a past run, the extra pages), a lesson that's waiting
-   for you (Started, In Progress, Paused, Not Complete) shows "Ready to go back?" instead, which goes to the last page
+   for you (Started, In Progress, Paused) shows "Ready to go back?" instead, which goes to the last page
    reached. Notices that explain a locked page (Just Watch, read-only while training) take the line's place on those pages.
-   Nothing for a finished lesson. Wrapping Up says Training Done until note 59 removes that state. */
-const BARWORD={'Started':'Started','In Progress':'In Progress','Paused':'Paused','In Training':'Now Training','Wrapping Up':'Training Done','Not Complete':'Not Complete'};
+   Nothing for a finished lesson. A finished model waiting for Continue says so instead of a state (note 61). */
+const BARWORD={'Started':'Started','In Progress':'In Progress','Paused':'Paused','In Training':'Now Training'};
 const lessonBar=()=>{if(!L||FIN(L.status))return'';
   const far=Number.isInteger(L.page)?L.page:-1,cur=stageOf(Math.max(far,PG('Meet the data')));
   const marks=STAGES.map((_,s)=>{const k=s<cur?'done':s===cur?'cur':'up';return `<svg class="mk mk-${k}" aria-hidden="true" viewBox="0 0 16 16">${MK[k]}</svg>`}).join('');
-  const away=out()||!!V||step<=PG('Pick a lesson'),waits=['Started','In Progress','Paused','Not Complete'].includes(L.status);
+  const away=out()||!!V||step<=PG('Pick a lesson'),waits=['Started','In Progress','Paused'].includes(L.status);
   return `<i class="lname">${esc(L.lesson.name)}</i><span class="marks">${marks}</span><span class="sr-only">, part ${cur+1} of ${STAGES.length}, </span>`
-    +(away&&waits?'<button class="link" id="goback">Ready to go back?</button>':`<span class="lstate">${BARWORD[L.status]||esc(L.status)}</span>`)};
-function lockPage(){const m=$('#main');barNote('lessonbar',lessonBar());if($('#goback'))$('#goback').onclick=()=>goTo(L.page);if(hist||V||back)return;
+    +(away&&waits?'<button class="link" id="goback">Ready to go back?</button>':trainedWaiting()?'<span class="lstate" id="ready">Your model is ready. Press Continue to see what happened.</span>':`<span class="lstate">${BARWORD[L.status]||esc(L.status)}</span>`)};   /* "Your model is ready...": DRAFT wording (Claude), note 61 */
+function lockPage(){const m=$('#main');barNote('lessonbar',lessonBar());if($('#goback'))$('#goback').onclick=()=>goTo(L.page);watchFrozen();
+  if(trainedWaiting()&&(out()||!!V||step!==WATCH)){freezeAll(m);return}   /* the lock (note 61): already elsewhere when training finished */
+  if(hist||V||back)return;
   if(L&&!frozen()&&(xp||step<=PG('Pick a lesson')))return;   /* the lesson line says how to get back (it used to be its own note, 'going') */
   if(xp)return;   /* Welcome Aboard and the files page have nothing to lock */
   if(watching()&&!frozen()&&step>=PG('Meet the data')&&step<WATCH){barNote('watching','<b>Watch First:</b> every choice is made for you. Read along and press Continue.');return}
   if(!frozen()||step>=WATCH)return;
   m.querySelectorAll('button,input,select,textarea').forEach(x=>{if(!x.matches(KEEP)){x.disabled=true;x.setAttribute('aria-disabled','true')}});
-  const note=L.status!=='In Training'?'This lesson isn&rsquo;t finished yet. <button class="link" id="gobusy">Finish it</button>, then you can start another.'
-    :L.summary?'Your model has finished training. <button class="link" id="gobusy">Go see it</button>, then finish your lesson.'
-    :'Your model is training, so these pages are read-only until your lesson is finished or you cancel the run. <button class="link" id="gobusy">Go watch it</button>';
-  barNote('busy',note);
-  $('#gobusy').onclick=()=>goTo(L.page);
-  /* Every 3 seconds, ask the classroom: training may finish (the notice changes) or break off (the pages unlock, D5). */
-  if(!busyTimer)busyTimer=setInterval(async()=>{if(!frozen()||out()||step>=WATCH){clearInterval(busyTimer);busyTimer=null;return}
-    try{const s=await api('state');if(!frozen()||out()||step>=WATCH)return;const was=L.status,key=L.status+L.summary;S=s;useLesson(s.lesson);
-      if(L&&L.status+L.summary===key)return;nav();PAGES[step]();
+  barNote('busy','Your model is training, so these pages are read-only until your lesson is finished or you cancel the run. <button class="link" id="gobusy">Go watch it</button>');   /* D1. A finished model is the lock above (D2); D3's Finish it is gone (note 61) */
+  $('#gobusy').onclick=()=>goTo(L.page)}
+/* The lock on any page but Watch it learn (note 61; D2 made stricter): everything on the page is off except Go see it, which goes
+   back to Watch it learn. Slide-outs and tooltips still open, and folder links still open folders: none of them goes anywhere. */
+const seeIt=()=>{if(V){V=null;VB=false;brokeOff=null;useLesson(L)}goTo(WATCH)};
+function freezeAll(m){m.querySelectorAll('button,input,select,textarea').forEach(x=>{if(!x.matches('.tip,[data-open]')){x.disabled=true;x.setAttribute('aria-disabled','true')}});
+  barNote('busy','Your model has finished training. <button class="link" id="gobusy">Go see it</button>, then finish your lesson.');$('#gobusy').onclick=seeIt}
+/* While a model trains and you're on any page but Watch it learn (which asks by itself), ask the classroom every 3 seconds:
+   training may finish (the page locks, note 61) or break off (the pages unlock, D5). */
+const elsewhere=()=>!!L&&FROZEN.includes(L.status)&&(out()||!!V||step!==WATCH);
+const redraw=()=>{nav();if(hist)runHistory();else if(back)welcomeBack();else if(xp)XP[xp]();else PAGES[step]()};
+function watchFrozen(){if(busyTimer||!elsewhere())return;
+  busyTimer=setInterval(async()=>{if(!elsewhere()){clearInterval(busyTimer);busyTimer=null;return}
+    try{const s=await api('state');if(!elsewhere())return;const was=L.status,key=L.status+L.summary;S=s;useLesson(s.lesson);
+      if(L&&L.status+L.summary===key)return;redraw();
       if(!L&&was==='In Training')tell('Training stopped before it finished, so your lesson was canceled.',true)}catch(e){}},3000)}
 /* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
    Only openRun() keeps one, because there the run IS what you chose. */
@@ -285,28 +300,28 @@ function saveChoices(){if(!L||V||!ON.includes(L.status))return;send({lesson:L.id
 function enterView(name,data,bar){if(name!==run){clearInterval(timer);timer=null}V=name;VB=!!bar;run=name;R=data||null;view=0;pick=null;cfg=null;if(bar)brokeOff=null}
 /* Moving between pages: first tell the classroom what the move means for the lesson (Jenn's table), then move.
    t is a page number, or 'history' for Run history; how is 'continue' when a Continue button made the move (Iso R3-1).
-   Only Continue moves a lesson on: Choose a size → Choose the settings is A2, Watch it learn → Watch it grow up is A12,
-   Talk to it → What happened? is A16/A18. Arriving at those pages any other way changes nothing, and the classroom
+   Only Continue moves a lesson on: Choose a size → Choose the settings is A2, Watch it learn → What happened? is A12
+   (it makes the lesson Complete, note 61). Arriving at those pages any other way changes nothing, and the classroom
    checks the same thing. Moves happen one at a time, in the order you made them (Iso R3-4): a move waits for the one
    before it, and a move you've already overtaken with a newer one still tells the classroom what it meant but doesn't
    redraw the page, so the newest move is always the one you see. */
 let navN=0,navQ=Promise.resolve();
 function goTo(t,how){if(t===PG('Review your choices')&&watching())t+=t>step?1:-1;   /* Watch First skips it both ways (09:11) */
+  while(typeof t==='number'&&OFFFLOW.includes(STEPS[t]))t+=t>step?1:-1;   /* Continue on Watch it learn goes to What happened?, Back the other way (note 61) */
   const me=++navN;navQ=navQ.then(()=>move(t,how,()=>me!==navN)).catch(e=>alertBox(e.message));return navQ}
 async function move(t,how,stale){const H=typeof t==='string',cont=how==='continue';
+  if(trainedWaiting()&&t!==WATCH&&!(cont&&!V&&!out()&&step===WATCH&&t===PG('What happened?')))return;   /* the lock (note 61): Continue to What happened?, or Go see it */
   if(justFinished()&&(H||t<step)){clearVisit();if(!H){go(0);return}}   /* Jenn: leaving a just-finished lesson's What happened? (any earlier step, or Run history) ends the visit; earlier steps land on Welcome */
   const base=L?(L.status==='Paused'?L.paused_from:L.status):null;
   if(!H&&base==='Started'&&t>PG('Choose a size')&&t<=PG('Make a guess')&&!(cont&&!V&&step===PG('Choose a size')))return;   /* B1: only Continue on Choose a size opens these */
   if(V&&(H||t<WATCH)){V=null;VB=false;brokeOff=null;useLesson(L)}   /* G3: going back before Watch it learn puts your lesson back */
-  if(L&&!V){const s=L.status,inside=!H&&t>=PG('Meet the data')&&t<=PG('Make a guess'),wrap=!H&&t>WATCH&&t<PG('What happened?'),done=!H&&t===PG('What happened?');let to=null;
-    if((s==='In Training'&&t===WATCH+1||done&&(s==='Wrapping Up'||s==='Not Complete'))&&!cont)return;   /* the sidebar keeps these off too */
+  if(L&&!V){const s=L.status,inside=!H&&t>=PG('Meet the data')&&t<=PG('Make a guess'),done=!H&&t===PG('What happened?');let to=null;
+    if(s==='In Training'&&done&&!cont)return;   /* the sidebar keeps it off too */
     if(ON.includes(s)){if(s==='Started'&&cont&&step===PG('Choose a size')&&t===PG('Choose the settings'))to='In Progress';else if(!inside&&t!==PG('Pick a lesson')&&t!=='classroom')to='Paused'}   /* A2; A3, A6; Pick a lesson and the doors are the front door (B3, note 57) */
     else if(s==='Paused'){if(inside)to=L.paused_from}                                     /* A9, A10 */
-    else if(s==='In Training'){if(t===WATCH+1)to='Wrapping Up'}                          /* A12; leaving pauses nothing (B5) */
-    else if(s==='Wrapping Up'){if(done)to='Complete';else if(!wrap)to='Not Complete'}    /* A16, A17 */
-    else if(s==='Not Complete'&&done)to='Complete';                                      /* A18 */
+    else if(s==='In Training'){if(done)to='Complete'}                          /* A12: the lesson ends at What happened? (note 61); leaving pauses nothing (B5) */
     const after=to||s;
-    let page=(inside&&ON.includes(after))||(wrap&&FROZEN.includes(after))?t:undefined;
+    let page=inside&&ON.includes(after)?t:undefined;
     if(page!==undefined&&!to&&page<=(L.page||0))page=undefined;   /* Jenn: you come back to the last page you reached, so rereading an earlier one changes nothing */
     const body={...(to?{to}:{}),...(to&&cont?{action:'continue'}:{}),...(page!==undefined?{page}:{}),...(ON.includes(s)?{choices:choicesNow()}:{})};
     if(to){const l=await lessonCall(body);if(!l)return;if(l.status==='Complete'){L=null;enterView(l.id,R,false)}else useLesson(l)}
@@ -323,15 +338,14 @@ const NOT_YET='You haven\u2019t reached this page yet';
    Complete run from Run history, every step is on. With no lesson going, leaving it ends the visit: any earlier step
    (sidebar or Back) starts fresh at Welcome; Run history opens Run history. Either way, every step after Welcome is off again.
    With a lesson going, the past-run rules (G2, G3) lead back to it instead. */
-const justFinished=()=>!!V&&!L&&!out()&&step===PG('What happened?')&&!!R?.summary;
+const justFinished=()=>!!V&&!L&&!!R?.summary&&(xp==='meet'||!out()&&step===PG('What happened?'));   /* Meet Your Model counts as part of it (note 62) */
 function navLock(i){const s=L?(L.status==='Paused'?L.paused_from:L.status):null;   /* the lesson's own status, even while a past run is open (Iso R3-1: that used to open Choose the settings while Started) */
   if(i===0||justFinished())return'';
   if(i===PG('Pick a lesson'))return'';   /* the ways in live there now (2026-12-25), so it's always open */
   if(i<WATCH)return!L?'Pick a lesson first':i>=PG('Choose the settings')&&s==='Started'?'Continue from Choose the Size first':i>(L.page||0)?NOT_YET:'';   /* B1; and only pages you've reached (Jenn, MANUAL_TESTS 3) */
   if(i===WATCH)return run?'':'Start training first';
-  if(V)return i===WATCH+1||R?.summary?'':'Opens when training finishes';
+  if(V)return R?.summary?'':'Opens when training finishes';
   if(s==='In Training')return L.summary?'Press Continue on Watch it learn first':'Opens when training finishes';
-  if(FROZEN.includes(s))return i===PG('What happened?')?'Press Continue on Talk to it first':i>(L.page||0)?NOT_YET:'';
   return'Start training first'}
 /* A past run opened from Run history says so, and leads back (G1, G4). */
 function viewBar(){if(!V||!VB||out()||step<WATCH||!R)return;const l=R.lesson||{},w=l.started||l.created;
@@ -654,16 +668,16 @@ function watch(){
   <div id="lvC"></div><div id="wn"></div>`);
   clearInterval(timer);poll();timer=setInterval(poll,1000);
 },
-function growth(){
+function growth(){if(xp!=='meet')return openMeet('grow');   /* Meet Your Model's first tab (note 62); asked for as a page, it opens there */
   if(!has())return; const steps=[...new Set(recs('sample').map(r=>r.step))]; view=Math.min(view,steps.length-1);
-  const W=watching()&&steps.length>1;   /* Just Watch (2026-12-25): it plays from birth to the end by itself; Pause or the slider stops it */
-  main(`<h1>Watch it grow up</h1><p>The same three openings, given to the model at different ages. ${W?'It plays from birth to the end by itself. Pause it, or drag the slider, any time.':'Slide from birth to the end.'}</p>
+  const W=watching()&&steps.length>1&&!meetSeen.has('grow');meetSeen.add('grow');   /* Watch First (2026-12-25): it plays from birth to the end by itself the first time the tab opens; Pause or the slider stops it */
+  tabMain(`<p>The same three openings, given to the model at different ages. ${W?'It plays from birth to the end by itself. Pause it, or drag the slider, any time.':'Slide from birth to the end.'}</p>
   <input type="range" id="sl" min="0" max="${steps.length-1}" value="${view}" aria-label="Age of the model" class="p-0">${W?'<div class="row row-end inpage-row"><button class="btn btn-inpage" id="gp">Pause</button></div>':''}<div id="gs"></div>
   ${why('Why are there � marks?',['A � means "this isn\'t a whole character." Characters like é or a curly quote are stored in several parts, and the tokenizer keeps every possible part as its own piece, so it can spell anything. A newborn model picks pieces almost blindly, so it often grabs one part without the rest. The page has nothing to draw, so you get a �.','They should become rare as it trains, because the model learns which pieces belong together. Watching them disappear is watching it learn.'])}
   ${why('It just hatched. Why does it already know words like "teddy"?',['It doesn\'t. Common words come as ready-made pieces from the tokenizer, like word magnets on a fridge. Throw magnets at the door and you\'ll get real words, but not sentences. What the model has to learn is the <b>order</b>.'])}
   ${why('Why do the first samples look nearly the same?',['The page rolls the same "dice" for every sample, so that what changes between ages is the model and not luck. A newborn barely reacts to the opening you give it, so same dice means nearly the same babble. When the three start to differ, the model has begun to pay attention to what it was given.'])}
   ${why('What to look for',["<b>First</b> comes noise: every dial is random.","<b>Then</b> common words, because guessing \"the\" and \"and\" pays off quickly.","<b>Then</b> short phrases, and then sentences with their parts in order.","<b>Last, if at all,</b> meaning that holds together: the same character, the same problem, from beginning to end. That is by far the hardest part, and most models this small never quite manage it.","One sample is one roll of the dice. A single good or bad line doesn't prove much."])}
-  ${next('Continue',!R.summary)}`);
+`);
   const f=()=>{view=+$('#sl').value;const st=steps[view],e=recs('eval').find(r=>r.step===st);
     $('#gs').innerHTML=`<p class="mt-4"><b>Step ${num(st)}</b> <span class="soft">loss on unseen text ${e?fx(e.val_loss):'?'}</span></p>`+recs('sample').filter(r=>r.step===st).map(r=>writing(r)).join('')};
   $('#sl').oninput=f;f();
@@ -674,10 +688,10 @@ function growth(){
     b.onclick=()=>t?stop():play();$('#sl').addEventListener('input',()=>{if(t)stop()});
     $('#sl').value=0;f();play()}
 },
-function talk(){
-  if(!has())return; if(!R.summary){main("<h1>Talk to it</h1><p>It has to finish training first. This page will open by itself when it's ready.</p>");return}
-  const W=watching();   /* Just Watch (2026-12-25): it writes once by itself, then it's yours to try */
-  main(`<h1>Talk to it</h1><p>It won't answer questions. Nobody taught it to chat, only to continue text. Give it a beginning and it will carry on.${W?' To start you off, it has already written once from the beginning below. Change the beginning and press <b>Let it write</b> to try your own.':''}</p>
+function talk(){if(xp!=='meet')return openMeet('talk');   /* Meet Your Model's second tab (note 62) */
+  if(!has())return; if(!R.summary){tabMain("<p>It has to finish training first.</p>");return}
+  const W=watching()&&!meetSeen.has('talk');meetSeen.add('talk');   /* Watch First (2026-12-25): it writes once by itself the first time the tab opens, then it's yours to try */
+  tabMain(`<p>It won't answer questions. Nobody taught it to chat, only to continue text. Give it a beginning and it will carry on.${W?' To start you off, it has already written once from the beginning below. Change the beginning and press <b>Let it write</b> to try your own.':''}</p>
   <label for="pr">Your beginning</label><textarea id="pr" rows="2">${R.lesson.data==='shakespeare'?'ROMEO:\nWhat light':'Once upon a time, there was a robot who'}</textarea>
   <div class="row"><button class="btn go" id="wr">Let it write</button><label class="grow-15">Temperature <span id="tv">0.8</span><input type="range" id="te" min="0.1" max="1.5" step="0.1" value="0.8" class="p-0"></label></div>
   <p class="soft">Temperature is how daring it is. Low: it mostly takes its top guesses, which often makes it repetitive. High: it gambles on long shots, and gets strange.</p>
@@ -688,8 +702,7 @@ function talk(){
     'Why not always play it safe? Always taking the top guess sends small models into loops, the same few words over and over. A little daring keeps the writing moving. The name comes from physics: hot things jiggle around wildly, cold things barely move. Big chatbots have the very same setting.'])}
   <div class="panel story" id="tx">Its writing will appear here.</div>
   <h2>Look inside: what does it think comes next?</h2><p>This is the only thing a language model ever does. Click a guess to add it, and you'll be writing the way it does, one token at a time.</p>
-  <div class="panel" id="gu"></div>
-  ${next('Continue')}`);
+  <div class="panel" id="gu"></div>`);
   $('#te').oninput=()=>$('#tv').textContent=$('#te').value;
   $('#wr').onclick=async()=>{const b=$('#wr'),g=gen;b.disabled=true;$('#tx').textContent='Writing…';try{const r=await api('talk',{run,prompt:$('#pr').value,temp:Number($('#te').value)});if(g!==gen)return;$('#tx').innerHTML=`<span class="soft">${esc(r.prompt)}</span>${esc(r.text)}`}catch(e){if(g!==gen)return;$('#tx').textContent=e.message}b.disabled=false};
   let t;const fresh=latest(),f=async()=>{const ok=fresh();try{const r=await api('guesses',{run,prompt:$('#pr').value});const g=$('#gu');if(!g||!ok())return;
@@ -713,8 +726,9 @@ function recap(){
   <h2>What this doesn't show</h2><p>One run is one roll of the dice. A different random start would give a slightly different score, so a small gap between two runs may just be luck. To claim that one setting beats another, run each several times. The <b>sealed exam</b> is also still sealed: nothing here has used it.</p>
   <h2>Try next</h2><p>${tryNext()}</p>
   <div class="row"><button class="btn go" data-step="0">Pick another lesson</button><button class="btn" id="pdf">Print or save as PDF</button></div>
-  <p class="soft">This opens your browser&rsquo;s print window with a report of this run: your choices, the results, the chart, every exam score and its writing as it grew up. To keep a PDF, choose <b>Save as PDF</b> as the printer, and you pick where it goes. Nothing is sent anywhere.</p>`);
-  $('#pdf').onclick=printReport;
+  <p class="soft">This opens your browser&rsquo;s print window with a report of this run: your choices, the results, the chart, every exam score and its writing as it grew up. To keep a PDF, choose <b>Save as PDF</b> as the printer, and you pick where it goes. Nothing is sent anywhere.</p>
+  <div class="row row-center meet-row"><button class="btn go meet-go" id="meetgo">GO MEET YOUR MODEL!</button></div>`);   /* Jenn's words (notes 59, 62); its place at the end of the page is Claude's draft */
+  $('#pdf').onclick=printReport;$('#meetgo').onclick=()=>openMeet('grow');
 }];
 const fx=v=>typeof v==='number'?v.toFixed(2):'not a number';
 const recs=t=>(R?.records||[]).filter(r=>r.type===t);
@@ -818,10 +832,10 @@ async function poll(){
   if(run!==mine||n!==pollN)return;
   const ended=R?.live&&!r.live,first=!R,done=!R?.summary&&!!r.summary;R=r;
   if(!V&&L&&L.id===mine){if(r.status?.status==='Canceled'){brokeOff=mine;L=null;enterView(mine,r,false)}else if(r.summary)L.summary=true}   /* A14: the lesson is over; this is a past run now */
-  if(first||ended||done)nav();
+  if(first||ended||done){nav();if(trainedWaiting()){if(out()||V||step!==WATCH)redraw();else barNote('lessonbar',lessonBar())}}   /* the lock (note 61) */
   if(done&&!first)tell(`${R.lesson.name} has finished training.`,true);else if(ended&&!R.summary)tell(`${R.lesson.name} stopped early.`,true);
   if(!R.live){clearInterval(timer);api('state').then(s=>S=s).catch(()=>{})}
-  if(hist||step!==WATCH){if(ended&&!hist&&step>WATCH)PAGES[step]();return}
+  if(hist||step!==WATCH){if(ended&&!out()&&step>WATCH)PAGES[step]();return}
   if(!$('#lvA'))return;
   const st=recs('step').at(-1),e=recs('eval'),z=e.at(-1),max=R.lesson.set.steps??S.recipe.steps,c=coach(),sm=recs('sample').at(-3)||recs('sample').at(-1),now=Math.max(st?st.step+1:0,z?.step||0);   /* Iso V6: a step record is written after that update, so step 200 means 201 done; an exam at step N comes after N updates */
   /* The part of the title that changes is in sky blue, like every other live value (Jenn, 2026-12-25) */
@@ -874,8 +888,8 @@ function runHistory(){
   const mine=r=>!!L&&r.run===L.id,all=S.runs,shown=all.slice(0,histShown),tests=all.filter(r=>r.lesson.name.startsWith('TEST: ')&&r.run!==S.running&&!mine(r));
   const when=r=>new Date((r.when||r.lesson.started||r.lesson.created)*1000).toLocaleString();
   main(`<h1>Run History</h1>
-  <p>Every lesson you've started is kept here, trained or not. Open one to go back to its training charts, its exams, and what it learned to say. Finished runs also have <b>Print</b>, which opens your browser&rsquo;s print window with that run&rsquo;s full report; choose <b>Save as PDF</b> there to keep a copy. <b>Delete</b> moves a run into the classroom&rsquo;s trash, where you can still restore it.</p>
-  ${all.length?`<div class="scroll"><table><tr><th>Run</th><th>Started</th><th>Status</th><th>Final loss on unseen text</th><th></th></tr>${shown.map(r=>`<tr><td>${esc(r.lesson.name)}</td><td>${when(r)}</td><td>${esc(statusLabel(r))}</td><td>${r.summary?(+r.summary.final_dev_loss).toFixed(2):''}</td><td><div class="row m-0">${mine(r)||r.trained||r.summary?`<button class="btn" data-run="${esc(r.run)}">Open</button>`:''}${r.summary?`<button class="btn" data-print="${esc(r.run)}" aria-label="Print the report for ${esc(r.lesson.name)}, ${when(r)}">Print</button>`:''}${r.run!==S.running&&!mine(r)?`<button class="btn" data-del="${esc(r.run)}" aria-label="Delete ${esc(r.lesson.name)}, ${when(r)}">Delete</button>`:''}</div></td></tr>`).join('')}</table></div>
+  <p>Every lesson you've started is kept here, trained or not. Open one to go back to its training charts, its exams, and what it learned to say. Finished runs also have <b>Meet it</b>, which opens Meet Your Model for that run, and <b>Print</b>, which opens your browser&rsquo;s print window with that run&rsquo;s full report; choose <b>Save as PDF</b> there to keep a copy. <b>Delete</b> moves a run into the classroom&rsquo;s trash, where you can still restore it.</p>
+  ${all.length?`<div class="scroll"><table><tr><th>Run</th><th>Started</th><th>Status</th><th>Final loss on unseen text</th><th></th></tr>${shown.map(r=>`<tr><td>${esc(r.lesson.name)}</td><td>${when(r)}</td><td>${esc(statusLabel(r))}</td><td>${r.summary?(+r.summary.final_dev_loss).toFixed(2):''}</td><td><div class="row m-0">${mine(r)||r.trained||r.summary?`<button class="btn" data-run="${esc(r.run)}">Open</button>`:''}${r.summary&&!mine(r)?`<button class="btn" data-meet="${esc(r.run)}" aria-label="Meet ${esc(r.lesson.name)}, ${when(r)}">Meet it</button>`:''}${r.summary?`<button class="btn" data-print="${esc(r.run)}" aria-label="Print the report for ${esc(r.lesson.name)}, ${when(r)}">Print</button>`:''}${r.run!==S.running&&!mine(r)?`<button class="btn" data-del="${esc(r.run)}" aria-label="Delete ${esc(r.lesson.name)}, ${when(r)}">Delete</button>`:''}</div></td></tr>`).join('')}</table></div>
   <p class="soft">${all.length>shown.length?`Showing last ${shown.length} of ${all.length} runs.`:`Showing all ${all.length} run${all.length===1?'':'s'}.`} All existing runs are located in the ${openLink('runs','runs folder','the runs folder')}.</p>`:`<p class="soft">No runs yet. Your first lesson will show up here as soon as you pick it.</p>`}
   <div class="row">${all.length>shown.length?`<button class="btn" id="more">Show ${Math.min(15,all.length-shown.length)} more</button>`:''}${tests.length?`<button class="btn" id="deltests">Delete all ${tests.length} test runs</button>`:''}<span id="hm" class="soft" role="status"></span></div>
   ${S.trash?`<details class="why" id="trash"><summary>What's in the trash? (${S.trash} run${S.trash===1?'':'s'})</summary><div id="trashlist"><p>Looking&hellip;</p></div></details>`:''}
@@ -894,6 +908,7 @@ function runHistory(){
     box.dataset.count=items.length;box.dataset.bytes=total}catch(e){box.textContent=e.message}};
   const tr=$('#trash');if(tr)tr.ontoggle=()=>{if(tr.open)showTrash()};
   $('#main').onclick=async e=>{const r=e.target.closest('[data-run]');if(r)openRun(r.dataset.run);
+    const mt=e.target.closest('[data-meet]');if(mt)meetRun(mt.dataset.meet);
     const pr=e.target.closest('[data-print]');if(pr)printRun(pr.dataset.print);
     const d=e.target.closest('[data-del]');if(d){const x=all.find(a=>a.run===d.dataset.del);confirmDelete([x.run],`<b>${esc(x.lesson.name)}</b>, started ${when(x)}`)}
     const rs=e.target.closest('[data-restore]');if(rs){try{const o=await api('restore_run',{runs:[rs.dataset.restore]});await after(outcome(o,'restored','restored'))}catch(err){say(err.message)}}
@@ -941,11 +956,33 @@ function doors(){main(`<header class="pagehead"><h1>Classroom</h1><p class="page
   $('#main').onclick=e=>{const k=e.target.closest('[data-kind]');if(!k||k.disabled)return;
     if(k.dataset.kind==='auto')return autoLesson('watch',k);
     door=true;lessonKind=k.dataset.kind;goTo(PG('Pick a lesson'))}}
-const XP={aboard,files:filesPage,classroom:doors};
+/* Meet Your Model (Jenn, 2026-12-27 08:32-08:47, note 62: "I LOVE TABS!!!!!!"): one page with tabs, Watch It Grow Up and
+   Talk to It, off the sidebar, for the run that's open. Opened from What happened?'s GO MEET YOUR MODEL! and from Meet it on a
+   finished run in Run History. Each tab is one of the old pages without its title and Continue. Watch First: each tab plays or
+   writes once by itself, the first time it opens on a visit (JW8). The arrow keys, Home and End move between tabs. It counts as
+   after What happened?, so leaving it follows the same rules (justFinished). Subtitle = the run's name: DRAFT (Claude). */
+const MEET=[['grow','Watch It Grow Up','Watch it grow up'],['talk','Talk to It','Talk to it']];
+let meetTab='grow',meetSeen=new Set();
+const tabMain=h=>{gen++;const b=$('#meetbody');if(!b)return;b.innerHTML=h;b.querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'))};
+function meet(){const l=R?.lesson||{};
+  main(`<header class="pagehead"><h1>Meet Your Model</h1><p class="pagesub">${esc(l.name||'')}</p></header>
+  <div class="tabs" role="tablist" aria-label="Meet your model">${MEET.map(([k,t])=>`<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-controls="meetbody" aria-selected="${k===meetTab}" tabindex="${k===meetTab?0:-1}">${t}</button>`).join('')}</div>
+  <div id="meetbody" role="tabpanel" aria-labelledby="tab-${meetTab}" tabindex="0"></div>`);
+  const tl=$('#main .tabs'),showTab=k=>{meetTab=k;tl.querySelectorAll('[role=tab]').forEach(b=>{const on=b.dataset.tab===k;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+    $('#meetbody').setAttribute('aria-labelledby','tab-'+k);PAGES[PG(MEET.find(m=>m[0]===k)[2])]();lockPage()};
+  tl.onclick=e=>{const b=e.target.closest('[role=tab]');if(b&&!b.disabled)showTab(b.dataset.tab)};
+  tl.onkeydown=e=>{const i=MEET.findIndex(m=>m[0]===meetTab),n={ArrowRight:1,ArrowLeft:-1,Home:-i,End:MEET.length-1-i}[e.key];if(n===undefined)return;
+    e.preventDefault();const k=MEET[(i+n+MEET.length)%MEET.length][0];showTab(k);$('#tab-'+k).focus()};
+  showTab(meetTab)}
+function openMeet(k){meetTab=k||'grow';if(xp!=='meet')meetSeen=new Set();step=PG('What happened?');openPage('meet')}
+/* Meet it, from Run History: opens the run the way Open does (G1), then Meet Your Model. */
+async function meetRun(name){const g=gen,me=++navN;let r;try{r=await api('run',{run:name})}catch(e){if(g===gen&&me===navN)alertBox(e.message);return}
+  if(g!==gen||me!==navN)return;enterView(name,r,true);openMeet('grow')}
+const XP={aboard,files:filesPage,classroom:doors,meet};
 /* Pages outside the workflow open like Run history: through goTo, so a lesson going is paused the same way (A3, A6). */
 function openPage(k){hist=false;back=false;xp=k;nav();XP[k]();scrollTo(0,0);if(booted)focusHeading()}
 // A refresh keeps your place (2026-12-24): the classroom keeps the current lesson, so the page comes back to it (STATUS_MATRIX E1, E2).
-const NEEDS_SERVER=13; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const NEEDS_SERVER=14; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
 /* Iso V1 (2026-12-24): if one of the classroom's folders is a link to somewhere else, say so plainly. */
 const problemNotice=()=>{if(S.problems?.length&&!$('#problems'))document.body.insertAdjacentHTML('beforeend',`<div id="problems" class="stale" role="alert">${S.problems.map(esc).join('<br>')}</div>`)};
 const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};
@@ -962,9 +999,9 @@ setInterval(async()=>{try{await fetch('/api/ping',{method:'POST',headers:{'Conte
    and a lesson was left unfinished, a page outside the workflow (like Run history) says what it was, when it started,
    where you left it and what it chose, so coming back weeks later isn't confusing. Continue goes to the last page you
    reached; Start clean ends the lesson (it stays in Run history, with its model if it has one). A refresh in the same tab
-   doesn't show it, and neither does a model that is still training: that one goes straight to Watch it learn. */
+   doesn't show it, and neither does a model that is training or has finished and waits for Continue: those go straight to Watch it learn (note 61). */
 const freshTab=()=>{try{if(sessionStorage.getItem('tmc-open'))return false;sessionStorage.setItem('tmc-open','1');return true}catch(e){return false}};
-const leftOff=()=>!!L&&(ON.includes(L.status)||L.status==='Paused'||(FROZEN.includes(L.status)&&!!L.summary));
+const leftOff=()=>!!L&&(ON.includes(L.status)||L.status==='Paused');   /* a finished model waiting for Continue goes straight back to Watch it learn instead (note 61) */
 function welcomeBack(){back=true;hist=false;xp=null;nav();
   const x=L.lesson,v=S.datasets[x.data]?.vocab||2048,n=params(x.size,v),r=full(),when=x.started||x.created,sum=(S.runs.find(q=>q.run===L.id)||{}).summary;
   const days=when?Math.floor((Date.now()/1000-when)/86400):null;
@@ -981,7 +1018,7 @@ function welcomeBack(){back=true;hist=false;xp=null;nav();
     try{await saving;await api('lesson_start_clean',{lesson:L.id});S=await api('state');useLesson(S.lesson);go(0);tell('Started clean. Your last lesson is in Run history.',true)}catch(e){b.disabled=false;resync(e.message)}}}
 api('state').then(async s=>{S=s;useLesson(S.lesson);
   const wb=freshTab()&&leftOff()&&!new URLSearchParams(location.search).has('selftest');
-  const p=!L||['Paused','Not Complete'].includes(L.status)?0:L.page;
+  const p=!L||L.status==='Paused'?0:L.page;
   if(!wb&&p>WATCH&&run&&!R){try{R=await api('run',{run})}catch(e){}}
   if(wb){welcomeBack();focusHeading()}else if(p===0&&!new URLSearchParams(location.search).has('selftest'))openPage('aboard');else{nav();go(p)}booted=true;staleNotice();problemNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
 /* Browser self-test (2026-12-24): only runs when the address ends in ?selftest. See tests/README_TESTS.md. */
