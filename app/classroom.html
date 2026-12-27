@@ -158,8 +158,8 @@ function nav(){
      chosen it opens the lesson list (step 1), otherwise the doors. The way in sits under it, with "change?" to the doors. */
   const way=wayName(),room=`<button type="button" data-step="1" ${xp==='classroom'||(step===1&&!out())?'aria-current="page"':''}>${ic('board')}<span>Classroom</span></button>`
     +(way?`<div class="nway"><span class="nway-name">${way}</span><span class="nway-dot" aria-hidden="true">&middot;</span><button type="button" class="link nway-chg" data-page="classroom" aria-label="Change how you learn">change?</button></div>`:'');
-  $('#nav').innerHTML=sec('Welcome',`<button type="button" data-page="aboard" ${xp==='aboard'?'aria-current="page"':''}>${ic('home')}<span>Welcome Aboard</span></button>${btn(0,ic('map'))}${soon('sliders','Settings')}${soon('info','About')}`)   /* The Big Picture moved up (Jenn, 07:01, note 56) */
-    +sec('Let&rsquo;s Train a Tiny Model',room+box+`<button type="button" data-history ${hist?'aria-current="step"':''}>${ic('history')}<span>Run History</span></button>`)
+  $('#nav').innerHTML=sec('Welcome',`<button type="button" data-page="aboard" ${xp==='aboard'?'aria-current="page"':''}>${ic('home')}<span>Welcome Aboard</span></button>${btn(0,ic('map'))}${soon('sliders','Settings')}${soon('info','About')}`)   /* The Big Picture moved up (Jenn, 07:01, note 56) */   /* next section: Learn by Doing (was Let's Train a Tiny Model; Jenn, 08:22) */
+    +sec('Learn by Doing',room+box+`<button type="button" data-history ${hist?'aria-current="step"':''}>${ic('history')}<span>Run History</span></button>`)
     +sec('Explore Your Model',soon('eye','Where It Looks')+soon('bulb','What It Learned')+soon('thermo','Temperature &amp; Sampling'))
     +sec('How AI Works',soon('book','2017: When AI Said Bingo')+soon('book','Raising a Silicon Toddler')+soon('book','Algebra Remembers Caesar'),'nsec-ai')   /* Jenn's lesson titles (05:36; Caesar shortened 05:38 so all three fit at the normal size) */
     +modelGen()
