@@ -212,7 +212,7 @@ Both make every choice in Hatchling for you (lesson.json `auto`: `watch` or `qui
 
 | ID | Expected | Check |
 |---|---|---|
-| JW1 | the doors → Watch First, no lesson going: a lesson named "Watch First: Hatchling" (its name in Run History), Started, on Meet the Data. It reads like any lesson: the sidebar's Current lesson box and the top bar name it **Hatchling** (the way in under Classroom says Watch First; Jenn, 10:09), and on its pages before Watch It Learn the top bar's state says **(Read Only)** after it, e.g. "Started (Read Only)" (Jenn, 10:14) | S B |
+| JW1 | the doors → Watch First, no lesson going: a lesson named "Watch First: Hatchling" (its name in Run History), Started, on Meet the Data. It reads like any lesson: the sidebar's Current lesson box and the top bar name it **Hatchling** (the way in under Classroom says Watch First; Jenn, 10:09), and the top bar's state says **(Read Only)** after it wherever it shows one, e.g. "Started (Read Only)" (Jenn, 10:14), "Now Training (Read Only)" and, once finished, "Complete (Read Only)" (Jenn, 14:24) | S B |
 | JW1b | test runs are named "TEST: Watch First: Hatchling", so Delete all test runs still finds them | S |
 | JW1c | sidebar → Model Workshop: "Model Workshop: Hatchling" (runs made before 2026-12-27: "Quick Start: First Look") goes (none) → Started → In Progress → In Training, with no guess, and Watch It Learn opens | S B |
 | JW1d | any other mode is refused | S |

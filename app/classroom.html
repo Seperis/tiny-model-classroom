@@ -242,13 +242,13 @@ const barNote=(id,h)=>{const b=$('#barnote');if(b)b.innerHTML=h?`<span id="${id}
    Nothing for a finished lesson. A finished model waiting for Continue says so instead of a state (note 61). */
 const BARWORD={'Started':'Started','In Progress':'In Progress','Paused':'Paused','In Training':'Now Training'};
 const lessonBar=ro=>{if(!L&&justFinished()&&!VB&&R?.lesson)   /* right after finishing, until you leave What happened? / Meet Your Model (Jenn, 11:14) */
-    return `<i class="lname">${esc(lessonLabel(R.lesson))}</i><span class="marks">${STAGES.map(()=>`<svg class="mk mk-done" aria-hidden="true" viewBox="0 0 16 16">${MK.done}</svg>`).join('')}</span><span class="sr-only">, all ${STAGES.length} parts done, </span><span class="lstate">Complete</span>`;
+    return `<i class="lname">${esc(lessonLabel(R.lesson))}</i><span class="marks">${STAGES.map(()=>`<svg class="mk mk-done" aria-hidden="true" viewBox="0 0 16 16">${MK.done}</svg>`).join('')}</span><span class="sr-only">, all ${STAGES.length} parts done, </span><span class="lstate">Complete${R.lesson.auto==='watch'?' (Read Only)':''}</span>`;
   if(!L||FIN(L.status))return'';   /* ro: Watch First's read-only pages (Jenn, 10:14) */
   const far=Number.isInteger(L.page)?L.page:-1,cur=stageOf(Math.max(far,PG('Meet the data')));
   const marks=STAGES.map((_,s)=>{const k=s<cur?'done':s===cur?'cur':'up';return `<svg class="mk mk-${k}" aria-hidden="true" viewBox="0 0 16 16">${MK[k]}</svg>`}).join('');
   const away=out()||!!V||step<=PG('Pick a lesson'),waits=['Started','In Progress','Paused'].includes(L.status);
   return `<i class="lname">${esc(lessonLabel(L.lesson))}</i><span class="marks">${marks}</span><span class="sr-only">, part ${cur+1} of ${STAGES.length}, </span>`
-    +(away&&waits?'<button class="link" id="goback">Ready to go back?</button>':trainedWaiting()?'<span class="lstate" id="ready">Your model is ready. Press Continue to see what happened.</span>':`<span class="lstate">${BARWORD[L.status]||esc(L.status)}${ro?' (Read Only)':''}</span>`)};   /* "Your model is ready...": DRAFT wording (Claude), note 61 */
+    +(away&&waits?'<button class="link" id="goback">Ready to go back?</button>':trainedWaiting()?'<span class="lstate" id="ready">Your model is ready. Press Continue to see what happened.</span>':`<span class="lstate">${BARWORD[L.status]||esc(L.status)}${ro||L.lesson?.auto==='watch'?' (Read Only)':''}</span>`)};   /* Watch First says Read Only on every state, Complete too (Jenn, 14:24) */   /* "Your model is ready...": DRAFT wording (Claude), note 61 */
 function lockPage(){const m=$('#main');barNote('lessonbar',lessonBar());if($('#goback'))$('#goback').onclick=()=>goTo(L.page);watchFrozen();
   if(trainedWaiting()&&(out()||!!V||step!==WATCH)){freezeAll(m);return}   /* the lock (note 61): already elsewhere when training finished */
   if(hist||V||back)return;
