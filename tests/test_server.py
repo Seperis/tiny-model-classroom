@@ -785,6 +785,9 @@ class LessonStatuses(Sandbox):
         test = self.watch_done(test=True)                                       # a TEST run never tidies a real one
         self.assertEqual(test["tidied"], [])
         self.assertIn(new["id"], {r["run"] for r in c.state({})["runs"]})
+        c.restore_run(dict(runs=[old["id"]]))                                   # a restored older run stays only until the next finish (Jenn, 12:47)
+        self.assertIn(old["id"], {r["run"] for r in c.state({})["runs"]})
+        self.assertIn(old["id"], self.watch_done()["tidied"])
 
     # Hatchling (2026-12-27, note 66): unlocked within its limits; Watch First and Model Workshop may use it and keep it fixed
     def test_LIM1_hatchling_changes_inside_its_limits(self):
@@ -827,12 +830,11 @@ class LessonStatuses(Sandbox):
         self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
         self.assertEqual(self.status(L)["status"], "In Training")
 
-    def test_SC2b_start_clean_ends_a_trained_lesson_and_keeps_its_model(self):   # In Training once its model has finished (Wrapping Up is gone, note 61)
-        for make in (self.trained,):
-            self.clear(); L = make(); f = c.run_folder(L["id"])
-            self.assertEqual(c.lesson_start_clean(dict(lesson=L["id"]))["lesson"]["status"], "Canceled")
-            self.assertTrue((f / "summary.json").exists())
-            self.assertIsNone(self.current())
+    def test_SC2b_start_clean_refused_at_the_lock(self):              # Iso's review (Jenn, 2026-12-27 12:47): the lock holds on the server
+        L = self.trained()
+        self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
+        self.assertEqual(self.status(L)["status"], "In Training")
+        self.assertEqual(self.save(L, to="Complete", action="continue")["status"], "Complete")   # Continue still ends it
 
     def test_SC3_start_clean_needs_the_current_lesson(self):
         L = self.new()

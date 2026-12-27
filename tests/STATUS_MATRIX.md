@@ -86,7 +86,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | B5 | In Training | leave Watch It Learn for any page | still In Training; training goes on | S B |
 | B6 | In Training | Continue on Watch It Learn before training has finished | Continue is off; the server refuses Complete without a finished model | S B |
 | B7 | In Training, training finished | Stop this run | Stop is off; the server refuses (nothing left to cancel) | S B |
-| B8 | In Training, training finished (the lock) | leave, cancel or change status any way but Continue | the page refuses the move (sidebar off, no Back, the page freezes elsewhere: D2); the server refuses every status but Complete, and any page past Watch It Learn | S B |
+| B8 | In Training, training finished (the lock) | leave, cancel or change status any way but Continue | the page refuses the move (sidebar off, no Back, the page freezes elsewhere: D2); the server refuses every status but Complete, any page past Watch It Learn, and Start clean (Iso's review, Jenn 12:47) | S B |
 | ~~B9~~ | | **Removed (note 61):** Not Complete is gone | | |
 | B10 | Paused | go straight to the other regular status (paused from Started → In Progress) | refused; it resumes what it was paused from, then follows the normal path | S |
 | B11 | Complete, Canceled | any change at all | refused; finished entries never change | S |
@@ -223,7 +223,7 @@ Both make every choice in Hatchling for you (lesson.json `auto`: `watch` or `qui
 | JW6 | from In Training until Complete or Canceled, the Watch First card is off on the doors and Model Workshop is off in the sidebar ("Finish your lesson first") (the freeze, D) | B |
 | JW7 | Watch First pages: Choose the Size and Choose the Settings show why each was picked instead of "Why can't I…?", with no Reset; Review Your Choices is skipped, both ways, and the sidebar doesn't list it (Jenn, 2026-12-27 09:11); Make a Guess is **Here We Go**, with no guess and Start training on | B |
 | JW7b | Watch First, picking while you watch: the first time Choose the Size opens, no size is picked; a dashed highlight steps down from the biggest size to the picked one, which then lights up, and the reason fades in. The first time Choose the Settings opens, each setting says "Choosing…" and is filled in one at a time, top to bottom, then the totals and the reason appear. Going back shows the choice already made. Reduced motion: no animation. Screen readers hear what was picked | B |
-| JW9 | only the newest finished Watch First run is kept, so it can be used for comparison (Jenn, 2026-12-27 11:06): when a Watch First lesson becomes Complete, every older Watch First run (finished or canceled) goes to the trash, where Restore works. Canceling a new one never loses the last good one. Test runs and real runs never tidy each other; other lessons and Model Workshop are never touched | S |
+| JW9 | only the newest finished Watch First run is kept, so it can be used for comparison (Jenn, 2026-12-27 11:06): when a Watch First lesson becomes Complete, every older Watch First run (finished or canceled) goes to the trash, where Restore works. Canceling a new one never loses the last good one. Test runs and real runs never tidy each other; other lessons and Model Workshop are never touched. A restored older run stays until the next Watch First finishes, then goes too: one rule, newest only (Jenn, 12:47) | S |
 | JW8 | Watch First after training, on Meet Your Model (note 62): the Watch It Grow Up tab plays by itself (Pause, Play, Play again; dragging the slider stops it) and the Talk to It tab writes once by itself, each the first time it opens on a visit | M (the self-test trains no Watch First run) |
 
 ## LIM. Hatchling's limits (2026-12-27, note 66)
@@ -247,7 +247,7 @@ A page outside the workflow, like Run History. No sidebar step is current while 
 |---|---|---|
 | SC1 | the classroom opens in a new tab (or the tab reloads because the classroom came back) with a lesson Started, In Progress, Paused, (a finished model waiting for Continue skips it: SC5): the Welcome Back page, with the lesson's name, when it started, where you left off, what it reads, its size, its steps, your guess if any, and its final loss if trained | B |
 | SC2 | "Continue where I left off": the last page you reached, as "Ready to go back?" does (A9, A10 for Paused) | B |
-| SC3 | "Start clean": the lesson is Canceled (`start_clean`, "Canceled: you started clean" in Run History), a trained model stays in its folder and can be opened from Run History; The Big Picture, no current lesson | S B |
+| SC3 | "Start clean": the lesson is Canceled (`start_clean`, "Canceled: you started clean" in Run History), The Big Picture, no current lesson | S B |
 | SC4 | a refresh in the same tab doesn't show it; you come back to your place as before (E1, E2) | B |
 | SC5 | a model still training, or finished and waiting for Continue (the lock, note 61): no Welcome Back, straight to Watch It Learn; the server refuses Start clean ("Stop it on Watch it learn first") | S B |
 | SC6 | the top bar shows the lesson line (section T); the freeze notices D1 and D2 are in it too, on the right, not in the page | B |

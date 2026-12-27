@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 16  # 16: only the newest finished Watch First run is kept; older ones go to the trash (Jenn, 2026-12-27 11:06). 15: In Progress starts with Continue on See like a model, so the statuses follow the stages (Jenn, 2026-12-27 10:40). 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 17  # 17: Start clean is refused at the lock, so only Continue ends a lesson whose model has finished (Iso's review, Jenn 2026-12-27 12:47). 16: only the newest finished Watch First run is kept; older ones go to the trash (Jenn, 2026-12-27 11:06). 15: In Progress starts with Continue on See like a model, so the statuses follow the stages (Jenn, 2026-12-27 10:40). 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -424,15 +424,16 @@ def _mine(q):
 
 def lesson_start_clean(q):
     """Start clean (Jenn, 2026-12-25), from the Welcome Back page: the classroom reopens with a lesson left unfinished, and
-    the learner ends it instead of continuing. Before training (Started, In Progress, Paused), or once its model has
-    finished training (a summary exists). Never while a model is training: that's Stop. The lesson is Canceled and kept
-    in Run history, with its trained model if it has one."""
+    the learner ends it instead of continuing. Only before training (Started, In Progress, Paused). Never while a model is
+    training (that's Stop), and never once it has finished: that's the lock, and only Continue ends it (note 61; refused on the
+    server too since Iso's review, Jenn 2026-12-27 12:47). The lesson is Canceled and kept in Run history."""
     with lock:
         f, st = _mine(q)
-        trained = st["status"] == IN_TRAINING and leaf(f, "summary.json") is not None
         if (running() or "").lower() == f.name.lower():
             raise Oops("Its model is still training. Stop it on Watch it learn first.")
-        if st["status"] not in NEW_LESSON_CANCELS and not trained:
+        if st["status"] == IN_TRAINING and leaf(f, "summary.json") is not None:
+            raise Oops("Its model has finished training. Press Continue on Watch it learn first.")
+        if st["status"] not in NEW_LESSON_CANCELS:
             raise Oops("That lesson can't be started clean.")
         st = write_status(f, dict(st, status=CANCELED, reason="start_clean"))
     return dict(lesson=lesson_view(f, st))
