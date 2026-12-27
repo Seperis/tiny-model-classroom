@@ -161,7 +161,7 @@ function nav(){
   /* Stages: where the lesson is (the furthest page reached; for a past run, how far it got) decides done, current and later. */
   const key=V||L?.id||null;if(key!==openedFor){opened=new Set();openedFor=key}
   const place=!x?-1:V?(R?.summary?PG('What happened?'):WATCH):Math.max(far,PG('Meet the data'));
-  const cur=place<0?-1:stageOf(place),here=!out()&&step>=PG('Meet the data')?stageOf(step):-1;
+  const cur=place<0?-1:V&&R?.status?.status==='Complete'?STAGES.length:stageOf(place),here=!out()&&step>=PG('Meet the data')?stageOf(step):-1;
   const stages=STAGES.map(([name,pages],s)=>{const st=s<cur?'done':s===cur?'cur':'up',open=s===cur||s===here||(st==='done'&&opened.has(s));
     const mk=`<svg class="mk mk-${st}" aria-hidden="true" viewBox="0 0 16 16">${MK[st]}</svg><span>${name}<span class="sr-only">${{done:', done',cur:', the part you&rsquo;re on',up:', not reached yet'}[st]}</span></span>`;
     const head=st==='done'&&s!==here?`<button type="button" class="stage" data-stage="${s}" aria-expanded="${open}">${mk}${chev(open)}</button>`:`<div class="stage ${st}">${mk}</div>`;
@@ -241,7 +241,9 @@ const barNote=(id,h)=>{const b=$('#barnote');if(b)b.innerHTML=h?`<span id="${id}
    reached. Notices that explain a locked page (Just Watch, read-only while training) take the line's place on those pages.
    Nothing for a finished lesson. A finished model waiting for Continue says so instead of a state (note 61). */
 const BARWORD={'Started':'Started','In Progress':'In Progress','Paused':'Paused','In Training':'Now Training'};
-const lessonBar=ro=>{if(!L||FIN(L.status))return'';   /* ro: Watch First's read-only pages (Jenn, 10:14) */
+const lessonBar=ro=>{if(!L&&justFinished()&&!VB&&R?.lesson)   /* right after finishing, until you leave What happened? / Meet Your Model (Jenn, 11:14) */
+    return `<i class="lname">${esc(lessonLabel(R.lesson))}</i><span class="marks">${STAGES.map(()=>`<svg class="mk mk-done" aria-hidden="true" viewBox="0 0 16 16">${MK.done}</svg>`).join('')}</span><span class="sr-only">, all ${STAGES.length} parts done, </span><span class="lstate">Complete</span>`;
+  if(!L||FIN(L.status))return'';   /* ro: Watch First's read-only pages (Jenn, 10:14) */
   const far=Number.isInteger(L.page)?L.page:-1,cur=stageOf(Math.max(far,PG('Meet the data')));
   const marks=STAGES.map((_,s)=>{const k=s<cur?'done':s===cur?'cur':'up';return `<svg class="mk mk-${k}" aria-hidden="true" viewBox="0 0 16 16">${MK[k]}</svg>`}).join('');
   const away=out()||!!V||step<=PG('Pick a lesson'),waits=['Started','In Progress','Paused'].includes(L.status);
@@ -328,7 +330,7 @@ async function move(t,how,stale){const H=typeof t==='string',cont=how==='continu
     let page=inside&&ON.includes(after)?t:undefined;
     if(page!==undefined&&!to&&page<=(L.page||0))page=undefined;   /* Jenn: you come back to the last page you reached, so rereading an earlier one changes nothing */
     const body={...(to?{to}:{}),...(to&&cont?{action:'continue'}:{}),...(page!==undefined?{page}:{}),...(ON.includes(s)?{choices:choicesNow()}:{})};
-    if(to){const l=await lessonCall(body);if(!l)return;if(l.status==='Complete'){L=null;enterView(l.id,R,false)}else useLesson(l)}
+    if(to){const l=await lessonCall(body);if(!l)return;if(l.status==='Complete'){L=null;enterView(l.id,R&&{...R,status:{...(R.status||{}),status:'Complete'}},false)}   /* the run is Complete now too, for the stages (Jenn, 11:14) */else useLesson(l)}
     else if(page!==undefined){L.page=page;send({lesson:L.id,...body}).then(keepLesson).catch(e=>resync(e.message))}}
   if(stale())return;   /* you've already moved on: the newer move draws the page */
   if(H&&t!=='history'){openPage(t);return}
@@ -598,7 +600,7 @@ function review(){
   <div class="row m-0"><input id="pn" placeholder="Name this training profile" aria-label="Training profile name" class="w-15" maxlength="40" ${isLocked()?'disabled':''}><button class="btn" id="sv" ${isLocked()?'disabled':''}>Save training profile</button><span id="sm" class="soft"></span></div>
   ${isLocked()?'':why('What gets saved, and where?',['Saving keeps your <b>training profile</b>: the dataset, the model size, and your four hyperparameter settings, under the name you give it. It doesn\'t save a trained model. Those are kept automatically every time you train one, and you can find them in Run history.','Your training profiles go in one small file called <b>my_profiles.json</b>, in the classroom\'s <b>profiles</b> folder on this computer. Nothing is sent anywhere else.','Why save at all? So you can come back to an experiment later without rebuilding it from scratch. Saving with a name you\'ve already used replaces that training profile.'])}`}
   <div class="row"><button class="btn" data-go="-1">Back</button><button class="btn" id="over">Start Over</button><button class="btn go" data-go="1">Continue</button></div>
-  <dialog id="overask" aria-labelledby="overq"><p id="overq"><b>You sure?</b></p><p>Starting over clears your lesson and every choice you've made, and takes you back to the Welcome page. Your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="overno" autofocus>Keep going</button><button class="btn" id="overyes">Yes, start over</button></div></dialog>`);
+  <dialog id="overask" aria-labelledby="overq"><p id="overq"><b>You sure?</b></p><p>Starting over clears your lesson and every choice you've made, and takes you back to The Big Picture. Your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="overno" autofocus>Keep going</button><button class="btn" id="overyes">Yes, start over</button></div></dialog>`);
   if($('#sv'))$('#sv').onclick=async()=>{const g=gen,pname=$('#pn').value;try{const r=await api('save_profile',{...cfg,custom:undefined,name:$('#pn').value,blurb:`${num(params(cfg.size,v))} parameters, ${num(full().steps)} steps, on ${cfg.data}.`});
     S=await api('state');if(g!==gen){nav();tell(`Saved the profile ${pname}.`,true);return}   /* moved on: saved, but you stay where you are (Iso V4) */
     choose(S.profiles.find(p=>p.id===r.id));saveChoices();review();$('#sm').textContent='Saved. It will be on the lesson page from now on.'}catch(e){if(g===gen)$('#sm').textContent=e.message;else tell(`The profile wasn't saved: ${e.message}`,true)}};
@@ -722,6 +724,7 @@ function recap(){
   const hi=x=>{const i=!x.words?-1:Number.isInteger(x.start)&&x.start>=0&&x.text.startsWith(x.words,x.start)?x.start:x.text.indexOf(x.words);   /* the exact place it was found (Iso V5) */return i<0?esc(x.text):esc(x.text.slice(0,i))+'<mark>'+esc(x.words)+'</mark>'+esc(x.text.slice(i+x.words.length))};
   main(`<h1>What happened?</h1>
   <p>You trained <b>${num(s.params)}</b> parameters for <b>${num(s.steps)}</b> steps in about <b>${Math.round(s.train_seconds)} seconds</b>. Its loss on unseen text went from <b>${fx(a.val_loss)}</b> to <b>${fx(z.val_loss)}</b>: from as unsure as picking blindly among ${num(Math.round(Math.exp(a.val_loss)))} tokens, to as unsure as picking among about ${num(Math.max(1,Math.round(Math.exp(z.val_loss))))}.</p>
+  <p class="soft meet-jump"><button class="link" id="meetjump">Meet Your Model &darr;</button></p>
   <div class="coach ${coach().bad?'bad':''}"><p class="m-0">${coach(true).text}</p></div>
   ${R.lesson.watch?`<p><b>This lesson was about:</b> ${esc(R.lesson.watch)}</p>`:''}
   ${R.lesson.guess?`<p class="gap-above"><b>Your guess was:</b> ${esc(R.lesson.guess)}. Here's its final work. You be the judge.</p>`:'<h2>Its final work</h2>'}
@@ -733,6 +736,7 @@ function recap(){
   <p class="soft">This opens your browser&rsquo;s print window with a report of this run: your choices, the results, the chart, every exam score and its writing as it grew up. To keep a PDF, choose <b>Save as PDF</b> as the printer, and you pick where it goes. Nothing is sent anywhere.</p>
   <div class="row row-center meet-row"><button class="btn go meet-go" id="meetgo">GO MEET YOUR MODEL!</button></div>`);   /* Jenn's words (notes 59, 62); its place at the end of the page is Claude's draft */
   $('#pdf').onclick=printReport;$('#meetgo').onclick=()=>openMeet('grow');
+  $('#meetjump').onclick=()=>{const b=$('#meetgo');b.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});b.focus({preventScroll:true})};   /* the jump link (Jenn, 11:14): the big button sits at the end of a long page */
 }];
 const fx=v=>typeof v==='number'?v.toFixed(2):'not a number';
 const recs=t=>(R?.records||[]).filter(r=>r.type===t);
@@ -862,11 +866,11 @@ async function poll(){
   /* Jenn (2026-12-24): no Back on this page. Continue on the left, Stop at the far right. Stop works while it
      trains and Continue once it's done; the buttons stay put and only switch on and off, so focus isn't lost. */
   if(!$('#stp')){$('#wn').innerHTML='<div class="row"><button class="btn go" data-go="1" id="wgo">Continue</button><button class="btn push-right" id="stp">Stop this run</button></div>'
-      +'<dialog id="stopask" aria-labelledby="stopq"><p id="stopq"><b>Stop training?</b></p><p>Stopping now will cancel this run. It can&rsquo;t pick up again where it left off. Like Start over, it clears your lesson and every choice you&rsquo;ve made and takes you back to the Welcome page. The canceled run stays in Run history, and your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="stopno" autofocus>Keep training</button><button class="btn" id="stopyes">Yes, cancel it</button></div></dialog>';
+      +'<dialog id="stopask" aria-labelledby="stopq"><p id="stopq"><b>Stop training?</b></p><p>Stopping now will cancel this run. It can&rsquo;t pick up again where it left off. Like Start over, it clears your lesson and every choice you&rsquo;ve made and takes you back to The Big Picture. The canceled run stays in Run history, and your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="stopno" autofocus>Keep training</button><button class="btn" id="stopyes">Yes, cancel it</button></div></dialog>';
     /* Jenn (2026-12-24): stopping cancels the run, so Stop asks first. Keep training is the default. */
     const ask=$('#stopask');$('#stp').onclick=()=>ask.showModal();$('#stopno').onclick=()=>ask.close();
     $('#stopyes').onclick=()=>{ask.close();$('#stp').disabled=true;api('stop',{run})   /* names its run (Iso #2) */
-      .then(r=>{if(r.stopped){S.running=null;startOver();tell('Training canceled. You\'re back at the Welcome page.',true)}   /* only a real stop says so (Iso R3-5) */
+      .then(r=>{if(r.stopped){S.running=null;startOver();tell('Training canceled. You\'re back at The Big Picture.',true)}   /* only a real stop says so (Iso R3-5) */
         else if(r.finished){alertBox('Training had already finished, so there was nothing to stop.');poll()}
         else resync('That run had already stopped, so there was nothing to stop.')})
       .catch(e=>{$('#stp').disabled=false;alertBox(e.message)})}}
@@ -883,7 +887,7 @@ let histShown=15;
 /* What Run history says about each entry (2026-12-24): the status as a student would put it. Statuses themselves stay internal. */
 const WHY={stopped:'Canceled: you stopped it',start_over:'Canceled: you started over',start_clean:'Canceled: you started clean',new_lesson:'Canceled: you picked another lesson',broke_down:'Canceled: training broke off',closed:'Canceled: the classroom was closed'};
 function statusLabel(r){const s=r.status||{},st=s.status;
-  if(L&&r.run===L.id)return st==='In Training'&&!L.summary?'Training now':FROZEN.includes(st)?'Trained, not finished':'Your current lesson';
+  if(L&&r.run===L.id)return st==='In Training'&&!L.summary?'Training now':FROZEN.includes(st)?'Finished training':'Your current lesson';
   if(st==='Complete')return'Finished';
   if(st==='In Training')return'Training now';   /* a run started outside any lesson, like the test suite's */
   return WHY[s.reason]||(r.trained?'Didn\u2019t finish':'Canceled before training')}

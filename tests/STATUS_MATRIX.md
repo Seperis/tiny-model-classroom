@@ -200,6 +200,7 @@ And (Jenn, 20:32): **going back to an earlier page doesn't make the pages you le
 | S2 | the page you're on and every page you've reached are on, including after going back to an earlier page | B |
 | S3 | What Happened? of a finished run (just finished, or opened from Run History): every step on; leaving it as in G7 | B |
 | S4 | (Jenn, 2026-12-25; rewritten 2026-12-27 for notes 56-58) the steps belong to the lesson. With no lesson going and no past run open, the Current lesson box is hidden. Classroom always shows and is always on; under it, the way in you chose, in teal, with "change?" (to the doors). Open: whether Watch First and Model Workshop lessons follow this rule (an older rule hid Pick a lesson for them) | B (partly; task #11) |
+| S5 | the Wrapping Up stage: a Complete run's box shows all five stages done (Jenn, 2026-12-27 11:14: a lesson never sits in stage 5, since Continue makes it Complete at once); a canceled run shows how far it got | B |
 
 ## W. Welcome and the ways in (2026-12-25, rewritten 2026-12-27)
 
@@ -257,7 +258,8 @@ A page outside the workflow, like Run History. No sidebar step is current while 
 |---|---|---|
 | T1 | With a lesson going: its name in italics, five stage markers (done, current, coming up), and its state: Started, In Progress, Paused, **Now Training**. A finished model waiting for Continue: **Your model is ready. Press Continue to see what happened.** (DRAFT, note 61) | B (the ready line); the rest none yet (task #11) |
 | T2 | Away from the lesson's pages (Classroom, The Big Picture, Welcome Aboard, the files page, Run History, a past run), a lesson that's Started, In Progress or Paused shows **Ready to go back?** instead of the state, which opens the last page you reached | B (partly: the button and where it goes) |
-| T3 | No lesson going, or it's Complete or Canceled: no lesson line | none yet (task #11) |
+| T3 | No lesson going, or it's Complete or Canceled: no lesson line, except T4 | B (after leaving a just-finished lesson) |
+| T4 | Right after finishing (A12), on What Happened? and Meet Your Model: the lesson's name, five done markers and **Complete**, until you leave; not for a run opened from Run History (Jenn, 2026-12-27 11:14) | B |
 
 ## X. Pages outside the workflow (2026-12-27)
 
@@ -286,7 +288,7 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 | ~~Sidebar tooltip, What happened? during Wrapping Up and Not Complete~~ | **Removed 2026-12-27 (note 61).** |
 | Past-run bar (G1, G4) | You're looking at a past run: **Storyteller**, started 12/24/2026, 2:05:00 PM (the computer's own date format). [Back to your lesson] or [Back to Run history] |
 | Run history intro, first sentence | Every lesson you've started is kept here, trained or not. |
-| Run history status labels (F2) | Your current lesson · Training now · Trained, not finished · Finished · Canceled: you stopped it · Canceled: you started over · Canceled: you picked another lesson · Canceled: training broke off · Canceled: the classroom was closed · Canceled before training |
+| Run history status labels (F2) | Your current lesson · Training now · Finished training (was "Trained, not finished"; Jenn, 11:14) · Finished · Canceled: you stopped it · Canceled: you started over · Canceled: you picked another lesson · Canceled: training broke off · Canceled: the classroom was closed · Canceled before training |
 | Sidebar "Settings" note | now just "Coming soon.": the sentence "At this time, your choices reset each time the page loads" stops being true, so it's gone |
 | Pick a lesson question, the Yes button before it's filled in | Yes (only for screen readers; it's replaced before anyone sees it) |
 
@@ -294,7 +296,7 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 
 | Where | Wording |
 |---|---|
-| Stop question (A13) | **Stop training?** Stopping now will cancel this run. It can't pick up again where it left off. Like Start over, it clears your lesson and every choice you've made and takes you back to the Welcome page. The canceled run stays in Run history, and your saved profiles and past runs stay safe. [Keep training] [Yes, cancel it] |
+| Stop question (A13) | **Stop training?** Stopping now will cancel this run. It can't pick up again where it left off. Like Start over, it clears your lesson and every choice you've made and takes you back to The Big Picture (was "the Welcome page"; Jenn, 11:14). The canceled run stays in Run history, and your saved profiles and past runs stay safe. [Keep training] [Yes, cancel it] |
 | Watch it learn, when a run outside your lesson is training | A model is still training. **Go watch it**. |
 | What stays usable while frozen (D1) | moving around, slide-outs, tooltips, the Welcome doors, "Show me another", and the tokenizer box with its Reset textbox |
 
@@ -316,11 +318,12 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 | Sidebar tooltip, a step you haven't reached yet (S1) | You haven't reached this page yet |
 | Stop pressed after training has already finished (B21) | Training had already finished, so there was nothing to stop. |
 | Stop pressed for a run that had already ended (an old tab) | That run had already stopped, so there was nothing to stop. |
-| Spoken after a real Stop (was "Training cancelled…") | Training canceled. You're back at the Welcome page. |
+| Spoken after a real Stop (was "Training cancelled…") | Training canceled. You're back at The Big Picture. (was "the Welcome page"; Jenn, 11:14) |
 | Stop that couldn't stop the program (B22) | The training program didn't stop when asked. Close the classroom's black window to stop it. |
 | A Continue-only change without Continue (B19; only an old tab or a hand-made request sees it) | That only happens with Continue, from the page before it. Refresh the page to catch up. |
 | A page past where the lesson can be (old tab) | That page isn't open yet. Refresh the page to catch up. |
 | A page save while Paused (old tab) | That lesson is paused. Refresh the page to catch up. |
+| What Happened?, the jump link near the top (Jenn, 11:14) | Meet Your Model ↓ (left-aligned under the summary paragraph) |
 | Top bar, the lock on Watch It Learn (T1; note 61, 2026-12-27) | Your model is ready. Press Continue to see what happened. |
 | What Happened?, the big button (note 62) | **GO MEET YOUR MODEL!** is Jenn's; Claude's draft is where it sits: centered, at the very end of the page |
 | Meet Your Model | title Meet Your Model (Jenn's); subtitle = the run's name, in small caps (draft); tabs Watch It Grow Up, Talk to It (Jenn's) |

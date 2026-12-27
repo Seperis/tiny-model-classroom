@@ -116,6 +116,8 @@
       const pr = document.getElementById('printout'), prText = pr?.innerText || '';
       check(L + 'Print or save as PDF builds the full report', asked === 1 && pr.querySelectorAll('h2').length === 7 && prText.includes(fl) && pr.querySelectorAll('svg circle').length === ev.length * 2 && !/\$\{|undefined|NaN|\[object /.test(prText),
         `${pr?.querySelectorAll('h2').length} sections, ${pr?.querySelectorAll('svg circle').length} chart dots`);
+      document.getElementById('meetjump')?.click(); await wait(800);
+      check(L + 'the Meet Your Model link near the top jumps to the big button', document.activeElement?.id === 'meetgo', document.activeElement?.id);
       check(L + 'What happened? ends with GO MEET YOUR MODEL!', document.getElementById('meetgo')?.textContent === 'GO MEET YOUR MODEL!');
       document.getElementById('meetgo')?.click(); await wait(1500);
       const tabs = [...document.querySelectorAll('#main [role=tab]')].map(b => b.textContent).join(' | ');
@@ -268,12 +270,15 @@
       check('the lock: Run History and earlier steps are refused even when asked for directly', !hist && step === WATCH && L?.status === 'In Training');
       await click('#wgo', 1500);
       check('A12 Continue on Watch it learn: Complete, and What happened? opens (note 61)', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
+      check('Wrapping Up: right after finishing, the top bar shows the lesson with five done markers and Complete', document.querySelector('#barnote .lstate')?.textContent === 'Complete' && document.querySelectorAll('#barnote .mk-done').length === STAGES.length, document.getElementById('barnote')?.innerText);
+      check('Wrapping Up: a Complete run shows all five stages done in the sidebar', document.querySelectorAll('#nav .nlesson .mk-done').length === STAGES.length && !document.querySelector('#nav .nlesson .mk-cur'));
       check('A12 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && /what happened\?/i.test(visibleText()));   // any case: titles are title case since 2026-12-27 (note 50)
       check('Sidebar on a just-finished What happened?: every step is on (Jenn)', [...document.querySelectorAll('#nav [data-step]')].every(b => !b.disabled));
       await click('#nav [data-history]', 1000);
       const bigPictureAndClassroom = () => [...document.querySelectorAll('#nav [data-step]')].every(b => (b.dataset.step === '0' || b.dataset.step === '1') ? !b.disabled : b.disabled);   // Classroom is always on since note 58 (Jenn, 2026-12-27 07:34)
       check('…leaving it by Run history opens Run history, with The Big Picture and Classroom on (neither current) and every lesson step off', hist && !V && bigPictureAndClassroom()
         && document.querySelector('#nav [data-history]').getAttribute('aria-current') === 'step' && !document.querySelector('#nav [data-step="0"]').hasAttribute('aria-current') && !document.querySelector('#nav [data-step="1"]').hasAttribute('aria-current'));
+      check('…and the top bar has no lesson line once you leave', !document.querySelector('#barnote .lname'));
       enterView(trainId, await api('run', { run: trainId }), false); go(STEPS.indexOf('What happened?')); await wait(900);   // back to a just-finished What happened?, as Continue on Talk to it leaves it
       await side('Meet the data', 900);
       check('…and any earlier step goes to The Big Picture, with Classroom on and every lesson step off', step === 0 && !V && !off('Pick a lesson') && off('Meet the data') && off('Watch it learn'), `step=${STEPS[step]}`);
@@ -286,6 +291,7 @@
       await click(`#main [data-run="${trainId}"]`, 2500);
       check('G4 a past run with no lesson going: the bar offers Back to Run history', /past run/.test($('#viewbar')?.textContent || '') && $('#viewback')?.textContent === 'Back to Run history', $('#viewbar')?.textContent);
       check('G8 a Complete run opens on What happened?, with every step on (Jenn, 20:47)', step === STEPS.indexOf('What happened?') && [...document.querySelectorAll('#nav [data-step]')].every(b => !b.disabled), STEPS[step]);
+      check('G8 the Complete run opened from Run History: all five stages done, and no lesson line in the top bar (it isn\'t just finished)', document.querySelectorAll('#nav .nlesson .mk-done').length === STAGES.length && !document.querySelector('#barnote .lname'));
       await side('Welcome', 900);                                                     // leaving it: a fresh start at Welcome (G7)
       door = true; nav(); await side('Pick a lesson'); await card('storyteller'); await cont(); id = L.id;
       await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500);

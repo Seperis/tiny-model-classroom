@@ -104,6 +104,8 @@ Both:
 - [ ] Stop a run partway through (A13) → no lock: Canceled, as before.
 - [ ] **Continue** → What happened?, the lesson is finished. **GO MEET YOUR MODEL!** → Meet Your Model. Click **Talk to It** → its tab; Left and Right arrow keys move between tabs, Home and End too.
 - [ ] Run History: a finished run has **Meet it** → Meet Your Model for that run. An unfinished or canceled-before-training run has none.
+- [ ] On What happened?, right after Continue: the top bar shows the lesson, five checked markers and **Complete**; the sidebar's box shows all five stages done. **Meet Your Model ↓** near the top jumps to GO MEET YOUR MODEL!. Leave the page → the top bar's lesson line is gone.
+- [ ] Run History says **Finished training** for your lesson while it waits at the lock. Stop and Start Over both say they take you back to **The Big Picture**, and do.
 - [ ] Keyboard and Narrator: the tabs are read as tabs, "1 of 2"; Tab moves from the chosen tab into its contents.
 
 ## 3b. Welcome Back (reopening with a lesson left unfinished)
