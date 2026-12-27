@@ -255,15 +255,17 @@
       check('B9 coming back keeps it Not Complete', L.status === 'Not Complete');
       await cont(); await until(() => step === STEPS.indexOf('Talk to it')); await wait(800); await cont(); await wait(800);
       check('A18 Continue on Talk to it: Complete, and What happened? opens', !L && step === STEPS.indexOf('What happened?') && (await srv(trainId)).status === 'Complete');
-      check('A16/A18 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && visibleText().includes('What happened?'));
+      check('A16/A18 the finished lesson shows as a past run without the past-run bar', !document.getElementById('viewbar') && /what happened\?/i.test(visibleText()));   // any case: titles are title case since 2026-12-27 (note 50)
       check('Sidebar on a just-finished What happened?: every step is on (Jenn)', [...document.querySelectorAll('#nav [data-step]')].every(b => !b.disabled));
       await click('#nav [data-history]', 1000);
-      const onlyWelcome = () => [...document.querySelectorAll('#nav [data-step]')].every(b => b.dataset.step === '0' ? !b.disabled : b.disabled);
-      check('…leaving it by Run history opens Run history, with Welcome on (not current) and every other step off', hist && !V && onlyWelcome()
-        && document.querySelector('#nav [data-history]').getAttribute('aria-current') === 'step' && !document.querySelector('#nav [data-step="0"]').hasAttribute('aria-current'));
+      const bigPictureAndClassroom = () => [...document.querySelectorAll('#nav [data-step]')].every(b => (b.dataset.step === '0' || b.dataset.step === '1') ? !b.disabled : b.disabled);   // Classroom is always on since note 58 (Jenn, 2026-12-27 07:34)
+      check('…leaving it by Run history opens Run history, with The Big Picture and Classroom on (neither current) and every lesson step off', hist && !V && bigPictureAndClassroom()
+        && document.querySelector('#nav [data-history]').getAttribute('aria-current') === 'step' && !document.querySelector('#nav [data-step="0"]').hasAttribute('aria-current') && !document.querySelector('#nav [data-step="1"]').hasAttribute('aria-current'));
       enterView(trainId, await api('run', { run: trainId }), false); go(STEPS.indexOf('What happened?')); await wait(900);   // back to a just-finished What happened?, as Continue on Talk to it leaves it
       await side('Meet the data', 900);
-      check('…and any earlier step goes to Welcome, with everything after it off', step === 0 && !V && off('Pick a lesson') && off('Meet the data') && off('Watch it learn'), `step=${STEPS[step]}`);
+      check('…and any earlier step goes to The Big Picture, with Classroom on and every lesson step off', step === 0 && !V && !off('Pick a lesson') && off('Meet the data') && off('Watch it learn'), `step=${STEPS[step]}`);
+      await side('Pick a lesson', 900);   // Classroom after leaving: the visit ended (door=false), so it opens the doors (notes 57/58)
+      check('…and Classroom then opens the doors, with no way in shown', xp === 'classroom' && !document.querySelector('#nav .nway') && /how do you want to learn\?/i.test(visibleText()), `xp=${xp}`);
       await side('Welcome', 900);
       check('D4 nothing is frozen once it\'s Complete', !document.getElementById('busy') && !document.getElementById('going'));
       await click('#nav [data-history]', 1000);

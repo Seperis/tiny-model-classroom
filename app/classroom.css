@@ -5,7 +5,7 @@
    (progress-bar widths, chart line colors).
 
    TEXT SIZES. Two anchors.
-     Heading chain (anchor: --bar-text, the top bar):  top bar 22px > page title = bar - 1.
+     Heading chain (anchor: --bar-text, the top bar):  top bar 20px > page title 18px (Welcome Aboard 24px).
      Text scale (anchor: --t-body, body text 13px):    display x1.8, lead +2, nav +1, body,
                                                         small -1, tiny -2, micro -3.
      Section labels use lead. Sizes are in rem (1 notch = 1px = 0.0625rem).
@@ -59,6 +59,7 @@
 --on-gold:#1b1505; /* text on gold */
 --seen:#74c9b8;    /* teal: subtitles, links, the training line */
 --bad:#ef8e7a;     /* warnings and "undo" actions */
+--bad-bg:#3a2428;  /* dark red: the background of a careful button, like Start Over (2026-12-27) */
 --tok-a:#5a4720;   /* token chips, first tint (also gold-ish) */
 --tok-b:#24534c;   /* token chips, second tint, and copied-text highlights (teal-ish) */
 --backdrop:rgba(0,0,0,.55); /* dims the page behind a popup */
@@ -80,7 +81,7 @@
 color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--t-body)/var(--lh) "Segoe UI",system-ui,sans-serif}
-.wrap{margin:0;padding:calc(1.75rem + var(--bar-h)) max(1.375rem,calc(((100vw - 67.5rem)/3 + 0.9375rem)*2/3)) 5.625rem;display:grid;grid-template-columns:12.5rem minmax(0,1fr);gap:var(--s-8)}
+.wrap{margin:0;padding:var(--bar-h) max(1.375rem,calc(((100vw - 67.5rem)/3 + 0.9375rem)*2/3)) 5.625rem;display:grid;grid-template-columns:16.5rem minmax(0,1fr);gap:var(--s-8)}
 /* The left bar sits at one fixed spot on every page: level with the first paragraph under the
    first page's title. It follows the title's size and gap, so changing those moves it too. */
 :root{/* Spacing scale (2026-12-24): every margin, padding and gap uses one of these */
@@ -93,13 +94,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t-body)/var(--lh)
 --lh:1.6;--lh-tight:1.35; /* tight: lists like the sidebar */
 /* Text scale (2026-12-23): everything below is measured from the body size, so one change moves them all */
 --t-body:0.8125rem;--t-small:calc(var(--t-body) - 0.0625rem);--t-tiny:calc(var(--t-body) - 0.125rem);--t-micro:calc(var(--t-body) - 0.1875rem);--t-lead:calc(var(--t-body) + 0.125rem);--t-nav:calc(var(--t-body) + 0.0625rem);--t-display:calc(var(--t-body) * 1.8);
---bar-text:1.375rem;--hero-size:calc(var(--bar-text) - 0.0625rem);--hero-gap:1.75rem;--bar-h:2.75rem}
+--bar-text:1.25rem;--hero-size:1.125rem;--hero-front:1.5rem;--hero-gap:var(--s-5);--bar-h:2.25rem;--head-h:calc(var(--s-4) + var(--s-2) + var(--hero-size)*var(--lh-tight) + var(--s-1) + var(--t-micro)*var(--lh-tight) + var(--s-3) + 1px)}   /* Jenn, 2026-12-27: name 20px, bar 36px, titles 18px, front page 24px; --head-h: the locked title row, one height on every page */
 /* The classroom's name lives in a bar fixed to the top of every page (moved out of the left bar 2026-12-23) */
 .topbar{position:fixed;top:0;left:0;right:0;height:var(--bar-h);z-index:10;display:flex;align-items:center;padding:0 max(1.375rem,calc(((100vw - 67.5rem)/3 + 0.9375rem)*2/3));background:var(--bar-bg);border-bottom:1px solid var(--line);font-weight:var(--w-bold);font-size:var(--bar-text);letter-spacing:0.01em}
 /* Lesson notices in the top bar (2026-12-25): right-hand side, small and soft, so they're seen without taking over the page */
 .barnote{margin-left:auto;padding-left:var(--s-6);max-width:60%;text-align:right;font-weight:var(--w-regular);font-size:var(--t-small);line-height:var(--lh-tight);letter-spacing:0;color:var(--soft)}
 .barnote b{color:var(--ink)}
-nav{position:sticky;top:calc(1.75rem + var(--bar-h));align-self:start;margin-top:calc(var(--hero-size)*var(--lh) + var(--hero-gap))}
+nav{position:sticky;top:calc(var(--s-4) + var(--bar-h));align-self:start;margin-top:calc(var(--head-h) + var(--hero-gap) - var(--t-micro)*var(--lh-tight) - var(--s-2))}   /* minus the first section's header, so its box lines up with the page's first paragraph (Jenn, 2026-12-27) */
 nav button{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);
 color:var(--soft);padding:var(--s-2) var(--s-4);font:inherit;font-size:var(--t-nav);line-height:var(--lh-tight);cursor:pointer;border-radius:0}
 nav button[aria-current=step]{border-color:var(--unseen);color:var(--ink);font-weight:var(--w-semi)}
@@ -181,7 +182,7 @@ label{display:block;font-size:var(--t-body);color:var(--soft)}
 .ptl-more{display:block;margin-top:var(--s-2);color:var(--soft);font-size:var(--t-small);text-align:left}
 .ptl-more b{display:inline;font-size:inherit;color:var(--ink)}
 @media(max-width:47.5rem){.ptl{display:flex;flex-direction:column;gap:var(--s-3)}.ptl-line,.ptl-step::before,.ptl-step::after{display:none}.ptl-step{margin:0!important}}
-.doors{margin-top:var(--s-7);grid-template-columns:repeat(3,minmax(0,1fr))} /* always three doors: three equal columns that fill the row */
+.doors{margin-top:var(--s-5);grid-template-columns:repeat(3,minmax(0,1fr))} /* always three doors: three equal columns that fill the row */
 @media(max-width:47.5rem){.doors{grid-template-columns:1fr}}
 .lessons{grid-template-columns:repeat(3,minmax(0,1fr))} /* lesson cards: always rows of three (top row: meet a model; bottom row: change one thing) */
 @media(max-width:47.5rem){.lessons{grid-template-columns:1fr}}
@@ -259,7 +260,7 @@ mark{background:var(--tok-b);color:inherit;border-radius:var(--r-s)}
 table{border-collapse:collapse;width:100%;font-size:var(--t-body)}td,th{text-align:left;padding:var(--s-3) var(--s-4) var(--s-3) 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{color:var(--soft);font-weight:var(--w-semi)}
 .scroll{overflow-x:auto}
 svg text{fill:var(--soft);font-size:var(--t-tiny)}
-@media(max-width:47.5rem){.wrap{grid-template-columns:1fr;gap:var(--s-5)}nav{position:static;margin-top:0;display:flex;flex-wrap:wrap;gap:var(--s-2)}nav b{width:100%;margin:0 0 var(--s-2)}nav button{width:auto;border-left:0;border-bottom:3px solid var(--line);padding:var(--s-2) var(--s-3)}}
+@media(max-width:47.5rem){.wrap{grid-template-columns:1fr;gap:var(--s-5)}nav{position:static;margin-top:var(--s-4)}}   /* narrow window: the sidebar sits above the page and keeps its own look (2026-12-27) */
 
 /* ---- Small helpers used by the page code (2026-12-24) ----
    Page code never carries its own styling; it uses these. They win over other rules, like the inline styles they replaced. */
@@ -273,7 +274,7 @@ svg text{fill:var(--soft);font-size:var(--t-tiny)}
 .tour{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:var(--s-6);align-items:start;margin:var(--s-5) 0}
 @media(max-width:60rem){.tour{grid-template-columns:1fr}}
 .pin{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:var(--r-pill);background:var(--pin);color:var(--on-pin);font-size:var(--t-micro);font-weight:var(--w-bold);line-height:1;vertical-align:text-bottom;flex:none}
-.mini{position:sticky;top:calc(var(--s-7) + var(--bar-h));background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-4) var(--s-4) var(--s-4) 2.6rem;font-size:var(--t-micro);line-height:var(--lh-tight)}
+.mini{position:sticky;top:calc(var(--bar-h) + var(--head-h) + var(--s-3));background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-4) var(--s-4) var(--s-4) 2.6rem;font-size:var(--t-micro);line-height:var(--lh-tight)}
 .mini-title{text-align:center;font-weight:var(--w-bold);font-size:var(--t-small);margin-bottom:var(--s-3)}
 .mini-watch{margin-bottom:var(--s-5)}.mini-bar{height:4px;background:var(--panel);border-radius:var(--r-pill);margin-bottom:var(--s-7)}.mini-bar i{display:block;height:100%;width:40%;background:var(--unseen);border-radius:var(--r-pill)}
 .mini [data-part]{position:relative;border-radius:var(--r-s);transition:outline-color .15s;outline:2px solid transparent;outline-offset:2px}
@@ -340,3 +341,86 @@ svg text{fill:var(--soft);font-size:var(--t-tiny)}
 
 /* Restart notice (2026-12-24): shown under the top bar when the classroom's server is older than its page */
 .stale{position:fixed;top:var(--bar-h);left:0;right:0;z-index:50;margin:0;padding:var(--s-3) var(--s-6);background:var(--panel);border-bottom:1px solid var(--bad);color:var(--bad);text-align:center}
+
+/* The sidebar, five sections (Jenn, 2026-12-27; Design notes 1-39, mockup draft 21). Replaces the left-bar list above:
+   each section is a box of links under a small header, every link has an icon, and the lesson's pages sit in a
+   Current lesson box, grouped into stages. Dense on purpose (note 37): about 30px a link, no gaps between links. */
+nav .nsec{margin-bottom:var(--s-5)}
+nav .nsec-h{font-size:var(--t-micro);font-weight:var(--w-bold);letter-spacing:0.08em;text-transform:uppercase;color:var(--soft);margin:0 0 var(--s-2) var(--s-2);line-height:var(--lh-tight)}
+nav .nbox{border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s-1);display:flex;flex-direction:column}
+nav button{display:flex;align-items:center;gap:var(--s-3);border-left:0;border-radius:var(--r-s);padding:var(--s-2) var(--s-3);min-height:1.875rem;color:var(--ink)}
+nav button:hover{background:var(--raise)}
+nav button[aria-current]{background:var(--raise);box-shadow:inset 3px 0 0 var(--unseen);color:var(--ink);font-weight:var(--w-semi)}
+nav button:disabled:hover{background:none}
+nav .ic{width:1rem;height:1rem;flex:none;fill:none;stroke:var(--soft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav .soon{font-size:var(--t-micro);color:var(--soft);white-space:nowrap}
+nav .nbox .navnote{padding:0 var(--s-3) var(--s-2) calc(var(--s-3) * 2 + 1rem)}
+nav .nlesson{margin:var(--s-1) 0;border:1px solid var(--line);border-radius:var(--r-s);background:var(--panel);padding:var(--s-2) var(--s-1) var(--s-1)}
+nav .nlesson-h{padding:0 var(--s-3) var(--s-1);font-size:var(--t-micro);font-weight:var(--w-bold);letter-spacing:0.08em;text-transform:uppercase;color:var(--soft);line-height:var(--lh-tight)}
+nav .nlesson-h b{letter-spacing:0;text-transform:none;color:var(--ink)}
+nav .stage{display:flex;align-items:center;gap:var(--s-3);width:100%;box-sizing:border-box;font-size:var(--t-small);padding:var(--s-1) var(--s-2);min-height:1.857em;color:var(--ink);line-height:var(--lh-tight)}   /* 12px, proportional height (Jenn, 06:03) */
+nav .stage.up{color:var(--soft)}nav .stage{font-weight:var(--w-semi)}   /* stage names semibold, so they read as headings over their pages (Jenn, 05:55) */
+nav .mk{width:0.875rem;height:0.875rem;flex:none;fill:none;stroke-width:1.6}
+nav .mk-done{stroke:var(--seen)}nav .mk-done path{stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav .mk-cur{fill:var(--unseen);stroke:none}
+nav .mk-up{stroke:var(--soft)}
+nav .chev{margin-left:auto;width:0.75rem;height:0.75rem;flex:none;fill:none;stroke:var(--soft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav .npages{margin:var(--s-2) 0 var(--s-3) 0.95rem;padding-left:var(--s-2);border-left:1.5px solid var(--line)}
+nav .npages button{font-size:var(--t-small);padding-left:var(--s-2);padding-right:var(--s-2)}   /* the lesson's page links: 13px -> 12px (Jenn, 2026-12-27 05:38) */
+nav .nfiles{color:var(--seen);margin-left:var(--s-1)}nav .nfiles .ic{stroke:var(--seen)}
+
+/* The app name in the top bar is in capitals: Segoe UI Bold, no extra spacing (Jenn, 2026-12-27 04:16). The lesson note beside it stays as written. */
+.topbar{text-transform:uppercase}.topbar .barnote{text-transform:none}
+
+/* ---- Tonight's design, from the canvas (Jenn, 2026-12-27 03:58-05:17; Design notes 37-46) ---- */
+/* The page title is locked under the top bar (note 41), with a line under it. Every page's title row is the same height
+   (--head-h), so moving between pages nothing jumps, and the sidebar's first box always lines up with the first thing
+   under it (note 44). A page can have a subtitle under its title (.pagehead + .pagesub). */
+#main>h1,#main>.pagehead{position:sticky;top:var(--bar-h);z-index:5;box-sizing:border-box;min-height:var(--head-h);margin:0 0 var(--hero-gap);padding:calc(var(--s-4) + var(--s-2)) 0 var(--s-3);display:flex;flex-direction:column;justify-content:center;background:var(--bg);border-bottom:1px solid var(--line);line-height:var(--lh-tight);text-align:center}
+#main>.pagehead h1{margin:0}
+.pagesub{margin:var(--s-1) 0 0;color:var(--seen);font-weight:var(--w-semi);line-height:var(--lh-tight)}
+#main>h1.aboard{font-size:var(--hero-front)}   /* Welcome Aboard is the front page */
+/* A short intro under the title is centered; longer text stays left (note 46). */
+.aboard-intro{text-align:center;max-width:36rem;margin:0 auto}
+/* Cards with an icon beside the title (Welcome Aboard, the doors on Classroom). Coming soon sits at a card's bottom. */
+.card .chead{display:flex;align-items:center;gap:var(--s-3);margin-top:0;color:inherit}
+.card .ci{display:block;width:1.375rem;height:1.375rem;flex:none;fill:none;stroke:var(--soft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.doors .card>.tag{margin:auto 0 0;align-self:flex-start}.doors .card>span:not(.sub):not(.tag):not(:last-child){margin-bottom:var(--s-4)}
+/* The Big Picture: How Pretraining Works and its timeline in a darker tray (not a button). */
+.bp-box{margin:var(--s-5) 0;padding:var(--s-5);border:1px solid var(--line);border-radius:var(--r-m);background:var(--bar-bg)}.bp-box h2{margin-top:0}
+/* A button that moves the page forward sits at the right; Back stays left (note 43). */
+.row .btn[data-go="1"]{margin-left:auto}
+/* Sidebar: links 26px each (note 42), pageless links get an asterisk explained once under the boxes, and How AI Works'
+   lesson titles fit at the normal size (05:38). */
+nav .nbox>button,nav .npages button{min-height:1.857em;padding-top:var(--s-1);padding-bottom:var(--s-1)}   /* in em, so link height follows font size: 26px at 14px, 22px at 12px (Jenn, 05:39) */
+nav .star{color:var(--soft);margin-left:0.1em}
+nav .nfoot{margin:calc(-1 * var(--s-3)) 0 var(--s-4) var(--s-2);font-size:var(--t-small);color:var(--soft);line-height:var(--lh-tight)}
+/* The big card buttons: less room above and below their contents, 16px -> 12px (Jenn, 2026-12-27 05:30). */
+.doors .card{padding-top:var(--s-4);padding-bottom:var(--s-4)}
+/* No gold bar on the current page link inside a stage: it crowded the text, and the stage's line is right beside it (Jenn, 2026-12-27 05:44). */
+nav .npages button[aria-current]{box-shadow:none}
+nav .npages button{min-height:0}   /* page links inside a stage: just the text and a 2px pad, 20px each (Jenn, 06:04) */
+/* The page links in a stage sit close together as a group, with room above the group (4px) and below it (8px) (Jenn, 06:06). */
+/* Subtitles in small spaced capitals, like the sidebar's section labels (Jenn, 2026-12-27 06:12: option B). */
+.pagesub{text-transform:uppercase;font-size:var(--t-micro);letter-spacing:0.08em}
+/* A button that isn't a navigation button (Back, Continue, Start Over) can sit centered under the page (Jenn, 06:12). */
+.row.row-center{justify-content:center}.row.row-center .btn{margin-left:0}
+/* No underline under the furthest page reached: the stages and the dimmed pages show it now (Jenn, 2026-12-27 06:17). */
+nav button.far{text-decoration:none}
+/* Start Over: a careful button, so it doesn't look like Back beside it (Jenn, 2026-12-27 06:17). */
+#over{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+/* The top bar's lesson line (Jenn, 2026-12-27, note 54): name in italics, the stage markers, then the state or a way back. */
+.barnote .lname{font-weight:var(--w-bold);color:var(--ink)}
+.barnote .marks{display:inline-flex;gap:var(--s-1);vertical-align:-0.125rem;margin:0 var(--s-2)}
+.barnote .mk{width:0.75rem;height:0.75rem;fill:none;stroke-width:1.6}
+.barnote .mk-done{stroke:var(--seen)}.barnote .mk-done path{stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.barnote .mk-cur{fill:var(--unseen);stroke:none}
+.barnote .mk-up{stroke:var(--soft)}
+.barnote .lstate{color:var(--seen)}
+/* The way in, under Classroom (note 58): teal small capitals, like page subtitles, and a tiny "change?" */
+nav .nway{display:flex;align-items:baseline;gap:var(--s-1);padding:0 var(--s-3) var(--s-2) 2.25rem;line-height:var(--lh-tight)}
+nav .nway-name{font-size:var(--t-micro);font-weight:var(--w-semi);letter-spacing:0.08em;text-transform:uppercase;color:var(--seen)}
+nav .nway-dot{color:var(--soft)}
+#nav .nway-chg{display:inline;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:var(--t-micro);font-weight:var(--w-regular);color:var(--soft)}
+#nav .nway-chg:hover{background:none;color:var(--ink)}
+

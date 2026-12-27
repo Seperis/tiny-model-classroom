@@ -36,7 +36,7 @@ That's it. You don't need to write any code, build any packages, type a list of 
 ## Current status (v0.1.0)
 **Works now**
 - Support for Microsoft Windows
-- Create a Model workflow
+- Train a Model workflow
 	- Beginner lessons
 		- First Look
   		- Storyteller
@@ -57,12 +57,12 @@ That's it. You don't need to write any code, build any packages, type a list of 
 **Coming soon**
 - Just Watch (auto mode) workflow: create a First Look model with one click
 - Broken on Purpose workflow and lessons: get familiar with common types of failure in pretraining
-- Create a Model workflow
+- Train a Model workflow
   - Add Intermediate lessons: *Bigger Brain* and *Longer Practice*
   - Add Advanced lesson: *Bigger Brain, Hard Book*
 
 **Currently planned**
-- Create a Model workflow
+- Train a Model workflow
 	-  Additional Beginner, Intermediate, and Advanced lessons
 - Broken on Purpose workflow
   	- Additional Beginner lessons
@@ -135,7 +135,7 @@ That's it. You don't need to write any code, build any packages, type a list of 
 - To stop, close the terminal window (or click into it and press **Ctrl+C**, then type **Y**, then press **Enter**). The browser tab will say the classroom is closed within a few seconds.
 
 **Your first model**
-1. On the Welcome page, choose **Create a Model**.
+1. In the sidebar, open **Classroom** and choose **Train a Model**.
 2. Choose **First Look**. It's the smallest, fastest lesson, and it finishes in about a minute with an NVIDIA graphics card; longer without.
 3. Follow the pages in order. Each one explains one idea, and **Continue** takes you to the next. If you want more detail, open the questions with ••• in front of them.
 4. Make a guess about what the model will write, then press **Start training** and watch it learn.

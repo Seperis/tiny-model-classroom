@@ -112,7 +112,7 @@ check("tooltip helper is a real button with a spoken name", 'tip=(t,label=' in s
 unnamed = [t for t in re.findall(r"\$\{tip\((.*?)\)\}", script) if not re.search(r",\s*'What[^']*\?'\s*$", t)]
 check("every tooltip has a question as its name", not unnamed, f"{len(unnamed)} without one")
 svgs = re.findall(r"<svg[^>]*>", script)
-check("every graphic has alt text", all('role="img"' in s and "aria-label=" in s for s in svgs), f"{len(svgs)} graphics")
+check("every graphic has alt text, or is marked decorative", all(('role="img"' in s and "aria-label=" in s) or 'aria-hidden="true"' in s for s in svgs), f"{len(svgs)} graphics")   # sidebar icons are decorative: the link says what it is (2026-12-27)
 check("every image has alt text", all("alt=" in i for i in re.findall(r"<img[^>]*>", script)))
 check("the progress bar says its value in words", 'aria-valuetext=' in script or "'aria-valuetext'" in script)
 check("the slide-out badge is silent for screen readers", re.search(r'content:"[^"]*"\s*/\s*""', css) is not None)

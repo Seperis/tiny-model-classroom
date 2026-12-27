@@ -38,7 +38,7 @@ let door=false,lessonKind='good',hist=false,gen=0,pollN=0,S,step=0,pick=null,cfg
 /* Lessons (2026-12-24, Jenn's status table; tests/STATUS_MATRIX.md has every rule). L: the current lesson as the classroom
    keeps it (status, choices, the page you left), or null. V: a past run being looked at, or null; VB: it was opened from
    Run history, so the page says it's a past run (G1). brokeOff: a run whose training broke off while you watched (A14). */
-let L=null,V=null,VB=false,brokeOff=null,TESTING=false,back=false;   /* TESTING: set by the browser self-test, so its lessons are named TEST:. back: the Welcome Back page is showing (outside the workflow, like Run history) */
+let L=null,V=null,VB=false,brokeOff=null,TESTING=false,back=false,xp=null;   /* xp: a page outside the workflow is showing ('aboard', 'files'; 2026-12-27) */   /* TESTING: set by the browser self-test, so its lessons are named TEST:. back: the Welcome Back page is showing (outside the workflow, like Run history) */
 const FIN=s=>s==='Complete'||s==='Canceled',ON=['Started','In Progress'],FROZEN=['In Training','Wrapping Up','Not Complete'];
 const PG=n=>STEPS.indexOf(n),frozen=()=>!!L&&!V&&FROZEN.includes(L.status);
 // Writing panel (2026-12-24): the prompt alone on line one in bold (it never changes), a blank line, then what the model wrote.
@@ -55,7 +55,7 @@ const isLocked=()=>!!(pick&&(pick.locked||S.profiles.find(p=>p.id===pick.id)?.lo
 /* Just Watch (Jenn, 2026-12-25): the classroom makes every choice, and you still see every page. mode() is the lesson's
    auto mode ('watch' or 'quick'), from the lesson going or the past run being looked at. picked(): the lesson's own line on
    why it chose what it did (profiles.json "why"), shown where a locked lesson would explain why you can't change it. */
-const MODES={watch:'Just Watch',quick:'Quick Start'};
+const MODES={watch:'Just Watch',quick:'Model Workshop'};   /* quick: Model Workshop (was Quick Start; Jenn, 2026-12-27) */
 const mode=()=>((V?R?.lesson:L?.lesson)||{}).auto,watching=()=>mode()==='watch';
 const picked=(k,later)=>`<p class="aside" id="pk"${later?' hidden':''}>${esc(pick?.why?.[k]||'The classroom picked this for you.')}</p>`;
 /* Picking while you watch (Jenn, 2026-12-25): in Just Watch, the first time Choose a size or Choose the settings opens, the
@@ -80,21 +80,54 @@ const full=()=>({...S.recipe,...cfg.set});
 // Where training profiles are saved (2026-12-24): shown under Run history, read from the server. Not editable in this version.
 /* Folder links (2026-12-24): look like links, open the folder in File Explorer through the classroom. */
 const openLink=(which,text,what)=>`<button type="button" class="link" data-open="${which}" aria-label="Open ${what} in File Explorer" title="Open in File Explorer">${esc(text)}</button>`;
-function saveInfo(){if(!S||!S.save_dir)return'';
-  /* Where everything is kept (2026-12-24): folder name, then a "Go to" link that opens it in File Explorer.
-     Base also shows the path it sits in, as plain text. */
-  const cut=p=>{const i=Math.max(p.lastIndexOf('\\'),p.lastIndexOf('/'));return[p.slice(0,i),p.slice(i+1)]};
-  const place=(label,p,which,go,note,path)=>p?`<div class="navinfo-sub">${label}</div>${path?`<div class="navinfo-item">Path: ${esc(cut(p)[0])}</div>`:''}<div class="navinfo-item">Folder: ${esc(cut(p)[1])}</div><div class="navinfo-item">${openLink(which,go,`the ${cut(p)[1]} folder`)}</div>${note?`<div class="navinfo-item navinfo-note">${note}</div>`:''}`:'';
-  return`<div class="navsep"></div><div class="navinfo"><div class="navinfo-h">Where everything is kept</div>${place('Base:',S.base_dir,'base','Go to base folder','',true)}${place('Training Profiles:',S.save_dir,'profiles','Go to Training Profiles',`File: ${openLink('profiles_file','my_profiles.json','my_profiles.json')}`)}${place('Training Runs:',S.runs_dir,'runs','Go to Training Runs','One folder per run')}${place('Training Datasets:',S.data_dir,'data','Go to Training Datasets')}<div class="navinfo-sub">Settings:</div><div class="navinfo-item navinfo-note">Coming soon.</div></div>`}
-/* Tools (Jenn, 2026-12-25; first called Model Generation): its own section of the sidebar, under the workflow steps, which
-   have a header of their own (flowName). Quick Start makes a First Look model
-   in one click, straight to training, for people who already know the steps. Off while a lesson is training or finishing. */
-const modelGen=()=>QUICK_START_ON?`<div class="navsep"></div><div class="navsec">Tools</div><button data-quick ${frozen()?'disabled aria-disabled="true" title="Finish your lesson first"':''}>Quick Start</button><div class="navnote">A First Look model in one click, straight to training.</div>`:'';
-/* The steps' header names the workflow you're in (Jenn, 2026-12-25): Just Watch, Quick Start, Create a Model or Broken on
-   Purpose all share these steps, so the header says which one this is, for the lesson going or the past run being looked
-   at. Picked a door but no lesson yet: that door. Nothing yet (or Run history with nothing going): Lesson Steps. */
-const flowName=()=>{const x=V?R?.lesson:L?.lesson;if(x)return x.auto?MODES[x.auto]||'Lesson Steps':x.kind==='broken'?'Broken on Purpose':'Create a Model';
-  return door?(lessonKind==='broken'?'Broken on Purpose':'Create a Model'):'Lesson Steps'};
+/* The sidebar (Jenn, 2026-12-27; Design notes 1-39, mockup draft 21): five sections, each a box of page links under a
+   small header. Page links use title case, prepositions lowercase (note 33). The step names in STEPS stay as they are,
+   because the pages, the server and the tests find steps by those: LABEL is only what the sidebar shows. Links with no
+   page yet show as Coming soon (Jenn, 02:55). Every link has a small icon, one meaning per icon (note 31). */
+const LABEL={'Welcome':'The Big Picture','Pick a lesson':'Classroom','Meet the data':'Meet the Data','Split the data':'Split the Data','See like a model':'See like a Model','Choose a size':'Choose a Size','Choose the settings':'Choose the Settings','Review your choices':'Review Your Choices','What you\'ll see':'What You\'ll See','Make a guess':'Make a Guess','Watch it learn':'Watch It Learn','Watch it grow up':'Watch It Grow Up','Talk to it':'Talk to It','What happened?':'What Happened?'};
+const ICON={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+ map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+ board:'<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20l4-4 4 4"/>',
+ history:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/>',
+ eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ bulb:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+ thermo:'<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>',
+ book:'<path d="M2 5c3-1.3 6.5-1.3 10 1 3.5-2.3 7-2.3 10-1v14c-3-1.3-6.5-1.3-10 1-3.5-2.3-7-2.3-10-1z"/><path d="M12 6v14"/>',
+ wrench:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ tv:'<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 3l4 5 4-5"/><path d="M10.5 11.5v5l4-2.5z"/>',   /* Just Watch: a little TV, playing */
+ sprout:'<path d="M12 21v-8"/><path d="M12 13c0-4.5 3-7 7.5-7 0 4.5-3 7-7.5 7z"/><path d="M12 15c0-3.5-2.5-5.5-6.5-5.5 0 3.5 2.5 5.5 6.5 5.5z"/><path d="M8 21h8"/>',   /* Train a Model: grows from nothing */
+ robot:'<rect x="4.5" y="7" width="15" height="12" rx="3"/><path d="M12 7V4.5M11 3.5h2"/><path d="M8 10.5l2 2M10 10.5l-2 2M14 10.5l2 2M16 10.5l-2 2"/><path d="M9.5 16.2c1.5-.9 3.5-.9 5 0"/>'};   /* Broken on Purpose: a sad robot */
+const ic=k=>`<svg class="ic" aria-hidden="true" viewBox="0 0 24 24">${ICON[k]}</svg>`,ci=k=>`<svg class="ci" aria-hidden="true" viewBox="0 0 24 24">${ICON[k]}</svg>`;   /* ci: the bigger icon beside a card's title */   /* decorative: the link's words say what it is */
+const out=()=>hist||back||!!xp;   /* on a page outside the workflow: Run history, Welcome Back, Welcome Aboard, the files page */
+const soon=(k,t)=>`<button type="button" disabled aria-disabled="true" title="Coming soon">${ic(k)}<span>${t}<span class="star" aria-hidden="true">*</span><span class="sr-only">, coming soon</span></span></button>`;   /* the asterisk is explained once, under the boxes (Jenn, 04:50) */
+const sec=(t,body,cls='')=>`<div class="nsec${cls?' '+cls:''}"><div class="nsec-h">${t}</div><div class="nbox">${body}</div></div>`;
+/* Tools (Jenn, 2026-12-25; its own section of the sidebar). Model Workshop (first called Quick Start; renamed by Jenn,
+   2026-12-27) makes a First Look model in one click, straight to training, for people who already know the steps.
+   Off while a lesson is training or finishing. */
+const modelGen=()=>QUICK_START_ON?sec('Tools',`<button type="button" data-quick ${frozen()?'disabled aria-disabled="true" title="Finish your lesson first"':''}>${ic('wrench')}<span>Model Workshop</span></button><div class="navnote">A First Look model in one click, straight to training.</div>`):'';
+/* The lesson's pages, in five stages (Jenn, 2026-12-27, notes 29 and 39: Iso's idea combined with ours). They sit in a
+   Current lesson box under Classroom once a lesson starts. The stage the lesson is in is always open. Earlier stages are
+   closed but can be opened (Jenn: "Earlier sections have the OPTION to expand it but are closed"); later stages can't be
+   opened at all. The page you're reading opens its own stage too (Jenn, 02:55: both stay open). A closed stage only hides
+   its steps: every step keeps its button and all its rules (navLock, stepShown, the far underline). */
+const STAGES=[['Prepare Your Training Data',['Meet the data','Split the data','See like a model']],
+ ['Configure Your Model',['Choose a size','Choose the settings','Review your choices']],
+ ['Get Ready to Train',['What you\'ll see','Make a guess']],
+ ['Train Your Model',['Watch it learn','Watch it grow up']],
+ ['Meet Your Model',['Talk to it','What happened?']]];
+const stageOf=i=>STAGES.findIndex(([,p])=>p.includes(STEPS[i]));
+let opened=new Set(),openedFor=null;   /* earlier stages you've opened, for this lesson or past run */
+const MK={done:'<circle cx="8" cy="8" r="6.5"/><path d="M5 8.2l2 2 4-4.2"/>',cur:'<path d="M8 1.5L14.5 8 8 14.5 1.5 8z"/>',up:'<circle cx="8" cy="8" r="6"/>'};
+const chev=o=>`<svg class="chev" aria-hidden="true" viewBox="0 0 12 12"><path d="${o?'M2.5 4L6 7.5 9.5 4':'M4 2.5L7.5 6 4 9.5'}"/></svg>`;
+/* The way in (Jenn, 2026-12-27 07:04-07:07, note 58): a teal subtitle under Classroom names how you're doing the lesson
+   going (Just Watch, Model Workshop, Train a Model or Broken on Purpose), or the door you picked if no lesson is going yet,
+   with a small "change?" that goes to the doors. Nothing chosen: no subtitle. (Replaces flowName, which named the old
+   steps' header and was left unused by the sidebar build.) */
+const wayName=()=>{const x=L?.lesson;if(x)return x.auto?MODES[x.auto]||null:x.kind==='broken'?'Broken on Purpose':'Train a Model';
+  return door?(lessonKind==='broken'?'Broken on Purpose':'Train a Model'):null};
 /* Steps belong to the lesson (Jenn, 2026-12-25): before there's a lesson (or a past run open), the sidebar shows only Welcome,
    and Pick a lesson once a door has been chosen. Then the lesson's own steps appear. Lessons can leave pages out: Just Watch
    and Quick Start never pick a lesson, so theirs has no Pick a lesson (unless you've chosen a door to pick another one).
@@ -110,14 +143,36 @@ function nav(){
      an earlier page (the bold moves; the underline doesn't). It's the same place "Go back to it" and Welcome Back lead to.
      Only for the lesson going, not a past run. Screen readers hear "furthest you've reached". */
   const far=!V&&L&&Number.isInteger(L.page)?L.page:-1;
-  $('#nav').innerHTML=`<div class="navsec">${flowName()}</div>`+STEPS.map((s,i)=>{const w=lock(i);return `<button data-step="${i}" ${shown(i)?'':'hidden '}${i===far?'class="far" ':''}${i===step&&!hist&&!back?'aria-current="step"':''} ${w?`disabled aria-disabled="true" title="${w}"`:''}>${s}${i===far?'<span class="sr-only">, furthest you&rsquo;ve reached</span>':''}</button>`}).join('')
-    +(x?'':'<div class="navnote">The rest of the steps appear once you pick a lesson.</div>')+modelGen()+`<div class="navsep"></div><button data-history ${hist?'aria-current="step"':''}>Run history</button>`+saveInfo();
+  const btn=(i,icon='')=>{const w=lock(i);return `<button type="button" data-step="${i}" ${shown(i)?'':'hidden '}${i===far?'class="far" ':''}${i===step&&!out()?'aria-current="step"':''} ${w?`disabled aria-disabled="true" title="${w}"`:''}>${icon}<span>${LABEL[STEPS[i]]||STEPS[i]}${i===far?'<span class="sr-only">, furthest you&rsquo;ve reached</span>':''}</span></button>`};
+  /* Stages: where the lesson is (the furthest page reached; for a past run, how far it got) decides done, current and later. */
+  const key=V||L?.id||null;if(key!==openedFor){opened=new Set();openedFor=key}
+  const place=!x?-1:V?(R?.summary?PG('What happened?'):WATCH):Math.max(far,PG('Meet the data'));
+  const cur=place<0?-1:stageOf(place),here=!out()&&step>=PG('Meet the data')?stageOf(step):-1;
+  const stages=STAGES.map(([name,pages],s)=>{const st=s<cur?'done':s===cur?'cur':'up',open=s===cur||s===here||(st==='done'&&opened.has(s));
+    const mk=`<svg class="mk mk-${st}" aria-hidden="true" viewBox="0 0 16 16">${MK[st]}</svg><span>${name}<span class="sr-only">${{done:', done',cur:', the part you&rsquo;re on',up:', not reached yet'}[st]}</span></span>`;
+    const head=st==='done'&&s!==here?`<button type="button" class="stage" data-stage="${s}" aria-expanded="${open}">${mk}${chev(open)}</button>`:`<div class="stage ${st}">${mk}</div>`;
+    return head+`<div class="npages"${open?'':' hidden'}>${pages.map(p=>btn(PG(p))).join('')}</div>`}).join('');
+  const what=V?'Past run':'Current lesson';
+  const box=`<div class="nlesson" role="group" aria-label="${what}"${x?'':' hidden'}><div class="nlesson-h">${what}${x?.name?` &middot; <b>${esc(x.name)}</b>`:''}</div>${stages}</div>`;
+  /* Classroom (notes 57, 58): always on and always shown, since the doors live there. It keeps data-step="1": with a way in
+     chosen it opens the lesson list (step 1), otherwise the doors. The way in sits under it, with "change?" to the doors. */
+  const way=wayName(),room=`<button type="button" data-step="1" ${xp==='classroom'||(step===1&&!out())?'aria-current="page"':''}>${ic('board')}<span>Classroom</span></button>`
+    +(way?`<div class="nway"><span class="nway-name">${way}</span><span class="nway-dot" aria-hidden="true">&middot;</span><button type="button" class="link nway-chg" data-page="classroom" aria-label="Change how you learn">change?</button></div>`:'');
+  $('#nav').innerHTML=sec('Welcome',`<button type="button" data-page="aboard" ${xp==='aboard'?'aria-current="page"':''}>${ic('home')}<span>Welcome Aboard</span></button>${btn(0,ic('map'))}${soon('sliders','Settings')}${soon('info','About')}`)   /* The Big Picture moved up (Jenn, 07:01, note 56) */
+    +sec('Let&rsquo;s Train a Tiny Model',room+box+`<button type="button" data-history ${hist?'aria-current="step"':''}>${ic('history')}<span>Run History</span></button>`)
+    +sec('Explore Your Model',soon('eye','Where It Looks')+soon('bulb','What It Learned')+soon('thermo','Temperature &amp; Sampling'))
+    +sec('How AI Works',soon('book','2017: When AI Said Bingo')+soon('book','Raising a Silicon Toddler')+soon('book','Algebra Remembers Caesar'),'nsec-ai')   /* Jenn's lesson titles (05:36; Caesar shortened 05:38 so all three fit at the normal size) */
+    +modelGen()
+    +'<p class="nfoot" aria-hidden="true"><em>* Coming soon</em></p>'
+    +`<button type="button" class="nfiles" data-page="files" ${xp==='files'?'aria-current="page"':''}>${ic('folder')}<span>Wait, where are my files stored?</span></button>`;
 }
-function go(i){hist=false;back=false;step=Math.max(0,Math.min(STEPS.length-1,i));nav();PAGES[step]();scrollTo(0,0);if(booted)focusHeading()}
+function go(i){hist=false;back=false;xp=null;step=Math.max(0,Math.min(STEPS.length-1,i));nav();PAGES[step]();scrollTo(0,0);if(booted)focusHeading()}
 document.addEventListener('click',e=>{
   const o=e.target.closest('[data-open]');if(o){api('open_folder',{which:o.dataset.open}).catch(err=>alertBox(err.message));return}
   const s=e.target.closest('[data-step]'),g=e.target.closest('[data-go]'),q=e.target.closest('[data-quick]');
   if(q){if(!q.disabled)autoLesson('quick',q);return}
+  const pg=e.target.closest('[data-page]');if(pg){if(!pg.disabled)goTo(pg.dataset.page);return}   /* Welcome Aboard, the files page */
+  const sg=e.target.closest('[data-stage]');if(sg){const n=+sg.dataset.stage;opened.has(n)?opened.delete(n):opened.add(n);nav();return}   /* open or close an earlier stage */
   if(e.target.closest('[data-history]'))goTo('history'); else if(s&&!s.disabled)goTo(+s.dataset.step); else if(g&&!g.disabled)goTo(step+ +g.dataset.go,g.dataset.go==='1'?'continue':undefined);   /* every move goes through goTo, which tells the classroom what moving means for the lesson. Continue says so (Iso R3-1): only Continue moves a lesson on */
 });
 // Fields never get refilled by the browser: every value comes from the learner's choices in this visit.
@@ -148,7 +203,14 @@ async function beginRun(failed){const g=gen,lesson=pick.name,body={...choicesNow
   try{await saving;const r=await api('start',body);   /* trains in the lesson's own folder (2026-12-24), after everything sent before it has landed (Iso R3-4) */
     S.running=r.run;useLesson(r.lesson);if(g===gen)go(WATCH);else{nav();startedNote(r.run,lesson)}}
   catch(e){if(g===gen)failed(e.message);else startedNote(null,lesson,e.message)}}
-const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'));lockPage();viewBar()};
+/* Page titles match the sidebar (Jenn, 2026-12-27 05:46): on a lesson page the title is the page's sidebar name, and the page's
+   own heading becomes the subtitle under it (none when they say the same thing). A heading's id moves to the subtitle. */
+const SUBTITLE={'Meet the data':'What Your Model Will Read','Watch it grow up':'How Its Writing Changed','Talk to it':'Give It a Beginning','What happened?':'Your Run, Start to Finish'};   /* for pages whose own heading is just their name (Jenn, 06:02) */
+const titleRow=()=>{if(out())return;const h=$('#main>h1');if(!h)return;const name=LABEL[STEPS[step]]||STEPS[step],same=h.textContent.trim().toLowerCase()===name.toLowerCase();
+  const head=document.createElement('header'),t=document.createElement('h1');head.className='pagehead';t.textContent=name;head.append(t);
+  const own=same&&SUBTITLE[STEPS[step]];if(!same||h.id||own){const s=document.createElement('p');s.className='pagesub';if(h.id)s.id=h.id;if(!same)s.innerHTML=h.innerHTML;else if(own)s.textContent=own;head.append(s)}
+  h.replaceWith(head)};
+const main=h=>{gen++;$('#main').innerHTML=h;$('#main').querySelectorAll('input,select,textarea').forEach(f=>f.setAttribute('autocomplete','off'));titleRow();lockPage();viewBar()};
 /* The Point of No Return (Jenn, 2026-12-24): from In Training until Complete or Canceled, every page before Watch it learn
    is read-only (STATUS_MATRIX D1-D5). You can read them and move between them; every choice is switched off. Moving around,
    slide-outs, "Show me another", the tokenizer box and its Reset still work, because they change nothing (Reset: Jenn, 14:29). A notice says why and leads
@@ -157,8 +219,21 @@ const KEEP='[data-step],[data-go],[data-history],[data-open],[data-run],[data-ki
 let busyTimer=null;
 /* Lesson notices live in the top bar (Jenn, 2026-12-25): noticeable, but out of the page's way. Cleared on every new page. */
 const barNote=(id,h)=>{const b=$('#barnote');if(b)b.innerHTML=h?`<span id="${id}">${h}</span>`:''};
-function lockPage(){const m=$('#main');barNote();if(hist||V||back)return;
-  if(L&&!frozen()&&step<=PG('Pick a lesson')){barNote('going',`You have a lesson going: <b>${esc(L.lesson.name)}</b>. <button class="link" id="goback">Go back to it</button>`);$('#goback').onclick=()=>goTo(L.page);return}
+/* The lesson line (Jenn, 2026-12-27 06:43-07:15, note 54): the lesson's name in italics, its five stage markers, then its
+   state. Away from the lesson's pages (Welcome, Classroom, Run History, a past run, the extra pages), a lesson that's waiting
+   for you (Started, In Progress, Paused, Not Complete) shows "Ready to go back?" instead, which goes to the last page
+   reached. Notices that explain a locked page (Just Watch, read-only while training) take the line's place on those pages.
+   Nothing for a finished lesson. Wrapping Up says Training Done until note 59 removes that state. */
+const BARWORD={'Started':'Started','In Progress':'In Progress','Paused':'Paused','In Training':'Now Training','Wrapping Up':'Training Done','Not Complete':'Not Complete'};
+const lessonBar=()=>{if(!L||FIN(L.status))return'';
+  const far=Number.isInteger(L.page)?L.page:-1,cur=stageOf(Math.max(far,PG('Meet the data')));
+  const marks=STAGES.map((_,s)=>{const k=s<cur?'done':s===cur?'cur':'up';return `<svg class="mk mk-${k}" aria-hidden="true" viewBox="0 0 16 16">${MK[k]}</svg>`}).join('');
+  const away=out()||!!V||step<=PG('Pick a lesson'),waits=['Started','In Progress','Paused','Not Complete'].includes(L.status);
+  return `<i class="lname">${esc(L.lesson.name)}</i><span class="marks">${marks}</span><span class="sr-only">, part ${cur+1} of ${STAGES.length}, </span>`
+    +(away&&waits?'<button class="link" id="goback">Ready to go back?</button>':`<span class="lstate">${BARWORD[L.status]||esc(L.status)}</span>`)};
+function lockPage(){const m=$('#main');barNote('lessonbar',lessonBar());if($('#goback'))$('#goback').onclick=()=>goTo(L.page);if(hist||V||back)return;
+  if(L&&!frozen()&&(xp||step<=PG('Pick a lesson')))return;   /* the lesson line says how to get back (it used to be its own note, 'going') */
+  if(xp)return;   /* Welcome Aboard and the files page have nothing to lock */
   if(watching()&&!frozen()&&step>=PG('Meet the data')&&step<WATCH){barNote('watching','<b>Just Watch:</b> every choice is made for you. Read along and press Continue.');return}
   if(!frozen()||step>=WATCH)return;
   m.querySelectorAll('button,input,select,textarea').forEach(x=>{if(!x.matches(KEEP)){x.disabled=true;x.setAttribute('aria-disabled','true')}});
@@ -168,8 +243,8 @@ function lockPage(){const m=$('#main');barNote();if(hist||V||back)return;
   barNote('busy',note);
   $('#gobusy').onclick=()=>goTo(L.page);
   /* Every 3 seconds, ask the classroom: training may finish (the notice changes) or break off (the pages unlock, D5). */
-  if(!busyTimer)busyTimer=setInterval(async()=>{if(!frozen()||hist||step>=WATCH){clearInterval(busyTimer);busyTimer=null;return}
-    try{const s=await api('state');if(!frozen()||hist||step>=WATCH)return;const was=L.status,key=L.status+L.summary;S=s;useLesson(s.lesson);
+  if(!busyTimer)busyTimer=setInterval(async()=>{if(!frozen()||out()||step>=WATCH){clearInterval(busyTimer);busyTimer=null;return}
+    try{const s=await api('state');if(!frozen()||out()||step>=WATCH)return;const was=L.status,key=L.status+L.summary;S=s;useLesson(s.lesson);
       if(L&&L.status+L.summary===key)return;nav();PAGES[step]();
       if(!L&&was==='In Training')tell('Training stopped before it finished, so your lesson was canceled.',true)}catch(e){}},3000)}
 /* Choosing a lesson (Iso #7, 2026-12-24): a new lesson starts fresh, so any run you were looking at is put away.
@@ -178,7 +253,7 @@ function choose(p,keepRun){if(p.kind==='good'||p.kind==='broken')lessonKind=p.ki
   if(!keepRun){if(R?.live||(run&&run===S.running))S.running=run;clearInterval(timer);timer=null;run=null;R=null;view=0}}   /* a run still training is never forgotten (2026-12-24) */
 
 /* Start over (Review your choices) and Cancel (Watch it learn) do exactly the same thing, from one place (Jenn, 2026-12-24). */
-function clearVisit(){clearInterval(timer);timer=null;L=null;V=null;VB=false;brokeOff=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;step=0}
+function clearVisit(){clearInterval(timer);timer=null;L=null;V=null;VB=false;brokeOff=null;pick=null;cfg=null;run=null;R=null;view=0;door=false;lessonKind='good';hist=false;xp=null;step=0}
 function startOver(){clearVisit();go(0)}
 
 /* ---- Lessons and their statuses (2026-12-24; every rule is in tests/STATUS_MATRIX.md) ---- */
@@ -193,7 +268,7 @@ function useLesson(l){L=l&&!FIN(l.status)?l:null;if(V)return;
   const r=L.status==='In Training'||L.trained?L.id:null;if(r!==run){clearInterval(timer);timer=null;run=r;R=null;view=0}}
 const choicesNow=()=>({size:cfg.size,data:cfg.data,set:cfg.set,guess:cfg.guess||'',profile:pick.id});
 /* The classroom said no (another tab changed things, or a rule was broken): redraw from the classroom's own state. */
-async function resync(msg){try{S=await api('state');if(!V)useLesson(S.lesson)}catch(e){}nav();if(hist)runHistory();else PAGES[step]();if(msg)alertBox(msg)}
+async function resync(msg){try{S=await api('state');if(!V)useLesson(S.lesson)}catch(e){}nav();if(hist)runHistory();else if(xp)XP[xp]();else PAGES[step]();if(msg)alertBox(msg)}
 /* One line for everything sent about the lesson (Iso R3-4): choices, the page you've reached, status changes, a new
    lesson, Start training. Each waits for the one before, so the classroom hears them in the order you made them and
    the newest answer always lands last. What's sent is copied the moment it's queued, so a later change can't slip in. */
@@ -212,14 +287,14 @@ function enterView(name,data,bar){if(name!==run){clearInterval(timer);timer=null
    redraw the page, so the newest move is always the one you see. */
 let navN=0,navQ=Promise.resolve();
 function goTo(t,how){const me=++navN;navQ=navQ.then(()=>move(t,how,()=>me!==navN)).catch(e=>alertBox(e.message));return navQ}
-async function move(t,how,stale){const H=t==='history',cont=how==='continue';
+async function move(t,how,stale){const H=typeof t==='string',cont=how==='continue';
   if(justFinished()&&(H||t<step)){clearVisit();if(!H){go(0);return}}   /* Jenn: leaving a just-finished lesson's What happened? (any earlier step, or Run history) ends the visit; earlier steps land on Welcome */
   const base=L?(L.status==='Paused'?L.paused_from:L.status):null;
   if(!H&&base==='Started'&&t>PG('Choose a size')&&t<=PG('Make a guess')&&!(cont&&!V&&step===PG('Choose a size')))return;   /* B1: only Continue on Choose a size opens these */
   if(V&&(H||t<WATCH)){V=null;VB=false;brokeOff=null;useLesson(L)}   /* G3: going back before Watch it learn puts your lesson back */
   if(L&&!V){const s=L.status,inside=!H&&t>=PG('Meet the data')&&t<=PG('Make a guess'),wrap=!H&&t>WATCH&&t<PG('What happened?'),done=!H&&t===PG('What happened?');let to=null;
     if((s==='In Training'&&t===WATCH+1||done&&(s==='Wrapping Up'||s==='Not Complete'))&&!cont)return;   /* the sidebar keeps these off too */
-    if(ON.includes(s)){if(s==='Started'&&cont&&step===PG('Choose a size')&&t===PG('Choose the settings'))to='In Progress';else if(!inside&&t!==PG('Pick a lesson'))to='Paused'}   /* A2; A3, A6; Pick a lesson is the front door (B3) */
+    if(ON.includes(s)){if(s==='Started'&&cont&&step===PG('Choose a size')&&t===PG('Choose the settings'))to='In Progress';else if(!inside&&t!==PG('Pick a lesson')&&t!=='classroom')to='Paused'}   /* A2; A3, A6; Pick a lesson and the doors are the front door (B3, note 57) */
     else if(s==='Paused'){if(inside)to=L.paused_from}                                     /* A9, A10 */
     else if(s==='In Training'){if(t===WATCH+1)to='Wrapping Up'}                          /* A12; leaving pauses nothing (B5) */
     else if(s==='Wrapping Up'){if(done)to='Complete';else if(!wrap)to='Not Complete'}    /* A16, A17 */
@@ -231,7 +306,8 @@ async function move(t,how,stale){const H=t==='history',cont=how==='continue';
     if(to){const l=await lessonCall(body);if(!l)return;if(l.status==='Complete'){L=null;enterView(l.id,R,false)}else useLesson(l)}
     else if(page!==undefined){L.page=page;send({lesson:L.id,...body}).then(keepLesson).catch(e=>resync(e.message))}}
   if(stale())return;   /* you've already moved on: the newer move draws the page */
-  if(H){let s;try{s=await api('state')}catch(e){}if(stale())return;if(s)S=s;hist=true;back=false;nav();runHistory();scrollTo(0,0);focusHeading();return}   /* fresh list: a lesson picked a moment ago is on it */
+  if(H&&t!=='history'){openPage(t);return}
+  if(H){let s;try{s=await api('state')}catch(e){}if(stale())return;if(s)S=s;hist=true;back=false;xp=null;nav();runHistory();scrollTo(0,0);focusHeading();return}   /* fresh list: a lesson picked a moment ago is on it */
   if(t>=WATCH&&run&&!R&&!(L&&L.status==='In Training')){let r;try{r=await api('run',{run})}catch(e){}if(stale())return;if(r&&!R)R=r}
   go(t)}
 /* Jenn's rule (MANUAL_TESTS 3, found again in her fresh-download test, 2026-12-24 19:55): steps you haven't reached are greyed
@@ -241,7 +317,7 @@ const NOT_YET='You haven\u2019t reached this page yet';
    Complete run from Run history, every step is on. With no lesson going, leaving it ends the visit: any earlier step
    (sidebar or Back) starts fresh at Welcome; Run history opens Run history. Either way, every step after Welcome is off again.
    With a lesson going, the past-run rules (G2, G3) lead back to it instead. */
-const justFinished=()=>!!V&&!L&&!hist&&step===PG('What happened?')&&!!R?.summary;
+const justFinished=()=>!!V&&!L&&!out()&&step===PG('What happened?')&&!!R?.summary;
 function navLock(i){const s=L?(L.status==='Paused'?L.paused_from:L.status):null;   /* the lesson's own status, even while a past run is open (Iso R3-1: that used to open Choose the settings while Started) */
   if(i===0||justFinished())return'';
   if(i===PG('Pick a lesson'))return'';   /* the ways in live there now (2026-12-25), so it's always open */
@@ -252,8 +328,8 @@ function navLock(i){const s=L?(L.status==='Paused'?L.paused_from:L.status):null;
   if(FROZEN.includes(s))return i===PG('What happened?')?'Press Continue on Talk to it first':i>(L.page||0)?NOT_YET:'';
   return'Start training first'}
 /* A past run opened from Run history says so, and leads back (G1, G4). */
-function viewBar(){if(!V||!VB||hist||step<WATCH||!R)return;const l=R.lesson||{},w=l.started||l.created;
-  $('#main h1')?.insertAdjacentHTML('afterend',`<p class="aside" id="viewbar">You&rsquo;re looking at a past run: <b>${esc(l.name||V)}</b>${w?`, started ${new Date(w*1000).toLocaleString()}`:''}. <button class="link" id="viewback">${L?'Back to your lesson':'Back to Run history'}</button></p>`);
+function viewBar(){if(!V||!VB||out()||step<WATCH||!R)return;const l=R.lesson||{},w=l.started||l.created;
+  ($('#main>.pagehead')||$('#main h1'))?.insertAdjacentHTML('afterend',`<p class="aside" id="viewbar">You&rsquo;re looking at a past run: <b>${esc(l.name||V)}</b>${w?`, started ${new Date(w*1000).toLocaleString()}`:''}. <button class="link" id="viewback">${L?'Back to your lesson':'Back to Run history'}</button></p>`);
   $('#viewback').onclick=()=>{if(!L)return goTo('history');V=null;VB=false;useLesson(L);goTo(L.page)}}   /* G2: the last page you reached */
 /* Picking a lesson (Jenn, 2026-12-24): with a lesson going (Started, In Progress or Paused), any lesson name asks first,
    the same lesson included. "Yes" cancels it and starts the new one (A4, A8, A11); "Keep my lesson" changes nothing (B14). */
@@ -302,13 +378,13 @@ const PAGES=[
 function welcome(){
   /* Ask the classroom every time (2026-12-24): the page may not know a run is training, or that it has finished. */
   const g=gen+1,key=s=>JSON.stringify([s.running||null,s.lesson&&[s.lesson.id,s.lesson.status,s.lesson.summary]]),had=key(S);
-  api('state').then(s=>{const changed=key(s)!==had;S=s;if(!V&&changed)useLesson(s.lesson);if(gen===g&&step===0&&!hist&&changed)welcome()}).catch(()=>{});
-  main(`<h1 class="hero">Train a Language Model From Nothing</h1>
+  api('state').then(s=>{const changed=key(s)!==had;S=s;if(!V&&changed)useLesson(s.lesson);if(gen===g&&step===0&&!out()&&changed)welcome()}).catch(()=>{});
+  main(`<header class="pagehead"><h1 class="hero">The Big Picture</h1><p class="pagesub">Train a Language Model From Nothing</p></header>
   <p>You're about to make a tiny version of the same kind of thing that powers ChatGPT and Claude. It starts out knowing nothing at all, not even what a word is. By the end you'll have watched it learn, and you'll know why it did.</p>
   <p>What you'll be doing has a name: <b>pretraining</b>. It's the very first stage of making any language model, the part where it reads a lot of text and slowly works out how language goes, one guess at a time. Every chatbot you've heard of started out this way. Later, people can teach a pretrained model to follow instructions or be helpful (that's called <b>fine-tuning</b>), but that only works because pretraining gave it something to build on. Here, you get to watch that very first part happen.</p>
-  <h2>How Pretraining Works</h2><p>In general, it goes like this, from left to right. Click a step to read more. In a lesson you do each of these steps yourself, or watch them happen.</p>
-  <div class="ptl"><div class="ptl-line" aria-hidden="true"></div>${FLOW.map(([t,d],i)=>`<button class="ptl-step" aria-expanded="false" aria-controls="tlm${i}"><span class="sr-only">Step ${i+1} of ${FLOW.length}: </span><b>${t}</b><span class="ptl-more" id="tlm${i}" hidden>${d}</span></button>`).join('')}</div>
-  ${next('Ready?')}`);
+  <section class="bp-box" aria-labelledby="bp-how"><h2 id="bp-how">How Pretraining Works</h2><p>In general, it goes like this, from left to right. Click a step to read more. In a lesson you do each of these steps yourself, or watch them happen.</p>
+  <div class="ptl"><div class="ptl-line" aria-hidden="true"></div>${FLOW.map(([t,d],i)=>`<button class="ptl-step" aria-expanded="false" aria-controls="tlm${i}"><span class="sr-only">Step ${i+1} of ${FLOW.length}: </span><b>${t}</b><span class="ptl-more" id="tlm${i}" hidden>${d}</span></button>`).join('')}</div></section>
+  <div class="row row-center"><button class="btn go" data-go="1">Ready to start training?</button></div>`);   /* not a navigation button, so centered (Jenn, 06:12) */
   $('#main').onclick=async e=>{const rr=e.target.closest('[data-run]');if(rr){openRun(rr.dataset.run);return}
     /* Timeline: one step open at a time; clicking the open one closes it */
     const ts=e.target.closest('.ptl-step');if(ts){const was=ts.getAttribute('aria-expanded')==='true';
@@ -316,19 +392,9 @@ function welcome(){
       if(!was){ts.setAttribute('aria-expanded','true');ts.querySelector('.ptl-more').hidden=false}}};
 },
   function lessons(){
-  /* The ways in (Jenn, 2026-12-25 17:49): the three door cards moved here from Welcome. Until a door is chosen this page shows
-     only them; Create a Model (or Broken on Purpose) then shows its lessons on this same page, and Back there returns to the
-     doors. Just Watch starts its lesson straight from here. */
-  if(!door){main(`<h1>How Do You Want to Learn?</h1><p>Pick a way in. You can always come back here and try another.</p>
-    <div class="grid doors">
-    <button class="card" data-kind="auto"${JUST_WATCH_ON?'':' disabled aria-disabled="true"'}>${JUST_WATCH_ON?'':'<span class="tag">Coming soon</span>'}<b>Just Watch</b><span class="sub">Auto Mode: No Decisions Needed</span><span>We make every choice in the First Look lesson for you. You read along, press Continue, and watch it learn.</span></button>
-    <button class="card" data-kind="good"><b>Create a Model</b><span class="sub">Pretrain a Tiny LLM From Scratch</span><span>Pick a lesson that's ready to go, then watch a model learn to write, starting from nothing at all.</span></button>
-    <button class="card" data-kind="broken"${DOORS_ON?'':' disabled aria-disabled="true"'}>${DOORS_ON?'':'<span class="tag">Coming soon</span>'}<b>Broken on Purpose</b><span class="sub">When Something Goes Wrong</span><span>One setting is wrong on purpose, so you can see what failure looks like. Best after one that works.</span></button>
-    </div><p class="err" id="we" hidden></p>`);   /* no Back here (Jenn, 2026-12-25): it's one step from Welcome, which the sidebar always reaches */
-    $('#main').onclick=e=>{const k=e.target.closest('[data-kind]');if(!k||k.disabled)return;
-      if(k.dataset.kind==='auto')return autoLesson('watch',k);
-      door=true;lessonKind=k.dataset.kind;nav();lessons();scrollTo(0,0);focusHeading()};
-    return}
+  /* The lesson list (Jenn, 2026-12-27 06:57, note 57): the doors moved to their own page, doors() below. Without a way in
+     chosen there's no list to show, so this step opens the doors instead. */
+  if(!door){openPage('classroom');return}
   const card=p=>{const off=LESSONS_OFF.includes(p.id);return `<button class="card" data-p="${esc(p.id)}" aria-pressed="${pick?.id===p.id}" ${off?'disabled aria-disabled="true"':''}>${off||p.level?`<span class="tags">${off?'<span class="tag">Coming soon</span>':''}${p.level?`<span class="tag">${esc(p.level)}</span>`:''}</span>`:''}<b>${esc(p.name)}</b><span>${esc(p.blurb)}</span></button>`};
   const group=(k,t,d)=>{const l=S.profiles.filter(p=>p.kind===k);return l.length?`<h2>${t}</h2><p class="soft">${d}</p><div class="grid">${l.map(card).join('')}</div>`:''};
   const done=S.runs.filter(r=>r.summary);
@@ -336,13 +402,13 @@ function welcome(){
   const intro=`<p>A <b>profile</b> is a ready-made set of choices for building a model. It decides what the model reads (its <b>dataset</b>), how big its brain is (measured in <b>parameters</b>), and how it practices (settings called <b>hyperparameters</b>, like how many rounds of practice it gets and how big a correction it makes each time). Pick one, and the next pages walk you through every choice it made and why it matters.</p>
   <p>Don't worry, you don't need to remember any of this right now. Each word comes back when you need it, with an explanation.</p>`;
   const list=k=>`<div class="grid lessons">${S.profiles.filter(p=>p.kind===k).map(card).join('')}</div>`;
-  main(broken?`<h1>Let's Break Something on Purpose</h1>
+  main(broken?`<h1>Broken on Purpose: Pick a Lesson</h1>
   ${intro}
   <aside class="info" aria-label="About these lessons"><p>Every lesson on this page is <b>broken on purpose</b>. The model will train, but one setting is wrong, and the pages afterward show you what went wrong and why. If you haven't built a working model yet, start with one that works, so you have something to compare against.</p></aside>
   ${list('broken')}
   ${group('mine','Your profiles','Ones you saved.')}
-  <p class="soft"><button class="link" data-kind="good">Rather build one that works? Go to Create a Model.</button></p>
-  `:`<h1>Let's Teach a Model to Write</h1>
+  <p class="soft"><button class="link" data-kind="good">Rather build one that works? Go to Train a Model.</button></p>
+  `:`<h1>Train a Model: Pick a Lesson</h1>
   <p>Pretraining teaches a model exactly one skill: guessing the next piece of text. Writing is just that guess, over and over. Guess a piece, add it, guess the next one. So once it guesses well, it can write. Don't expect a novelist, though. A tiny model writes like a toddler who has only ever heard bedtime stories: real words, story-shaped sentences, and plots that wander off. Watching it get from babble to that is the whole show.</p>
   ${intro}
   <p class="soft">If this is your first time, choose First Look.</p>
@@ -352,7 +418,7 @@ function welcome(){
   // Pick and go (2026-12-24): choosing a card moves on by itself, so this page has only a Back button
   $('#main').insertAdjacentHTML('beforeend',`  <div class="row"><button class="btn" id="todoors">Back</button></div><dialog id="pickask" aria-labelledby="pickq"><p id="pickq"></p><p id="pickwhat"></p><div class="row row-end mb-0"><button class="btn" id="pickno" autofocus>Keep my lesson</button><button class="btn" id="pickyes">Yes</button></div></dialog>${broken||!DOORS_ON?'':`<p class="aside"><button class="link" data-kind="broken">Want to see what failure looks like? Go to Broken on Purpose.</button></p>`}`);
   $('#main').onclick=e=>{const b=e.target.closest('[data-p]'),r=e.target.closest('[data-run]');
-    if(e.target.closest('#todoors')){door=false;nav();lessons();scrollTo(0,0);focusHeading();return}   /* Back: to the ways in, on this same page */
+    if(e.target.closest('#todoors')){goTo('classroom');return}   /* Back: to the doors, their own page now (note 57). The way in you picked stays until you pick another */
     const k=e.target.closest('[data-kind]');if(k){lessonKind=k.dataset.kind;lessons();scrollTo(0,0);return}
     if(b&&!b.disabled){pickLesson(S.profiles.find(p=>p.id===b.dataset.p));return}
     if(r)openRun(r.dataset.run)};
@@ -506,7 +572,7 @@ function review(){
   ${isLocked()?why('Why can\'t I save a training profile?',[`<b>${esc(pick.name)}</b> keeps its settings fixed, so there\'s nothing new to save: a copy would be identical to the ${esc(pick.name)} that\'s already on the lesson page.`,'Pick a lesson whose settings you can change, like <b>Storyteller</b>, adjust a hyperparameter or two, and this button will be ready to save your own version.']):''}
   <div class="row m-0"><input id="pn" placeholder="Name this training profile" aria-label="Training profile name" class="w-15" maxlength="40" ${isLocked()?'disabled':''}><button class="btn" id="sv" ${isLocked()?'disabled':''}>Save training profile</button><span id="sm" class="soft"></span></div>
   ${isLocked()?'':why('What gets saved, and where?',['Saving keeps your <b>training profile</b>: the dataset, the model size, and your four hyperparameter settings, under the name you give it. It doesn\'t save a trained model. Those are kept automatically every time you train one, and you can find them in Run history.','Your training profiles go in one small file called <b>my_profiles.json</b>, in the classroom\'s <b>profiles</b> folder on this computer. Nothing is sent anywhere else.','Why save at all? So you can come back to an experiment later without rebuilding it from scratch. Saving with a name you\'ve already used replaces that training profile.'])}`}
-  <div class="row"><button class="btn" data-go="-1">Back</button><button class="btn go" data-go="1">Continue</button><button class="btn push-right" id="over">Start Over</button></div>
+  <div class="row"><button class="btn" data-go="-1">Back</button><button class="btn" id="over">Start Over</button><button class="btn go" data-go="1">Continue</button></div>
   <dialog id="overask" aria-labelledby="overq"><p id="overq"><b>You sure?</b></p><p>Starting over clears your lesson and every choice you've made, and takes you back to the Welcome page. Your saved profiles and past runs stay safe.</p><div class="row row-end mb-0"><button class="btn" id="overno" autofocus>Keep going</button><button class="btn" id="overyes">Yes, start over</button></div></dialog>`);
   if($('#sv'))$('#sv').onclick=async()=>{const g=gen,pname=$('#pn').value;try{const r=await api('save_profile',{...cfg,custom:undefined,name:$('#pn').value,blurb:`${num(params(cfg.size,v))} parameters, ${num(full().steps)} steps, on ${cfg.data}.`});
     S=await api('state');if(g!==gen){nav();tell(`Saved the profile ${pname}.`,true);return}   /* moved on: saved, but you stay where you are (Iso V4) */
@@ -837,6 +903,39 @@ async function openRun(name){if(L&&name===L.id)return goTo(L.page);   /* F3: you
 async function printRun(name){let r;try{r=await api('run',{run:name})}catch(e){alertBox(e.message);return}
   const keep={R,run};R=r;run=name;try{printReport()}finally{R=keep.R;run=keep.run}}
 function alertBox(m){$('#main').insertAdjacentHTML('afterbegin',`<p class="err">${esc(m)}</p>`)}
+/* Welcome Aboard (Jenn, 2026-12-27): the page the classroom opens on, outside the workflow like Run history.
+   DRAFT wording by Claude (02:55), waiting for Jenn's approval. */
+function aboard(){
+  main(`<h1 class="hero aboard">Welcome Aboard</h1>
+  <p class="aboard-intro">Train a tiny language model on your own computer, starting from nothing, and watch it learn to write. No coding needed.</p>
+  <div class="grid doors">
+  <button class="card" data-step="0"><span class="chead">${ci('map')}<b>New Here?</b></span><span class="sub">The Big Picture</span><span>One page on what pretraining is and how it goes. Start here if this is all new.</span></button>
+  <button class="card" data-step="1"><span class="chead">${ci('board')}<b>Ready to Train?</b></span><span class="sub">Classroom</span><span>Pick a way in. Make every choice yourself, or just watch it happen.</span></button>
+  <button class="card" data-quick ${frozen()?'disabled aria-disabled="true" title="Finish your lesson first"':''}><span class="chead">${ci('wrench')}<b>Just Want a Model?</b></span><span class="sub">Model Workshop</span><span>One click makes a First Look model and goes straight to training.</span></button>
+  </div><p class="err" id="we" hidden></p>`)}
+/* Where are my files stored? (Jenn, 2026-12-27, note 38): everything the sidebar's old "Where everything is kept" panel
+   said, on a page of its own: don't scatter pieces of information around the app; each kind of thing lives in one place.
+   The Settings line moved out (Settings has its own page). DRAFT wording by Claude, waiting for Jenn's approval. */
+function filesPage(){
+  const cut=p=>{const i=Math.max(p.lastIndexOf('\\'),p.lastIndexOf('/'));return[p.slice(0,i),p.slice(i+1)]};
+  const row=(label,p,which,go,note)=>p?`<tr><th scope="row" class="tl">${label}</th><td>${esc(cut(p)[1])}${note?`<div class="soft">${note}</div>`:''}</td><td>${openLink(which,go,`the ${cut(p)[1]} folder`)}</td></tr>`:'';
+  main(`<h1>Where Are My Files Stored?</h1>
+  <p>Everything the classroom makes is kept in its own folder on this computer${S.base_dir?`: <b>${esc(S.base_dir)}</b>`:''}. Each link opens that folder in File Explorer.</p>
+  <div class="scroll"><table><tr><th>What</th><th>Folder</th><th></th></tr>${row('The classroom',S.base_dir,'base','Go to base folder')}${row('Training profiles',S.save_dir,'profiles','Go to Training Profiles',`Your saved profiles are in ${openLink('profiles_file','my_profiles.json','my_profiles.json')}.`)}${row('Training runs',S.runs_dir,'runs','Go to Training Runs','One folder per run.')}${row('Training datasets',S.data_dir,'data','Go to Training Datasets')}</table></div>`)}
+/* The doors (Jenn, 2026-12-25 17:49; their own page since 2026-12-27, note 57): Classroom / How Do You Want to Learn?
+   Just Watch starts its lesson straight from here; Train a Model and Broken on Purpose go on to their lesson list. */
+function doors(){main(`<header class="pagehead"><h1>Classroom</h1><p class="pagesub">How Do You Want to Learn?</p></header><p class="aboard-intro">Pick a way in. You can always come back here and try another.</p>
+    <div class="grid doors">
+    <button class="card" data-kind="auto"${JUST_WATCH_ON?'':' disabled aria-disabled="true"'}><span class="chead">${ci('tv')}<b>Just Watch</b></span><span class="sub">Auto Mode: No Decisions Needed</span><span>We make every choice in the First Look lesson for you. You read along, press Continue, and watch it learn.</span>${JUST_WATCH_ON?'':'<span class="tag">Coming soon</span>'}</button>
+    <button class="card" data-kind="good"><span class="chead">${ci('sprout')}<b>Train a Model</b></span><span class="sub">Pretrain a Tiny LLM From Scratch</span><span>Pick a lesson that's ready to go, then watch a model learn to write, starting from nothing at all.</span></button>
+    <button class="card" data-kind="broken"${DOORS_ON?'':' disabled aria-disabled="true"'}><span class="chead">${ci('robot')}<b>Broken on Purpose</b></span><span class="sub">When Something Goes Wrong</span><span>One setting is wrong on purpose, so you can see what failure looks like. Best after one that works.</span>${DOORS_ON?'':'<span class="tag">Coming soon</span>'}</button>
+    </div><p class="err" id="we" hidden></p>`);   /* no Back here (Jenn, 2026-12-25): the sidebar always reaches Welcome */
+  $('#main').onclick=e=>{const k=e.target.closest('[data-kind]');if(!k||k.disabled)return;
+    if(k.dataset.kind==='auto')return autoLesson('watch',k);
+    door=true;lessonKind=k.dataset.kind;goTo(PG('Pick a lesson'))}}
+const XP={aboard,files:filesPage,classroom:doors};
+/* Pages outside the workflow open like Run history: through goTo, so a lesson going is paused the same way (A3, A6). */
+function openPage(k){hist=false;back=false;xp=k;nav();XP[k]();scrollTo(0,0);if(booted)focusHeading()}
 // A refresh keeps your place (2026-12-24): the classroom keeps the current lesson, so the page comes back to it (STATUS_MATRIX E1, E2).
 const NEEDS_SERVER=11; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
 /* Iso V1 (2026-12-24): if one of the classroom's folders is a link to somewhere else, say so plainly. */
@@ -858,7 +957,7 @@ setInterval(async()=>{try{await fetch('/api/ping',{method:'POST',headers:{'Conte
    doesn't show it, and neither does a model that is still training: that one goes straight to Watch it learn. */
 const freshTab=()=>{try{if(sessionStorage.getItem('tmc-open'))return false;sessionStorage.setItem('tmc-open','1');return true}catch(e){return false}};
 const leftOff=()=>!!L&&(ON.includes(L.status)||L.status==='Paused'||(FROZEN.includes(L.status)&&!!L.summary));
-function welcomeBack(){back=true;hist=false;nav();
+function welcomeBack(){back=true;hist=false;xp=null;nav();
   const x=L.lesson,v=S.datasets[x.data]?.vocab||2048,n=params(x.size,v),r=full(),when=x.started||x.created,sum=(S.runs.find(q=>q.run===L.id)||{}).summary;
   const days=when?Math.floor((Date.now()/1000-when)/86400):null;
   const ago=days===null?'':days<1?'today':days===1?'yesterday':days<14?`${days} days ago`:days<60?`${Math.round(days/7)} weeks ago`:`${Math.round(days/30)} months ago`;
@@ -867,7 +966,7 @@ function welcomeBack(){back=true;hist=false;nav();
   main(`<h1>Welcome Back</h1>
   <p>Your last lesson isn&rsquo;t finished yet. ${trained?'Its model finished training, but you haven&rsquo;t seen how it turned out.':'Here&rsquo;s where you left it.'}</p>
   <div class="scroll"><table>${row('Lesson',`<b>${esc(x.name)}</b>`)}${when?row('Started',`${new Date(when*1000).toLocaleDateString()} (${ago})`):''}${row('Where you left off',esc(where))}${row('What it reads',esc(dname(x.data)))}${row('Size',`${num(n)}&nbsp;(${short(n)}) parameters`)}${row('Practice',`${num(r.steps)} steps`)}${x.guess?row('Your guess',esc(x.guess)):''}${sum?row('Final loss on unseen text',(+sum.final_dev_loss).toFixed(2)):''}</table></div>
-  <p class="gap-above"><b>Continue where I left off</b> takes you back to <b>${esc(where)}</b>. <b>Start clean</b> ends this lesson and takes you to Welcome. The lesson stays in Run history${trained?' with its trained model':''}, and your saved profiles stay safe.</p>
+  <p class="gap-above"><b>Continue where I left off</b> takes you back to <b>${esc(where)}</b>. <b>Start clean</b> ends this lesson and takes you to The Big Picture. The lesson stays in Run history${trained?' with its trained model':''}, and your saved profiles stay safe.</p>
   <div class="row"><button class="btn go" id="bkgo">Continue where I left off</button><button class="btn" id="bkclean">Start clean</button></div>`);
   $('#bkgo').onclick=()=>goTo(L.page);
   $('#bkclean').onclick=async()=>{const b=$('#bkclean');b.disabled=true;
@@ -876,7 +975,7 @@ api('state').then(async s=>{S=s;useLesson(S.lesson);
   const wb=freshTab()&&leftOff()&&!new URLSearchParams(location.search).has('selftest');
   const p=!L||['Paused','Not Complete'].includes(L.status)?0:L.page;
   if(!wb&&p>WATCH&&run&&!R){try{R=await api('run',{run})}catch(e){}}
-  if(wb){welcomeBack();focusHeading()}else{nav();go(p)}booted=true;staleNotice();problemNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
+  if(wb){welcomeBack();focusHeading()}else if(p===0&&!new URLSearchParams(location.search).has('selftest'))openPage('aboard');else{nav();go(p)}booted=true;staleNotice();problemNotice()}).catch(e=>main(`<h1>The classroom is closed</h1><p>${esc(e.message)}</p>`));
 /* Browser self-test (2026-12-24): only runs when the address ends in ?selftest. See tests/README_TESTS.md. */
 if(new URLSearchParams(location.search).has('selftest'))setTimeout(()=>{const x=document.createElement('script');x.src='/selftest.js';document.body.append(x)},800);
 </script>
