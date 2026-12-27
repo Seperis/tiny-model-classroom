@@ -38,7 +38,7 @@ That's it. You don't need to write any code, build any packages, type a list of 
 - Support for Microsoft Windows
 - Train a Tiny Model workflow
 	- Beginner lessons
-		- First Look
+		- Hatchling
   		- Storyteller
   		- Bard in Training
 	- The full walkthrough
@@ -55,7 +55,7 @@ That's it. You don't need to write any code, build any packages, type a list of 
 - Built to work with screen readers and the keyboard
 
 **Coming soon**
-- Just Watch (auto mode) workflow: create a First Look model with one click
+- Watch First (auto mode) workflow: create a Hatchling model with one click
 - Broken on Purpose workflow and lessons: get familiar with common types of failure in pretraining
 - Train a Tiny Model workflow
   - Add Intermediate lessons: *Bigger Brain* and *Longer Practice*
@@ -67,12 +67,12 @@ That's it. You don't need to write any code, build any packages, type a list of 
 - Broken on Purpose workflow
   	- Additional Beginner lessons
   	- Add Intermediate lessons
-- Just Watch (auto mode) workflow
+- Watch First (auto mode) workflow
 	- Add more model training profiles
 - Additional training datasets
 - Additional model training profiles
 - Increase the maximum size of models (number of parameters) 
-- Support for Just Watch (auto mode) user-created model training profiles
+- Support for Watch First (auto mode) user-created model training profiles
 - Support for user-provided/user-created model training datasets
 - Support for custom training settings (hyperparameter values)
 - Support for Mac and Linux
@@ -136,7 +136,7 @@ That's it. You don't need to write any code, build any packages, type a list of 
 
 **Your first model**
 1. In the sidebar, open **Classroom** and choose **Train a Tiny Model**.
-2. Choose **First Look**. It's the smallest, fastest lesson, and it finishes in about a minute with an NVIDIA graphics card; longer without.
+2. Choose **Hatchling**. It's the smallest, fastest lesson, and it finishes in about a minute with an NVIDIA graphics card; longer without.
 3. Follow the pages in order. Each one explains one idea, and **Continue** takes you to the next. If you want more detail, open the questions with ••• in front of them.
 4. Make a guess about what the model will write, then press **Start training** and watch it learn.
 5. When it's finished, **Talk to it**, then see **What happened?** From there you can print its report, or save it as a PDF from your browser's print window.

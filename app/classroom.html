@@ -52,10 +52,15 @@ const tip=(t,label='More about this')=>{const id='tip'+(++tipN);return `<button 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.activeElement?.classList.contains('tip'))document.activeElement.blur()});
 // Shared notes for the size and practice pages (2026-12-24): one copy, so both pages always say the same thing.
 const isLocked=()=>!!(pick&&(pick.locked||S.profiles.find(p=>p.id===pick.id)?.locked));
+/* Hatchling (Jenn, 2026-12-27, note 66): unlocked within limits. profiles.json "limits" holds the sizes it may use and ranges for some
+   settings, and "choices" its own dropdown values inside them. The server checks the same limits, and keeps them if a saved profile replaces the lesson. */
+const limitsOf=()=>isLocked()||!pick?null:((L&&!V&&L.lesson.limits)||pick.limits||S.profiles.find(p=>p.id===pick.id)?.limits||null);
+const sizeOk=k=>{const m=limitsOf();return !m||!m.sizes||m.sizes.includes(k)};
+const limitNote=w=>{const m=limitsOf();if(!m)return'';return `<p class="soft">${esc(pick.name)} ${w==='size'?'keeps to the smallest sizes':'keeps its steps and batch size small'}, so your first run stays quick.</p>`};   /* DRAFT wording (Claude), for Jenn */
 /* Just Watch (Jenn, 2026-12-25): the classroom makes every choice, and you still see every page. mode() is the lesson's
    auto mode ('watch' or 'quick'), from the lesson going or the past run being looked at. picked(): the lesson's own line on
    why it chose what it did (profiles.json "why"), shown where a locked lesson would explain why you can't change it. */
-const MODES={watch:'Just Watch',quick:'Model Workshop'};   /* quick: Model Workshop (was Quick Start; Jenn, 2026-12-27) */
+const MODES={watch:'Watch First',quick:'Model Workshop'};   /* quick: Model Workshop (was Quick Start; Jenn, 2026-12-27) */
 const mode=()=>((V?R?.lesson:L?.lesson)||{}).auto,watching=()=>mode()==='watch';
 const picked=(k,later)=>`<p class="aside" id="pk"${later?' hidden':''}>${esc(pick?.why?.[k]||'The classroom picked this for you.')}</p>`;
 /* Picking while you watch (Jenn, 2026-12-25): in Just Watch, the first time Choose a size or Choose the settings opens, the
@@ -107,7 +112,7 @@ const sec=(t,body,cls='')=>`<div class="nsec${cls?' '+cls:''}"><div class="nsec-
 /* Tools (Jenn, 2026-12-25; its own section of the sidebar). Model Workshop (first called Quick Start; renamed by Jenn,
    2026-12-27) makes a First Look model in one click, straight to training, for people who already know the steps.
    Off while a lesson is training or finishing. */
-const modelGen=()=>QUICK_START_ON?sec('Tools',`<button type="button" data-quick ${frozen()?'disabled aria-disabled="true" title="Finish your lesson first"':''}>${ic('wrench')}<span>Model Workshop</span></button><div class="navnote">A First Look model in one click, straight to training.</div>`):'';
+const modelGen=()=>QUICK_START_ON?sec('Tools',`<button type="button" data-quick ${frozen()?'disabled aria-disabled="true" title="Finish your lesson first"':''}>${ic('wrench')}<span>Model Workshop</span></button><div class="navnote">A Hatchling model in one click, straight to training.</div>`):'';
 /* The lesson's pages, in five stages (Jenn, 2026-12-27, notes 29 and 39: Iso's idea combined with ours). They sit in a
    Current lesson box under Classroom once a lesson starts. The stage the lesson is in is always open. Earlier stages are
    closed but can be opened (Jenn: "Earlier sections have the OPTION to expand it but are closed"); later stages can't be
@@ -134,7 +139,7 @@ const wayName=()=>{const x=L?.lesson;if(x)return x.auto?MODES[x.auto]||null:x.ki
    Hidden steps stay in the page, so nothing that finds them breaks; they just aren't shown, tabbed to, or read out.
    NOTE: this only decides what the sidebar shows. Continue and Back still walk every page in order (and the server numbers
    pages the same way); a lesson that truly skips a page needs those changed too. */
-const stepShown=x=>i=>i===0||(i===PG('Pick a lesson')?!x||door||!x.auto:!!x);   /* Pick a lesson holds the ways in, so it shows until a Just Watch or Quick Start lesson is going */
+const stepShown=x=>i=>i===0||(i===PG('Pick a lesson')?!x||door||!x.auto:i===PG('Review your choices')&&x?.auto==='watch'?false:!!x);   /* Watch First skips Review Your Choices (Jenn, 2026-12-27 09:11) */   /* Pick a lesson holds the ways in, so it shows until a Just Watch or Quick Start lesson is going */
 function nav(){
   // Steps light up as the learner reaches them (2026-12-24): lesson first, then training, then a finished run.
   const lock=navLock;   /* which steps are open follows the lesson's status (2026-12-24) */
@@ -160,7 +165,7 @@ function nav(){
     +(way?`<div class="nway"><span class="nway-name">${way}</span><span class="nway-dot" aria-hidden="true">&middot;</span><button type="button" class="link nway-chg" data-page="classroom" aria-label="Change how you learn">change?</button></div>`:'');
   $('#nav').innerHTML=sec('Welcome',`<button type="button" data-page="aboard" ${xp==='aboard'?'aria-current="page"':''}>${ic('home')}<span>Welcome Aboard</span></button>${btn(0,ic('map'))}${soon('sliders','Settings')}${soon('info','About')}`)   /* The Big Picture moved up (Jenn, 07:01, note 56) */   /* next section: Learn by Doing (was Let's Train a Tiny Model; Jenn, 08:22) */
     +sec('Learn by Doing',room+box+`<button type="button" data-history ${hist?'aria-current="step"':''}>${ic('history')}<span>Run History</span></button>`)
-    +sec('Explore Your Model',soon('eye','Where It Looks')+soon('bulb','What It Learned')+soon('thermo','Temperature &amp; Sampling'))
+    +sec('Explore a Model',soon('eye','Where It Looks')+soon('bulb','What It Learned')+soon('thermo','Temperature &amp; Sampling'))
     +sec('How AI Works',soon('book','2017: When AI Said Bingo')+soon('book','Raising a Silicon Toddler')+soon('book','Algebra Remembers Caesar'),'nsec-ai')   /* Jenn's lesson titles (05:36; Caesar shortened 05:38 so all three fit at the normal size) */
     +modelGen()
     +'<p class="nfoot" aria-hidden="true"><em>* Coming soon</em></p>'
@@ -234,7 +239,7 @@ const lessonBar=()=>{if(!L||FIN(L.status))return'';
 function lockPage(){const m=$('#main');barNote('lessonbar',lessonBar());if($('#goback'))$('#goback').onclick=()=>goTo(L.page);if(hist||V||back)return;
   if(L&&!frozen()&&(xp||step<=PG('Pick a lesson')))return;   /* the lesson line says how to get back (it used to be its own note, 'going') */
   if(xp)return;   /* Welcome Aboard and the files page have nothing to lock */
-  if(watching()&&!frozen()&&step>=PG('Meet the data')&&step<WATCH){barNote('watching','<b>Just Watch:</b> every choice is made for you. Read along and press Continue.');return}
+  if(watching()&&!frozen()&&step>=PG('Meet the data')&&step<WATCH){barNote('watching','<b>Watch First:</b> every choice is made for you. Read along and press Continue.');return}
   if(!frozen()||step>=WATCH)return;
   m.querySelectorAll('button,input,select,textarea').forEach(x=>{if(!x.matches(KEEP)){x.disabled=true;x.setAttribute('aria-disabled','true')}});
   const note=L.status!=='In Training'?'This lesson isn&rsquo;t finished yet. <button class="link" id="gobusy">Finish it</button>, then you can start another.'
@@ -262,7 +267,7 @@ function startOver(){clearVisit();go(0)}
 function useLesson(l){L=l&&!FIN(l.status)?l:null;if(V)return;
   if(!L){pick=null;cfg=null;if(run){clearInterval(timer);timer=null}run=null;R=null;view=0;return}
   const x=L.lesson,p=S.profiles.find(q=>q.id===x.profile);
-  pick=p?{...p}:{id:x.profile,name:x.name,watch:x.watch,kind:x.kind,locked:x.locked,size:x.size,data:x.data,set:x.set||{}};
+  pick=p?{...p}:{id:x.profile,name:x.name,watch:x.watch,kind:x.kind,locked:x.locked,limits:x.limits,size:x.size,data:x.data,set:x.set||{}};
   cfg={size:x.size,data:x.data,set:{...(x.set||{})},guess:x.guess||undefined};
   if(x.kind==='good'||x.kind==='broken')lessonKind=x.kind;
   const r=L.status==='In Training'||L.trained?L.id:null;if(r!==run){clearInterval(timer);timer=null;run=r;R=null;view=0}}
@@ -286,7 +291,8 @@ function enterView(name,data,bar){if(name!==run){clearInterval(timer);timer=null
    before it, and a move you've already overtaken with a newer one still tells the classroom what it meant but doesn't
    redraw the page, so the newest move is always the one you see. */
 let navN=0,navQ=Promise.resolve();
-function goTo(t,how){const me=++navN;navQ=navQ.then(()=>move(t,how,()=>me!==navN)).catch(e=>alertBox(e.message));return navQ}
+function goTo(t,how){if(t===PG('Review your choices')&&watching())t+=t>step?1:-1;   /* Watch First skips it both ways (09:11) */
+  const me=++navN;navQ=navQ.then(()=>move(t,how,()=>me!==navN)).catch(e=>alertBox(e.message));return navQ}
 async function move(t,how,stale){const H=typeof t==='string',cont=how==='continue';
   if(justFinished()&&(H||t<step)){clearVisit();if(!H){go(0);return}}   /* Jenn: leaving a just-finished lesson's What happened? (any earlier step, or Run history) ends the visit; earlier steps land on Welcome */
   const base=L?(L.status==='Paused'?L.paused_from:L.status):null;
@@ -348,7 +354,7 @@ function pickLesson(p){const start=async cancel=>{try{await saving;const r=await
    when it's first needed, and an error shows on Welcome's error line, or at the top of whatever page you're on. */
 function autoLesson(m,el){const p=S.profiles.find(x=>x.id==='first-look'),fail=msg=>{el.disabled=false;const w=$('#we');if(w){w.hidden=false;w.textContent=msg}else alertBox(msg)};
   if(!$('#jwask'))document.body.insertAdjacentHTML('beforeend','<dialog id="jwask" aria-labelledby="jwq"><p id="jwq"></p><p id="jwwhat"></p><div class="row row-end mb-0"><button class="btn" id="jwno" autofocus>Keep my lesson</button><button class="btn" id="jwyes"></button></div></dialog>');
-  if(!p)return fail(`${MODES[m]} needs the First Look lesson, and it isn\u2019t on the lesson page.`);
+  if(!p)return fail(`${MODES[m]} needs the Hatchling lesson, and it isn\u2019t on the lesson page.`);
   const start=async cancel=>{el.disabled=true;const w=$('#we');if(w)w.hidden=true;
     try{await saving;const r=await api('lesson_new',{profile:p.id,cancel,mode:m,test:TESTING||undefined});V=null;VB=false;brokeOff=null;useLesson(r.lesson)}
     catch(e){return fail(e.message)}
@@ -411,7 +417,7 @@ function welcome(){
   `:`<h1>Train a Tiny Model: Pick a Lesson</h1>
   <p>Pretraining teaches a model exactly one skill: guessing the next piece of text. Writing is just that guess, over and over. Guess a piece, add it, guess the next one. So once it guesses well, it can write. Don't expect a novelist, though. A tiny model writes like a toddler who has only ever heard bedtime stories: real words, story-shaped sentences, and plots that wander off. Watching it get from babble to that is the whole show.</p>
   ${intro}
-  <p class="soft">If this is your first time, choose First Look.</p>
+  <p class="soft">If this is your first time, choose Hatchling.</p>
   ${list('good')}
   ${group('mine','Your profiles','Ones you saved.')}
   `);
@@ -472,9 +478,10 @@ function size(){
   main(`<h1>How big is it?</h1><p>A language model's size is measured in <b>parameters</b>. A parameter is one adjustable number inside the model, like a tiny dial. Training is nothing more than nudging all of them, over and over. The largest commercial models have hundreds of billions or more.</p>
   <p>Those dials are organized into <b>layers</b>. Text passes through the layers one after another, and each layer uses its dials to sharpen the model's picture of what it has read before handing it on. In the sizes offered here, most of the parameters live inside the layers. More layers and more dials give it room to learn more, but don't guarantee it will: that also depends on how much it reads. They also make training slower. ${watching()?'Below is the size picked for this lesson.':'Pick a size below.'}</p>
   ${isLocked()?(watching()?picked('size',show):lockedNote('Why can\'t I edit the number of parameters?',false)):changesNote()}
+  ${limitNote('size')}
   <div class="grid">${Object.keys(S.sizes).map(k=>{const n=params(k,v),sh=`<span class="sh">(${short(n)})</span>`,w='<span class="pw">parameters</span>';
     // number, shorthand, then the word "parameters"
-    return `<button class="card cc" data-size="${k}" aria-pressed="${k===cfg.size&&!show}" ${isLocked()&&k!==cfg.size?'disabled aria-disabled="true"':''}><b>${num(n)}&nbsp;${sh} ${w}</b><span>${S.sizes[k].n_layer} layers</span></button>`}).join('')}</div>
+    return `<button class="card cc" data-size="${k}" aria-pressed="${k===cfg.size&&!show}" ${isLocked()&&k!==cfg.size||!sizeOk(k)?'disabled aria-disabled="true"':''}><b>${num(n)}&nbsp;${sh} ${w}</b><span>${S.sizes[k].n_layer} layers</span></button>`}).join('')}</div>
   ${why('What does that number in parentheses mean?',['It\'s the shorthand you\'ll see on Hugging Face, in LM Studio and in model names: <b>K</b> for thousand, <b>M</b> for million, <b>B</b> for billion. Names round, so a model called \u201C8B\u201D has roughly 8 billion parameters, not exactly.'])}
   ${next('Continue')}`);
   $('#main').onclick=e=>{const b=e.target.closest('[data-size]');if(b&&!b.disabled&&!isLocked()){cfg.size=b.dataset.size;saveChoices();size()}};
@@ -490,11 +497,11 @@ function settings(){
   const sec=S.speed[cfg.size]?S.speed[cfg.size]*r.steps*r.batch_size:null, toks=r.steps*r.batch_size*r.block_size, n=S.datasets[cfg.data].splits.train.tokens;
   // name, number box, short definition, then any elaboration on its own line
   // Each setting: a box you can type in, plus a dropdown of three common values and two unusual-but-interesting ones
-  const CHOICES={
+  const CHOICES0={
     steps:{common:[[1000,'shorter run'],[3000,'the usual length'],[5000,'longer run']],odd:[[100,'barely started: catch it mid-babble'],[10000,'long haul: watch the gains shrink']]},
     batch_size:{common:[[32,'smaller batches'],[64,'the usual'],[128,'bigger batches']],odd:[[1,'one snippet at a time: jumpy, noisy learning'],[256,'very big batches: smooth but fewer adjustments per minute']]},
     lr:{common:[[0.0003,'gentler'],[0.001,'the usual'],[0.003,'bolder']],odd:[[0.01,'risky: it may wobble'],[0.0001,'a crawl: it learns, slowly']]},
-    dropout:{common:[[0,'off'],[0.1,'light'],[0.2,'moderate']],odd:[[0.5,'heavy: half the signals switched off'],[0.8,'extreme: can it learn at all?']]}};
+    dropout:{common:[[0,'off'],[0.1,'light'],[0.2,'moderate']],odd:[[0.5,'heavy: half the signals switched off'],[0.8,'extreme: can it learn at all?']]}},CHOICES={...CHOICES0,...(limitsOf()?.choices||S.profiles.find(p=>p.id===pick.id&&limitsOf())?.choices||{})};   /* Hatchling brings its own values, inside its limits */
   // The typing box stays locked until the learner picks "my own number" from the dropdown,
   // so nervous beginners can't change a value by accident. A value that isn't on the list counts as their own.
   cfg.custom=cfg.custom||{};
@@ -512,8 +519,8 @@ function settings(){
   main(`<h1>How does it practice?</h1>
   <p>Training is just practice: read a little, guess, check, adjust, and repeat, over and over.</p>
   <!-- FUTURE VERSION (2026-12-23): this was an info box; info boxes are parked until the component is generalized. Working copy: classroom.future-own-number.html -->
-  <p>The settings you choose <i>before</i> training are called <b>hyperparameters</b>. Unlike parameters, the model never changes them; they steer how it learns. The defaults below are from the <b>${esc(pick.name)}</b> profile. ${locked?(watching()?'In Just Watch they&rsquo;re picked for you, and the line below says why.':'In this lesson they stay fixed; the note below explains why.'):'You can use the dropdowns to test other values.'}</p>
-  ${isLocked()?(watching()?picked('settings',show):lockedNote()):changesNote()}
+  <p>The settings you choose <i>before</i> training are called <b>hyperparameters</b>. Unlike parameters, the model never changes them; they steer how it learns. The defaults below are from the <b>${esc(pick.name)}</b> profile. ${locked?(watching()?'In Watch First they&rsquo;re picked for you, and the line below says why.':'In this lesson they stay fixed; the note below explains why.'):'You can use the dropdowns to test other values.'}</p>
+  ${isLocked()?(watching()?picked('settings',show):lockedNote()):changesNote()}${limitNote('settings')}
   <div class="opts">
   ${field('steps','Steps:','','One step is: guess, check, adjust every dial a little. More steps means more practice.','how many rounds of practice the model gets.')}
   ${field('batch_size','Batch Size:','',`Each snippet is ${r.block_size} tokens. Averaging over many gives steadier advice about which way to turn the dials.`,'how many snippets it reads before each adjustment.')}
@@ -762,7 +769,8 @@ function printReport(){
   window.print();
 }
 /* Try next (Iso #17, 2026-12-24): suggestions for switched-off lessons stay here for later, but only lessons that are switched on are suggested now. */
-function tryNext(){const p=R.lesson.profile,off=LESSONS_OFF.includes(p)||!S.profiles.some(x=>x.id===p);return off?'Change one setting, run it again, and compare.':{
+function tryNext(){if(R.lesson.auto==='watch')return 'Now make one yourself: <b>Hatchling</b> lets you pick its size and settings. Then set the two side by side.';   /* DRAFT (Claude), note 66 */
+  const p=R.lesson.profile,off=LESSONS_OFF.includes(p)||!S.profiles.some(x=>x.id===p);return off?'Change one setting, run it again, and compare.':{
  'first-look':'<b>Storyteller</b>: more parameters and ten times the steps. Then set the two side by side.',
  storyteller:'<b>Bard in Training</b>: the same settings, reading Shakespeare instead. Then give both models the same opening line.',
  'bigger-brain':'<b>The Memorizer</b>: this same model with hardly anything to read.',
@@ -926,7 +934,7 @@ function filesPage(){
    Just Watch starts its lesson straight from here; Train a Tiny Model and Broken on Purpose go on to their lesson list. */
 function doors(){main(`<header class="pagehead"><h1>Classroom</h1><p class="pagesub">How Do You Want to Learn?</p></header><p class="aboard-intro">Pick a way in. You can always come back here and try another.</p>
     <div class="grid doors">
-    <button class="card" data-kind="auto"${JUST_WATCH_ON?'':' disabled aria-disabled="true"'}><span class="chead">${ci('tv')}<b>Just Watch</b></span><span class="sub">Auto Mode: No Decisions Needed</span><span>We make every choice in the First Look lesson for you. You read along, press Continue, and watch it learn.</span>${JUST_WATCH_ON?'':'<span class="tag">Coming soon</span>'}</button>
+    <button class="card" data-kind="auto"${JUST_WATCH_ON?'':' disabled aria-disabled="true"'}><span class="chead">${ci('tv')}<b>Watch First</b></span><span class="sub">Auto Mode: No Decisions Needed</span><span>We make every choice in the Hatchling lesson for you. You read along, press Continue, and watch it learn.</span>${JUST_WATCH_ON?'':'<span class="tag">Coming soon</span>'}</button>
     <button class="card" data-kind="good"><span class="chead">${ci('sprout')}<b>Train a Tiny Model</b></span><span class="sub">Pretrain a Tiny LLM From Scratch</span><span>Pick a lesson that's ready to go, then watch a model learn to write, starting from nothing at all.</span></button>
     <button class="card" data-kind="broken"${DOORS_ON?'':' disabled aria-disabled="true"'}><span class="chead">${ci('robot')}<b>Broken on Purpose</b></span><span class="sub">When Something Goes Wrong</span><span>One setting is wrong on purpose, so you can see what failure looks like. Best after one that works.</span>${DOORS_ON?'':'<span class="tag">Coming soon</span>'}</button>
     </div><p class="err" id="we" hidden></p>`);   /* no Back here (Jenn, 2026-12-25): the sidebar always reaches Welcome */
@@ -937,7 +945,7 @@ const XP={aboard,files:filesPage,classroom:doors};
 /* Pages outside the workflow open like Run history: through goTo, so a lesson going is paused the same way (A3, A6). */
 function openPage(k){hist=false;back=false;xp=k;nav();XP[k]();scrollTo(0,0);if(booted)focusHeading()}
 // A refresh keeps your place (2026-12-24): the classroom keeps the current lesson, so the page comes back to it (STATUS_MATRIX E1, E2).
-const NEEDS_SERVER=11; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const NEEDS_SERVER=13; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
 /* Iso V1 (2026-12-24): if one of the classroom's folders is a link to somewhere else, say so plainly. */
 const problemNotice=()=>{if(S.problems?.length&&!$('#problems'))document.body.insertAdjacentHTML('beforeend',`<div id="problems" class="stale" role="alert">${S.problems.map(esc).join('<br>')}</div>`)};
 const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};

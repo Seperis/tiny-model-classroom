@@ -16,6 +16,8 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | Run History | `history` |
 | Stages (Current lesson box, top bar markers): Explore Your Training Data, Configure Your Model, Get Ready to Train, Train Your Model, Wrapping Up | `STAGES` in classroom.html. The **Wrapping Up stage** (Talk to It, What Happened?) is not the **Wrapping Up status** (Watch It Grow Up to Talk to It, shown as Training Done) until note 59 retires the status |
 | Model Workshop | mode `quick` |
+| Watch First (was Watch First) | mode `watch` |
+| Hatchling (was Hatchling) | lesson id `first-look` |
 
 ## The statuses
 
@@ -74,7 +76,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | ID | Status | Attempt | Must happen instead | Check |
 |---|---|---|---|---|
 | B1 | Started | reach Choose the Settings → Make a Guess without Continue on Choose the Size (sidebar) | those sidebar entries are off; the server refuses In Progress-only actions | S B |
-| B2 | Started | click a size card | still Started (only Continue moves it on); First Look's other sizes stay off | B |
+| B2 | Started | click a size card | still Started (only Continue moves it on); Hatchling's sizes beyond its limits stay off | B |
 | B3 | Started / In Progress | Back to the lesson list, or the sidebar to Classroom | no change (front door, not Paused) | S B |
 | B4 | In Training, Wrapping Up, Not Complete | start another lesson | lesson names are off on the lesson list; the server refuses a new lesson | S B |
 | B5 | In Training | leave Watch It Learn for any page | still In Training; training goes on | S B |
@@ -85,7 +87,7 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | B10 | Paused | go straight to the other regular status (paused from Started → In Progress) | refused; it resumes what it was paused from, then follows the normal path | S |
 | B11 | Complete, Canceled | any change at all | refused; finished entries never change | S |
 | B12 | In Training → Not Complete | change any choice (size, settings, guess, profile) | every control before Watch It Learn is off; the server refuses choice changes outside Started and In Progress | S B |
-| B13 | First Look, any status | change its size or settings | refused by the page and the server | S B |
+| B13 | Hatchling, any status | change its size or settings outside its limits (sizes 350k and 650k, steps 100-600, batch size 1-64), including by switching to a saved training profile (2026-12-27, note 66; it was locked until then) | refused by the page and the server; the lesson keeps its limits (LIM1-LIM4) | S B |
 | B14 | Started, In Progress, Paused | "Keep my lesson" in the question | nothing changes; you stay on the lesson list | B |
 | B15 | any | refresh the page | the status never changes (a refresh isn't leaving) | S B |
 | B16 | any | open a past run from Run History | the current lesson's status, choices and page don't change | B |
@@ -192,30 +194,43 @@ And (Jenn, 20:32): **going back to an earlier page doesn't make the pages you le
 | S1 | steps you haven't reached are off: a lesson's pages open only up to the last page reached (E5), not the whole stretch its status allows | B |
 | S2 | the page you're on and every page you've reached are on, including after going back to an earlier page | B |
 | S3 | What Happened? of a finished run (just finished, or opened from Run History): every step on; leaving it as in G7 | B |
-| S4 | (Jenn, 2026-12-25; rewritten 2026-12-27 for notes 56-58) the steps belong to the lesson. With no lesson going and no past run open, the Current lesson box is hidden. Classroom always shows and is always on; under it, the way in you chose, in teal, with "change?" (to the doors). Open: whether Just Watch and Model Workshop lessons follow this rule (an older rule hid Pick a lesson for them) | B (partly; task #11) |
+| S4 | (Jenn, 2026-12-25; rewritten 2026-12-27 for notes 56-58) the steps belong to the lesson. With no lesson going and no past run open, the Current lesson box is hidden. Classroom always shows and is always on; under it, the way in you chose, in teal, with "change?" (to the doors). Open: whether Watch First and Model Workshop lessons follow this rule (an older rule hid Pick a lesson for them) | B (partly; task #11) |
 
 ## W. Welcome and the ways in (2026-12-25, rewritten 2026-12-27)
 
-The classroom opens on **Welcome Aboard** (three cards). **The Big Picture** (step 0, in the Welcome section) introduces pretraining and the timeline. **Classroom** has two pages: **the doors** (Just Watch, Train a Tiny Model, Broken on Purpose; an extra page, not a step) and **the lesson list** (step 1). Without a way in chosen, Classroom opens the doors; with one, the lesson list. Back on the lesson list returns to the doors and keeps the way in.
+The classroom opens on **Welcome Aboard** (three cards). **The Big Picture** (step 0, in the Welcome section) introduces pretraining and the timeline. **Classroom** has two pages: **the doors** (Watch First, Train a Tiny Model, Broken on Purpose; an extra page, not a step) and **the lesson list** (step 1). Without a way in chosen, Classroom opens the doors; with one, the lesson list. Back on the lesson list returns to the doors and keeps the way in.
 
-## JW. Just Watch and Model Workshop (2026-12-25; Quick Start renamed Model Workshop 2026-12-27)
+## JW. Watch First and Model Workshop (2026-12-25; Quick Start renamed Model Workshop 2026-12-27)
 
-Both make every choice in First Look for you (lesson.json `auto`: `watch` or `quick`) and skip the guess. **Just Watch** goes through every page like any lesson: same statuses, same Continue rules, each choice shown as already made with a line on why (profiles.json `why`). **Model Workshop** (was Quick Start; the sidebar's Tools section, under the workflow; it works from any page) takes the lesson through A1, A2 and A5 in one click and opens Watch It Learn. Nothing skips a rule: the server checks each change exactly as it does for a person pressing the buttons.
+Both make every choice in Hatchling for you (lesson.json `auto`: `watch` or `quick`) and skip the guess. **Watch First** goes through every page like any lesson: same statuses, same Continue rules, each choice shown as already made with a line on why (profiles.json `why`). **Model Workshop** (was Quick Start; the sidebar's Tools section, under the workflow; it works from any page) takes the lesson through A1, A2 and A5 in one click and opens Watch It Learn. Nothing skips a rule: the server checks each change exactly as it does for a person pressing the buttons.
 
 | ID | Expected | Check |
 |---|---|---|
-| JW1 | the doors → Just Watch, no lesson going: a lesson named "Just Watch: First Look", Started, on Meet the Data; the top bar says "Just Watch: every choice is made for you" | S B |
-| JW1b | test runs are named "TEST: Just Watch: First Look", so Delete all test runs still finds them | S |
-| JW1c | sidebar → Model Workshop: "Model Workshop: First Look" (runs made before 2026-12-27: "Quick Start: First Look") goes (none) → Started → In Progress → In Training, with no guess, and Watch It Learn opens | S B |
+| JW1 | the doors → Watch First, no lesson going: a lesson named "Watch First: Hatchling", Started, on Meet the Data; the top bar says "Watch First: every choice is made for you" | S B |
+| JW1b | test runs are named "TEST: Watch First: Hatchling", so Delete all test runs still finds them | S |
+| JW1c | sidebar → Model Workshop: "Model Workshop: Hatchling" (runs made before 2026-12-27: "Quick Start: First Look") goes (none) → Started → In Progress → In Training, with no guess, and Watch It Learn opens | S B |
 | JW1d | any other mode is refused | S |
-| JW2 | a lesson not started by Just Watch or Model Workshop still needs a guess before Start training | S |
-| JW3 | both only work with a lesson whose settings are fixed (First Look) | S |
-| JW4 | a Just Watch lesson still can't train before reaching Make a Guess | S |
-| JW5 | with a lesson going (Started, In Progress, Paused): both ask first ("Start Just Watch?" / "Start Model Workshop?"); "Yes" cancels it (`new_lesson`, as A4/A8/A11), "Keep my lesson" changes nothing | B |
-| JW6 | from In Training until Complete or Canceled, the Just Watch card is off on the doors and Model Workshop is off in the sidebar ("Finish your lesson first") (the freeze, D) | B |
-| JW7 | Just Watch pages: Choose the Size and Choose the Settings show why each was picked instead of "Why can't I…?", with no Reset; Review says the classroom picked everything, "Picked for you", and has no Save training profile; Make a Guess is **Here We Go**, with no guess and Start training on | B |
-| JW7b | Just Watch, picking while you watch: the first time Choose the Size opens, no size is picked; a dashed highlight steps down from the biggest size to the picked one, which then lights up, and the reason fades in. The first time Choose the Settings opens, each setting says "Choosing…" and is filled in one at a time, top to bottom, then the totals and the reason appear. Going back shows the choice already made. Reduced motion: no animation. Screen readers hear what was picked | B |
-| JW8 | Just Watch after training: Watch It Grow Up plays by itself (Pause, Play, Play again; dragging the slider stops it); Talk to It writes once by itself | B |
+| JW2 | a lesson not started by Watch First or Model Workshop still needs a guess before Start training | S |
+| JW3 | both only work with a lesson marked `auto` (Hatchling) or one whose settings are fixed; the lesson they make stays fixed, with no limits to check (JW3b) | S |
+| JW4 | a Watch First lesson still can't train before reaching Make a Guess | S |
+| JW5 | with a lesson going (Started, In Progress, Paused): both ask first ("Start Watch First?" / "Start Model Workshop?"); "Yes" cancels it (`new_lesson`, as A4/A8/A11), "Keep my lesson" changes nothing | B |
+| JW6 | from In Training until Complete or Canceled, the Watch First card is off on the doors and Model Workshop is off in the sidebar ("Finish your lesson first") (the freeze, D) | B |
+| JW7 | Watch First pages: Choose the Size and Choose the Settings show why each was picked instead of "Why can't I…?", with no Reset; Review Your Choices is skipped, both ways, and the sidebar doesn't list it (Jenn, 2026-12-27 09:11); Make a Guess is **Here We Go**, with no guess and Start training on | B |
+| JW7b | Watch First, picking while you watch: the first time Choose the Size opens, no size is picked; a dashed highlight steps down from the biggest size to the picked one, which then lights up, and the reason fades in. The first time Choose the Settings opens, each setting says "Choosing…" and is filled in one at a time, top to bottom, then the totals and the reason appear. Going back shows the choice already made. Reduced motion: no animation. Screen readers hear what was picked | B |
+| JW8 | Watch First after training: Watch It Grow Up plays by itself (Pause, Play, Play again; dragging the slider stops it); Talk to It writes once by itself | B |
+
+## LIM. Hatchling's limits (2026-12-27, note 66)
+
+Hatchling is unlocked, but only inside its limits (profiles.json `limits`). The lesson keeps them in lesson.json, decided before anything can replace it, so a saved training profile can't lift them (found while building).
+
+| ID | Expected | Check |
+|---|---|---|
+| LIM1 | a size and settings inside the limits are saved | S |
+| LIM2 | a size or setting outside them is refused, and the lesson's choices don't change | S |
+| LIM3 | switching to a saved training profile outside the limits is refused; one inside them is allowed, and the lesson keeps its limits | S |
+| LIM4 | the limits hold at Start training too | S |
+| LIM5 | the page offers only the allowed sizes, and its own dropdown values for steps and batch size | B (sizes) |
+| JW3b | Watch First on Hatchling: named "Watch First: Hatchling", fixed, no limits, and a changed choice is refused | S |
 
 ## SC. Welcome Back: reopening with a lesson left unfinished (2026-12-25)
 

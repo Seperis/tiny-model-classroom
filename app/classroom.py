@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 12  # 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 13  # 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -196,7 +196,7 @@ PAGE_CHANGES = {STARTED: {IN_PROGRESS, PAUSED}, IN_PROGRESS: {PAUSED, CANCELED},
                 IN_TRAINING: {WRAPPING_UP}, WRAPPING_UP: {COMPLETE, NOT_COMPLETE}, NOT_COMPLETE: {COMPLETE}}
 STATUSES = set(PAGE_CHANGES) | FINISHED
 CHOICES_OPEN = {STARTED, IN_PROGRESS}                 # the Point of No Return: no choice changes from In Training on
-AUTO_MODES = {"watch": "Just Watch", "quick": "Model Workshop"}   # lessons that make every choice for you (2026-12-25)
+AUTO_MODES = {"watch": "Watch First", "quick": "Model Workshop"}   # lessons that make every choice for you (2026-12-25)
 NEW_LESSON_CANCELS = {STARTED, IN_PROGRESS, PAUSED}   # picking a lesson cancels these (after the page asks); nothing else
 FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 12         # Meet the data, Watch it learn, Talk to it: the page's own numbering
 SIZE_PAGE, GUESS_PAGE = 5, 9                          # Choose a size, Make a guess
@@ -290,7 +290,42 @@ def profile_by_id(pid):
 
 def from_profile(p):
     return dict(profile=safe(p["id"]), name=str(p.get("name", ""))[:60], watch=str(p.get("watch", ""))[:400],
-                kind=p.get("kind"), locked=bool(p.get("locked")))
+                kind=p.get("kind"), locked=bool(p.get("locked")), limits=limits_of(p))
+
+
+def limits_of(p):
+    """A lesson's limits (Hatchling, Jenn, 2026-12-27): the sizes it may use and a range for some settings, from profiles.json.
+    None means no limits. Anything malformed is refused, so a bad file can't quietly lift them."""
+    m = p.get("limits")
+    if m is None:
+        return None
+    if not isinstance(m, dict):
+        raise Oops("A lesson's limits aren't in a form the classroom understands.")
+    out = {}
+    for k, v in m.items():
+        if k == "sizes":
+            if not (isinstance(v, list) and v and all(isinstance(s, str) for s in v)):
+                raise Oops("A lesson's sizes have to be a list of sizes.")
+            out[k] = list(v)
+        elif k in tb.RECIPE and isinstance(v, list) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
+            out[k] = [v[0], v[1]]
+        else:
+            raise Oops(f"A lesson's limit for {k} isn't in a form the classroom understands.")
+    return out
+
+
+def check_limits(L, size, sets):
+    """Every choice has to fit the lesson's limits, at Save and at Start (the page keeps the same ones off)."""
+    m = L.get("limits")
+    if not m:
+        return
+    name = L.get("name", "This lesson")
+    if "sizes" in m and size not in m["sizes"]:
+        raise Oops(f"{name} keeps to its smallest sizes.")
+    for k, (lo, hi) in ((k, v) for k, v in m.items() if k != "sizes"):
+        v = sets.get(k, tb.RECIPE[k])
+        if not lo <= v <= hi:
+            raise Oops(f"{name} keeps {k} between {lo} and {hi}.")
 
 
 def _choices(L, c):
@@ -300,6 +335,7 @@ def _choices(L, c):
     if not isinstance(c, dict):
         raise Oops("The choices didn't arrive in a form the classroom understands.")
     locked = bool(L.get("locked"))          # decided from the lesson as it is, before anything can replace it (Iso R3-2)
+    limits = L.get("limits")                # the same for limits: a saved profile can't lift them (2026-12-27)
     if c.get("profile") is not None and c["profile"] != L.get("profile"):
         if locked:
             raise Oops(f"{L.get('name', 'This lesson')} keeps its settings fixed.")
@@ -307,11 +343,13 @@ def _choices(L, c):
         if p.get("kind") != "mine" or p.get("data") != L.get("data"):
             raise Oops("A lesson can only switch to a training profile you saved from it.")
         L = dict(L, **from_profile(p))
+        L["limits"] = limits            # the lesson's own limits, not the saved profile's
     size, data, sets = check_settings(dict(size=c.get("size"), data=c.get("data"), set=c.get("set")))
     if data != L.get("data"):
         raise Oops("A lesson's dataset can't change.")
     if locked and (size != L.get("size") or sets != (L.get("set") or {})):
         raise Oops(f"{L.get('name', 'This lesson')} keeps its settings fixed.")
+    check_limits(dict(L, limits=limits), size, sets)
     guess = c.get("guess", L.get("guess", ""))
     if guess is None:
         guess = ""
@@ -338,14 +376,14 @@ def lesson_new(q):
     is canceled, so a broken saved profile or a failed write never costs you the lesson you had."""
     p = profile_by_id(q.get("profile"))
     L = from_profile(p)
-    mode = q.get("mode")                               # 2026-12-25. watch: Just Watch, every page with every choice made for you.
+    mode = q.get("mode")                               # 2026-12-25. watch: Watch First (was Just Watch), every page with every choice made for you.
     if mode is not None:                               # quick: Model Workshop (was Quick Start), one click straight to training. Neither asks for a guess.
         if not isinstance(mode, str) or mode not in AUTO_MODES:   # a list or a dict would otherwise crash the lookup
             raise Oops("That mode isn't one the classroom knows.")
-        if not L["locked"]:
+        if not (L["locked"] or p.get("auto") is True):   # Hatchling is unlocked, but marked "auto" (2026-12-27)
             raise Oops(f"{AUTO_MODES[mode]} only works with a lesson whose settings are fixed.")
-        L["auto"] = mode
-        L["name"] = (f"{AUTO_MODES[mode]}: " + L["name"])[:60]   # Jenn: Run history says how the run was made, e.g. "Just Watch: First Look"
+        L["auto"], L["locked"], L["limits"] = mode, True, None   # the classroom's choices, fixed: nothing to limit
+        L["name"] = (f"{AUTO_MODES[mode]}: " + L["name"])[:60]   # Jenn: Run history says how the run was made, e.g. "Watch First: Hatchling"
     if q.get("test") is True:                          # made by the browser self-test: named like the test suite's runs
         L["name"] = ("TEST: " + L["name"])[:60]
     size, data, sets = check_settings(dict(size=p.get("size"), data=p.get("data"), set=p.get("set")))   # a saved profile is a file anyone can edit
@@ -469,7 +507,7 @@ def start_lesson(q):
         if running():
             raise Oops("A model is already training. Let it finish, or stop it first.")
         L = _choices(read_in(f, "lesson.json"), q)
-        if not L.get("guess") and not L.get("auto"):  # Just Watch and Model Workshop make no decisions, the guess included
+        if not L.get("guess") and not L.get("auto"):  # Watch First and Model Workshop make no decisions, the guess included
             raise Oops("Pick a guess first.")
         L["started"] = time.time()
         write_atomic(f / "lesson.json", json.dumps(L))

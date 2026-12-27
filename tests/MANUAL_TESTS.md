@@ -37,23 +37,23 @@ The full list is `tests\STATUS_MATRIX.md`. Most of it is checked by the safety t
 - [ ] **Training breaks off by itself** (A14): start Storyteller training and stay on Watch it learn. In Task Manager, end the Python process whose command line has `tinybench.py train` (the classroom's own window stays open). The page says "This run stopped before it finished, so this lesson is over" with **Start over**, and the other pages unlock within about 3 seconds.
 - [ ] **Two tabs** (B18): open the classroom in two tabs. In tab 1, start a lesson and pick a size. In tab 2 (refreshed), pick a different lesson and say yes. Back in tab 1, press Continue → a plain message says the lesson isn't current any more, and the page catches up.
 - [ ] **Two tabs, same lesson** (B19, E6, Iso R3-1): in tab 1, a Storyteller lesson on Meet the data. In tab 2 (refreshed), Continue to Choose a size, then Continue to Choose the settings. In tab 1, click Choose the settings in the sidebar → it's off; refresh tab 1 → it opens on Choose the settings, In Progress.
-- [ ] **Stop at the very end** (B21, Iso R3-5): start First Look, open the Stop question, and press **Yes, cancel it** in the last second or two before it finishes. Either it stops (Run history: "Canceled: you stopped it") or the page says "Training had already finished, so there was nothing to stop." and the run is finished. It must never say it canceled a run that Run history then lists as finished.
+- [ ] **Stop at the very end** (B21, Iso R3-5): start Hatchling, open the Stop question, and press **Yes, cancel it** in the last second or two before it finishes. Either it stops (Run history: "Canceled: you stopped it") or the page says "Training had already finished, so there was nothing to stop." and the run is finished. It must never say it canceled a run that Run history then lists as finished.
 - [ ] **Keyboard and Narrator** on the new parts: the "Start a new lesson?" question (Tab between the two buttons, Escape closes it as "Keep my lesson"), the frozen-page notice and its link, the "You have a lesson going" link, and the past-run bar.
 
 ## 3. Each lesson, start to finish
 
-Do this once each for **First Look**, **Storyteller** and **Bard in Training**. Read every page as if you'd never seen it.
+Do this once each for **Hatchling**, **Storyteller** and **Bard in Training**. Read every page as if you'd never seen it.
 
 - [ ] Welcome: the introduction and the How Pretraining Works timeline, then a **Ready?** button. No lesson choices on Welcome.
-- [ ] Pick a lesson, first: **How Do You Want to Learn?** with the three ways in. **Just Watch** and **Train a Tiny Model** are clickable; Broken on Purpose says Coming soon. **Train a Tiny Model** shows its lessons on the same page; **Back** there returns to the three ways in. The three ways in have no Back button (Welcome is in the sidebar).
+- [ ] Pick a lesson, first: **How Do You Want to Learn?** with the three ways in. **Watch First** and **Train a Tiny Model** are clickable; Broken on Purpose says Coming soon. **Train a Tiny Model** shows its lessons on the same page; **Back** there returns to the three ways in. The three ways in have no Back button (Welcome is in the sidebar).
 - [ ] Sidebar, before you pick a lesson: only **Welcome** shows and **Pick a lesson**, with "The rest of the steps appear once you pick a lesson." Pick a lesson → the lesson's steps appear.
 - [ ] Sidebar: steps you haven't reached are greyed out and can't be clicked.
-- [ ] Just Watch or Quick Start lesson: the sidebar has no **Pick a lesson** step.
+- [ ] Watch First or Quick Start lesson: the sidebar has no **Pick a lesson** step.
 - [ ] Pick a lesson: clicking a lesson goes straight to the next page; the three Coming soon lessons can't be picked.
 - [ ] Every page: Back and Continue go where they say. Every **•••** question opens and closes.
 - [ ] See like a model: typing in the box updates the tokens live; **Reset textbox** brings the example back.
 - [ ] Choose a size and Choose the settings:
-    - **First Look:** the size and settings are locked, and a "Why can't I…?" note explains why.
+    - **Hatchling:** only its two smallest sizes can be picked, and steps and batch size stay in a small range (a note under each page's intro says so); learning rate and dropout can change freely. Anything outside its limits is refused, even through a saved training profile.
     - **Storyteller and Bard:** they can be changed. Changing a dropdown updates the three boxes below, and **Reset hyperparameters** puts them back.
 - [ ] Review your choices: any change you made is marked "Your change", with what the lesson would have used.
 - [ ] Review → **Start Over** → **Keep going** stays; **Yes, start over** goes to Welcome with everything cleared.
@@ -68,10 +68,10 @@ Once per release:
 - [ ] **Save a training profile** on Storyteller after changing one setting → it appears on the Pick a lesson page, and in `profiles\my_profiles.json`.
 - [ ] While a model is training, refresh the page → Welcome says a model is still training and offers to go watch it.
 
-## 3a. Just Watch and Quick Start (auto modes)
+## 3a. Watch First and Quick Start (auto modes)
 
-Just Watch, start to finish, with no lesson going:
-- [ ] Welcome → **Ready?** → **Just Watch** → Meet the data. The top bar says "Just Watch: every choice is made for you. Read along and press Continue."
+Watch First, start to finish, with no lesson going:
+- [ ] Welcome → **Ready?** → **Watch First** → Meet the data. The top bar says "Watch First: every choice is made for you. Read along and press Continue."
 - [ ] Choose a size: says "Below is the size picked for this lesson". The first time, no size is picked; a dashed highlight steps down from the biggest size to the smallest, that one lights up, and then the line on why fades in (no "Why can't I…?" slide-out). Only the picked size can be clicked.
 - [ ] Choose the settings: says they're picked for you. The first time, each setting says "Choosing…" and fills in one at a time, then the three totals and the line on why appear. No Reset hyperparameters button.
 - [ ] Back to Choose a size, then forward again: both pages show their choices already made, with no animation.
@@ -80,16 +80,16 @@ Just Watch, start to finish, with no lesson going:
 - [ ] Make a guess: **Here We Go**, no guess cards, **Start training** is on → Watch it learn fills in live.
 - [ ] Watch it grow up: plays from birth to the end by itself. **Pause** stops it; **Play** goes on; at the end it says **Play again**. Dragging the slider stops it.
 - [ ] Talk to it: it has already written once when the page opens; **Let it write** still works with your own beginning.
-- [ ] What happened? says **Its final work**, not "Your guess was". Run history: the first column is headed **Run**, and the run is **Just Watch: First Look**.
+- [ ] What happened? says **Its final work**, not "Your guess was". Run history: the first column is headed **Run**, and the run is **Watch First: Hatchling**.
 
 Quick Start:
-- [ ] The sidebar has a header above Welcome that names the workflow you're in (**Lesson Steps** with nothing going; **Just Watch**, **Quick Start**, **Train a Tiny Model** or **Broken on Purpose** once you've started one, including for a past run you open), and a **Tools** section under the workflow steps, above Run history: **Quick Start**, with "A First Look model in one click, straight to training." under it. Welcome has no Quick Start line.
-- [ ] Sidebar → **Quick Start**, from any page → Watch it learn, training, with no other page in between. Run history: **Model Workshop: First Look** (runs made before 2026-12-27 keep **Quick Start: First Look**).
-- [ ] While it trains, the sidebar shows every page up to Make a guess as reached, each read-only. Quick Start is greyed out ("Finish your lesson first") and the Just Watch card is off on Welcome until the lesson is finished.
+- [ ] The sidebar has a header above Welcome that names the workflow you're in (**Lesson Steps** with nothing going; **Watch First**, **Quick Start**, **Train a Tiny Model** or **Broken on Purpose** once you've started one, including for a past run you open), and a **Tools** section under the workflow steps, above Run history: **Quick Start**, with "A Hatchling model in one click, straight to training." under it. Welcome has no Quick Start line.
+- [ ] Sidebar → **Quick Start**, from any page → Watch it learn, training, with no other page in between. Run history: **Model Workshop: Hatchling** (runs made before 2026-12-27 keep **Quick Start: First Look**).
+- [ ] While it trains, the sidebar shows every page up to Make a guess as reached, each read-only. Quick Start is greyed out ("Finish your lesson first") and the Watch First card is off on Welcome until the lesson is finished.
 
 Both:
-- [ ] With a Storyteller lesson going (say, on Choose a size), Pick a lesson → **Just Watch** asks **Start Just Watch?**, and **Quick Start** asks **Start Quick Start?**, naming your lesson. **Keep my lesson** changes nothing; **Yes** cancels it (Run history: canceled for a new lesson).
-- [ ] A First Look started from Train a Tiny Model is still plain **First Look**, asks for a guess, and shows "Why can't I…?" as before.
+- [ ] With a Storyteller lesson going (say, on Choose a size), Pick a lesson → **Watch First** asks **Start Watch First?**, and **Quick Start** asks **Start Quick Start?**, naming your lesson. **Keep my lesson** changes nothing; **Yes** cancels it (Run history: canceled for a new lesson).
+- [ ] A Hatchling started from Train a Tiny Model is still plain **Hatchling**, asks for a guess, and shows "Why can't I…?" as before.
 - [ ] Keyboard and Narrator: the Start question (Tab between the buttons, Escape closes it as "Keep my lesson"); Pause on Watch it grow up can be reached and pressed.
 
 ## 3b. Welcome Back (reopening with a lesson left unfinished)

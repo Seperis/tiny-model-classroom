@@ -217,7 +217,7 @@
       await card('first-look'); await yes();
       check('A11 a lesson name cancels a Paused lesson', (await srv(id)).reason === 'new_lesson' && isNow('Started', 'Meet the data'));
       for (let i = 0; i < 3; i++) await cont();
-      check('B2 First Look keeps its size (other sizes off)', [...document.querySelectorAll('#main [data-size]')].filter(b => !b.disabled).length === 1);
+      check('B2/LIM Hatchling offers only its sizes (the rest off)', [...document.querySelectorAll('#main [data-size]')].filter(b => !b.disabled).map(b => b.dataset.size).join() === (S.profiles.find(p => p.id === 'first-look').limits?.sizes || []).join());
       for (let i = 0; i < 4; i++) await cont();
       check('Make a guess, still In Progress', isNow('In Progress', 'Make a guess'));
       await click('#main [data-g]', 500); await click('#start', 1500);

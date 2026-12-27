@@ -123,7 +123,7 @@ try:
     prof = json.loads((APP / "profiles.json").read_text(encoding="utf-8"))
     check("lessons file is valid", True, f"{len(prof)} lessons")
     ids = {p["id"]: p for p in prof}
-    check("First Look is locked", ids.get("first-look", {}).get("locked") is True)
+    check("Hatchling (first-look) has limits and is the auto lesson", ids.get("first-look", {}).get("auto") is True and bool(ids.get("first-look", {}).get("limits", {}).get("sizes")))
     off = re.search(r"const LESSONS_OFF=\[(.*?)\]", script)
     off = re.findall(r"'([^']+)'", off.group(1)) if off else []
     check("switched-off lessons still exist", off and all(o in ids for o in off), ", ".join(off))

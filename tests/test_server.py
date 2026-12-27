@@ -453,7 +453,9 @@ class LessonStatuses(Sandbox):
     PROFILES = [dict(id="storyteller", name="Storyteller", kind="good", size="small", data="storytime", set={}),
                 dict(id="first-look", name="First Look", kind="good", size="tiny", data="storytime", set={"steps": 300}, locked=True),
                 dict(id="bard", name="Bard in Training", kind="good", size="small", data="shakespeare", set={}),
-                dict(id="my-mine", name="Mine", kind="mine", size="small", data="storytime", set={"steps": 500})]
+                dict(id="my-mine", name="Mine", kind="mine", size="small", data="storytime", set={"steps": 500}),
+                dict(id="hatch", name="Hatchling", kind="good", size="tiny", data="storytime", set={"steps": 300}, auto=True,
+                     limits={"sizes": ["tiny"], "steps": [100, 600]})]
 
     class Proc:
         def __init__(self): self.code = None
@@ -728,11 +730,11 @@ class LessonStatuses(Sandbox):
         L = self.save(self.save(self.save(L, page=5), to="In Progress", action="continue"), page=9)
         L = c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]
         self.assertEqual((L["status"], L["page"], L["lesson"]["guess"]), ("In Training", 10, ""))
-        self.assertEqual(L["lesson"]["name"], "Just Watch: First Look")
+        self.assertEqual(L["lesson"]["name"], "Watch First: First Look")
 
     def test_JW1b_test_runs_still_start_with_TEST(self):                # Delete all test runs looks for "TEST: " first
         L = c.lesson_new(dict(profile="first-look", mode="watch", test=True))["lesson"]
-        self.assertEqual(L["lesson"]["name"], "TEST: Just Watch: First Look")
+        self.assertEqual(L["lesson"]["name"], "TEST: Watch First: First Look")
 
     def test_JW1c_model_workshop_is_named_and_needs_no_guess(self):
         L = c.lesson_new(dict(profile="first-look", mode="quick"))["lesson"]
@@ -758,6 +760,34 @@ class LessonStatuses(Sandbox):
         L = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]
         self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess=""))))
         self.assertIsNone(c.running())
+
+    # Hatchling (2026-12-27, note 66): unlocked within its limits; Watch First and Model Workshop may use it and keep it fixed
+    def test_LIM1_hatchling_changes_inside_its_limits(self):
+        L = self.new("hatch")
+        L = self.save(L, choices=self.choices(L, set={"steps": 600}))
+        self.assertEqual(L["lesson"]["set"], {"steps": 600})
+
+    def test_LIM2_hatchling_refuses_a_size_or_setting_outside_them(self):
+        L = self.new("hatch")
+        for ch in (dict(size="small"), dict(set={"steps": 601}), dict(set={"steps": 99})):
+            self.refused(lambda: self.save(L, choices=self.choices(L, **ch)))
+        self.assertEqual(c.read(c.run_folder(L["id"]) / "lesson.json")["set"], {"steps": 300})
+
+    def test_LIM3_a_saved_profile_cant_lift_the_limits(self):           # my-mine: same dataset, size small
+        L = self.new("hatch")
+        self.refused(lambda: self.save(L, choices=self.choices(L, profile="my-mine", size="small", set={})))
+        got = self.save(L, choices=self.choices(L, profile="my-mine", size="tiny", set={"steps": 500}))
+        self.assertEqual((got["lesson"]["profile"], got["lesson"]["limits"]["sizes"]), ("my-mine", ["tiny"]))
+
+    def test_LIM4_limits_hold_at_start_too(self):
+        L = self.save(self.in_progress("hatch"), page=9)
+        self.refused(lambda: c.start_lesson(dict(lesson=L["id"], **self.choices(L, size="small", guess="Words"))))
+        self.assertIsNone(c.running())
+
+    def test_JW3b_watch_first_uses_an_auto_lesson_and_keeps_it_fixed(self):
+        L = c.lesson_new(dict(profile="hatch", mode="watch"))["lesson"]
+        self.assertEqual((L["lesson"]["name"], L["lesson"]["locked"], L["lesson"]["limits"]), ("Watch First: Hatchling", True, None))
+        self.refused(lambda: self.save(L, choices=self.choices(L, set={"steps": 200})))
 
     # Start clean (2026-12-25), from Welcome Back: before training, or once the model has finished; never while it trains
     def test_SC1_start_clean_cancels_a_lesson_before_training(self):
