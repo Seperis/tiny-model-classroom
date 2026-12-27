@@ -24,8 +24,8 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 
 | Status | Its pages | Frozen pages show | Ends |
 |---|---|---|---|
-| Started | Meet the Data → Choose the Size | nothing (everything usable) | no |
-| In Progress | Choose the Settings → Make a Guess (Meet the Data → Choose the Size still count as inside the lesson) | nothing | no |
+| Started | Meet the Data → See like a Model (stage 1) | nothing (everything usable) | no |
+| In Progress | Choose the Size → Make a Guess (stages 2 and 3; Meet the Data → See like a Model still count as inside the lesson) | nothing | no |
 | In Training | Watch It Learn | training notice; once the model has finished, the lock (D2) | no |
 | Paused | (none: you're outside the lesson) | nothing | no |
 | Complete | What Happened? | nothing | **yes** |
@@ -33,13 +33,15 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 
 **Gone since note 61 (Jenn, 2026-12-27):** Wrapping Up and Not Complete. The lesson ends at What Happened?: Continue on Watch It Learn makes it Complete. A lesson saved in one of the old statuses reads as Complete (Canceled if it has no finished model), so it's a past run, never the current lesson (A16).
 
+**The statuses follow the stages** (Jenn, 2026-12-27 10:40): Started = stage 1, In Progress = stages 2 and 3, In Training = stage 4, Complete = stage 5. Until then, In Progress began with Continue on Choose the Size. A lesson saved as Started on Choose the Size comes back on See like a Model (its place is kept inside Started's pages).
+
 **Rules that every row depends on:**
 - At most one lesson is unfinished at any time: the **current lesson**. Every other entry is Complete or Canceled.
 - **Classroom is the lesson's front door:** both its pages, the doors (How Do You Want to Learn?) and the lesson list. Being on either never pauses anything. Picking a lesson name on the lesson list while the current lesson is Started, In Progress or Paused asks first; "Yes" cancels it and starts the new one.
 - **Paused** means leaving the lesson's pages for anywhere except Classroom (The Big Picture, Welcome Aboard, Where Are My Files Stored?, Run History). (Jenn, 2026-12-27 07:51: pages renamed and added since notes 56-58.) It remembers what it was paused from and goes back to exactly that.
 - **Point of No Return:** from In Training until Complete or Canceled, every page before Watch It Learn is read-only.
 - When a lesson ends (Complete or Canceled), it isn't the current lesson any more. Anything still on screen from it is a past run.
-- Coming back to a lesson opens **the last page in the workflow you reached**, not the page you happened to be rereading (Jenn, 17:39). Going back to an earlier page never moves your place back, and your place never goes past the pages your status allows (Started: Meet the Data → Choose the Size; In Progress: Choose the Settings → Make a Guess; In Training: Watch It Learn).
+- Coming back to a lesson opens **the last page in the workflow you reached**, not the page you happened to be rereading (Jenn, 17:39). Going back to an earlier page never moves your place back, and your place never goes past the pages your status allows (Started: Meet the Data → See like a Model; In Progress: Choose the Size → Make a Guess; In Training: Watch It Learn).
 - **The lock** (note 61; Jenn, 08:49: "If they try to leave, don't let them."): once training has finished, Continue on Watch It Learn is the only way on. Every sidebar link is off except Watch It Learn (Run History too), there's no Back, and the top bar says the model is ready. Someone on another page when it finishes stays there, with the page frozen and **Go see it** as the only way on (D2). Closing or refreshing can't be stopped: coming back opens Watch It Learn with Continue waiting, without Welcome Back. Stopped or broken training (A13, A14) is Canceled, with no lock.
 - **Only Continue moves a lesson on** (Iso R3-1). A2 and A12 happen only when Continue is pressed on their page, and only after that page has been reached. Arriving at the next page any other way (the sidebar, an old tab, a past run's sidebar) changes nothing, and the server checks the same thing.
 - **Changes reach the classroom in the order you made them** (Iso R3-4): one save waits for the one before, and a move you've already overtaken with a newer one never redraws the page.
@@ -54,15 +56,15 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 | ID | From → To | How (page → button) | Then | Check |
 |---|---|---|---|---|
 | A1 | (none) → Started | Classroom → a lesson name, with no current lesson | Meet the Data opens with that lesson | S B |
-| A2 | Started → In Progress | Choose the Size → Continue | Choose the Settings opens | S B |
-| A3 | Started → Paused | from Meet the Data → Choose the Size, go to The Big Picture or Run History | paused from Started | S B |
+| A2 | Started → In Progress | See like a Model → Continue (Jenn, 2026-12-27 10:40; was Choose the Size) | Choose the Size opens | S B |
+| A3 | Started → Paused | from Meet the Data → See like a Model, go to The Big Picture or Run History | paused from Started | S B |
 | A4a | Started → Canceled | Back to the lesson list → **the same** lesson name → "Yes, start over" | old lesson Canceled (`new_lesson`), a new one Started, Meet the Data | S B |
 | A4b | Started → Canceled | Back to the lesson list → **another** lesson name → "Yes, start X" | same, with the other lesson | S B |
 | A5 | In Progress → In Training | Make a Guess → a guess → Start training | Watch It Learn, training | S B |
-| A6 | In Progress → Paused | from Choose the Settings → Make a Guess (or back on Meet the Data → Choose the Size), go to The Big Picture or Run History | paused from In Progress | S B |
+| A6 | In Progress → Paused | from Choose the Size → Make a Guess (or back on Meet the Data → See like a Model), go to The Big Picture or Run History | paused from In Progress | S B |
 | A7 | In Progress → Canceled | Review Your Choices → Start Over → "Yes, start over" | `start_over`; The Big Picture, no current lesson | S B |
 | A8 | In Progress → Canceled | sidebar → Classroom → a lesson name → "Yes" | `new_lesson`; the new lesson Started (Claude's addition, follows the front-door rule) | S B |
-| A9 | Paused → Started | (paused from Started) back to a page from Meet the Data to Choose the Size: sidebar, "Ready to go back?" in the top bar, or its Run History entry | "Go back to it" and Run History: the last page you reached | S B |
+| A9 | Paused → Started | (paused from Started) back to a page from Meet the Data to See like a Model: sidebar, "Ready to go back?" in the top bar, or its Run History entry | "Go back to it" and Run History: the last page you reached | S B |
 | A10 | Paused → In Progress | (paused from In Progress) the same ways | the same | S B |
 | A11 | Paused → Canceled | Classroom → a lesson name → "Yes" | `new_lesson` | S B |
 | A12 | In Training → Complete | Watch It Learn → Continue (on once training has finished) | What Happened? opens; the pages unfreeze; the lesson is now a past run (note 61) | S B |
@@ -77,8 +79,8 @@ How each row is checked: **S** = server unit test (`tests/test_server.py`), **B*
 
 | ID | Status | Attempt | Must happen instead | Check |
 |---|---|---|---|---|
-| B1 | Started | reach Choose the Settings → Make a Guess without Continue on Choose the Size (sidebar) | those sidebar entries are off; the server refuses In Progress-only actions | S B |
-| B2 | Started | click a size card | still Started (only Continue moves it on); Hatchling's sizes beyond its limits stay off | B |
+| B1 | Started | reach Choose the Size → Make a Guess without Continue on See like a Model (sidebar) | those sidebar entries are off; the server refuses In Progress-only actions | S B |
+| B2 | In Progress | click a size card | only the choice changes (a Started lesson can't reach Choose the Size since 10:40, B1); Hatchling's sizes beyond its limits stay off | B |
 | B3 | Started / In Progress | Back to the lesson list, or the sidebar to Classroom | no change (front door, not Paused) | S B |
 | B4 | In Training (training, or finished and waiting for Continue) | start another lesson | lesson names are off on the lesson list; the server refuses a new lesson | S B |
 | B5 | In Training | leave Watch It Learn for any page | still In Training; training goes on | S B |
@@ -278,7 +280,7 @@ Jenn approved all of it. Change any of it and the tests that quote it change too
 | Question, another lesson (A4b, A8, A11) | **Start a new lesson?** Picking **X** cancels your current lesson, **Y**, and clears the choices you've made for it. Your saved profiles and past runs stay safe. [Keep my lesson] [Yes, start X] |
 | Watch it learn after A14 | This run stopped before it finished, so this lesson is over. Its charts and writing stay in Run history. **Start over** |
 | Spoken, when frozen pages unlock after A14/A15 | Training stopped before it finished, so your lesson was canceled. |
-| Sidebar tooltip, Choose the settings → Make a guess while Started (B1) | Continue from Choose the Size first (page renamed 2026-12-27) |
+| Sidebar tooltip, Choose the Size → Make a Guess while Started (B1) | Continue from See like a Model first (DRAFT, moved with A2, Jenn 10:40; was "Continue from Choose the Size first") |
 | Sidebar tooltip, every sidebar link during the lock (D2; was: Watch it grow up and Talk to it while In Training, which left the sidebar, note 62) | Press Continue on Watch it learn first (What happened? while still training: "Opens when training finishes", as before) |
 | ~~Sidebar tooltip, What happened? during Wrapping Up and Not Complete~~ | **Removed 2026-12-27 (note 61).** |
 | Past-run bar (G1, G4) | You're looking at a past run: **Storyteller**, started 12/24/2026, 2:05:00 PM (the computer's own date format). [Back to your lesson] or [Back to Run history] |

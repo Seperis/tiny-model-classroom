@@ -489,9 +489,10 @@ class LessonStatuses(Sandbox):
         return c.status_of(c.run_folder(L["id"]))
     def current(self):
         return c.state({})["lesson"]
-    def in_progress(self, pid="storyteller"):          # reach Choose a size, then Continue (A2)
-        L = self.save(self.new(pid), page=5)
-        return self.save(L, to="In Progress", action="continue", page=6)
+    def in_progress(self, pid="storyteller"):          # reach See like a model, Continue (A2, Jenn 10:40), then on to Choose the settings
+        L = self.save(self.new(pid), page=4)
+        L = self.save(L, to="In Progress", action="continue", page=5)
+        return self.save(L, page=6)
     def training(self):                                # reach Make a guess, then Start training (A5)
         L = self.save(self.in_progress(), page=9)
         return c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="Random noise")))["lesson"]
@@ -519,7 +520,7 @@ class LessonStatuses(Sandbox):
         self.assertEqual(self.current()["id"], L["id"])
         self.assertEqual(c.state({})["runs"][0]["status"]["status"], "Started")        # F1: listed from Started on, untrained
 
-    def test_A2_continue_on_choose_a_size(self):
+    def test_A2_continue_on_see_like_a_model(self):
         self.assertEqual(self.in_progress()["status"], "In Progress")
 
     def test_A3_A6_leaving_pauses_and_remembers(self):
@@ -676,9 +677,9 @@ class LessonStatuses(Sandbox):
 
     def test_pages_are_checked(self):
         L = self.new()
-        for pg in (1, 13, True, "3", 2.5, None, 6, 9):     # 6 and 9: past Choose a size while Started (B1)
+        for pg in (1, 13, True, "3", 2.5, None, 5, 6, 9):  # 5, 6 and 9: past See like a model while Started (B1, Jenn 10:40)
             self.refused(lambda: self.save(L, page=pg))
-        self.assertEqual(self.save(L, page=5)["page"], 5)
+        self.assertEqual(self.save(L, page=4)["page"], 4)
         self.refused(lambda: self.save(L, action="sideways"))
 
     # ---- Iso's round 3 (2026-12-24): each test reproduces her finding and checks it can't happen any more ----
@@ -687,12 +688,12 @@ class LessonStatuses(Sandbox):
         self.refused(lambda: self.save(L, page=9))
         self.assertEqual((self.status(L)["status"], c.reach(self.status(L))), ("Started", 2))
 
-    def test_R3_1_A2_only_continue_from_choose_a_size(self):
+    def test_R3_1_A2_only_continue_from_see_like_a_model(self):
         L = self.new()
-        self.refused(lambda: self.save(L, to="In Progress", page=6))                      # no Continue: the sidebar, a stale tab
-        self.refused(lambda: self.save(L, to="In Progress", action="continue", page=6))   # Continue, but Choose a size never reached
-        L = self.save(L, page=5)
-        self.assertEqual(self.save(L, to="In Progress", action="continue", page=6)["status"], "In Progress")
+        self.refused(lambda: self.save(L, to="In Progress", page=5))                      # no Continue: the sidebar, a stale tab
+        self.refused(lambda: self.save(L, to="In Progress", action="continue", page=5))   # Continue, but See like a model never reached
+        L = self.save(L, page=4)
+        self.assertEqual(self.save(L, to="In Progress", action="continue", page=5)["status"], "In Progress")
 
     def test_R3_1_A12_needs_continue(self):
         L = self.trained()
@@ -719,7 +720,7 @@ class LessonStatuses(Sandbox):
     def test_R3_1_old_lessons_land_inside_their_status(self):             # saved before this rule: page 3 while In Progress
         L = self.in_progress(); f = c.run_folder(L["id"])
         c.write_status(f, dict(c.status_of(f), page=3))
-        self.assertEqual(self.current()["page"], 6)
+        self.assertEqual(self.current()["page"], 5)                         # In Progress starts at Choose a size (Jenn, 10:40)
 
     def test_A5_training_starts_only_from_make_a_guess(self):
         L = self.in_progress()
@@ -729,7 +730,7 @@ class LessonStatuses(Sandbox):
     # Just Watch (2026-12-25): the same steps as any lesson, but no guess, and only for a lesson whose settings are fixed
     def test_JW1_just_watch_trains_without_a_guess(self):
         L = c.lesson_new(dict(profile="first-look", mode="watch"))["lesson"]
-        L = self.save(self.save(self.save(L, page=5), to="In Progress", action="continue"), page=9)
+        L = self.save(self.save(self.save(L, page=4), to="In Progress", action="continue"), page=9)
         L = c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]
         self.assertEqual((L["status"], L["page"], L["lesson"]["guess"]), ("In Training", 10, ""))
         self.assertEqual(L["lesson"]["name"], "Watch First: First Look")
@@ -741,7 +742,7 @@ class LessonStatuses(Sandbox):
     def test_JW1c_model_workshop_is_named_and_needs_no_guess(self):
         L = c.lesson_new(dict(profile="first-look", mode="quick"))["lesson"]
         self.assertEqual((L["lesson"]["name"], L["lesson"]["auto"]), ("Model Workshop: First Look", "quick"))
-        L = self.save(self.save(self.save(L, page=5), to="In Progress", action="continue"), page=9)
+        L = self.save(self.save(self.save(L, page=4), to="In Progress", action="continue"), page=9)
         self.assertEqual(c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]["status"], "In Training")
 
     def test_JW1d_unknown_modes_refused(self):

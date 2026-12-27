@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 14  # 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 15  # 15: In Progress starts with Continue on See like a model, so the statuses follow the stages (Jenn, 2026-12-27 10:40). 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -202,14 +202,14 @@ CHOICES_OPEN = {STARTED, IN_PROGRESS}                 # the Point of No Return: 
 AUTO_MODES = {"watch": "Watch First", "quick": "Model Workshop"}   # lessons that make every choice for you (2026-12-25)
 NEW_LESSON_CANCELS = {STARTED, IN_PROGRESS, PAUSED}   # picking a lesson cancels these (after the page asks); nothing else
 FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 10         # Meet the data, Watch it learn, the last page a lesson saves (Watch it learn since note 61): the page's own numbering
-SIZE_PAGE, GUESS_PAGE = 5, 9                          # Choose a size, Make a guess
+SEE_PAGE, SIZE_PAGE, GUESS_PAGE = 4, 5, 9              # See like a model, Choose a size, Make a guess. Started = stage 1, In Progress = stages 2-3 (Jenn, 10:40)
 # Where you come back to (Jenn, 2026-12-24 17:39): the last page in the workflow you reached, not the page you happened
 # to be reading. Each status has its own stretch of pages. The saved place never goes past its status's stretch, and
 # going back to reread a page never moves it back (Iso R3-1; STATUS_MATRIX E1). Paused keeps what it was paused from.
-REACH = {STARTED: (FIRST_PAGE, SIZE_PAGE), IN_PROGRESS: (SIZE_PAGE + 1, GUESS_PAGE), IN_TRAINING: (WATCH_PAGE, WATCH_PAGE)}
+REACH = {STARTED: (FIRST_PAGE, SEE_PAGE), IN_PROGRESS: (SIZE_PAGE, GUESS_PAGE), IN_TRAINING: (WATCH_PAGE, WATCH_PAGE)}
 # Changes only Continue makes, and the page you must have reached before it counts (Iso R3-1: arriving at a page,
 # from the sidebar or anywhere else, isn't proof that Continue was pressed). STATUS_MATRIX A2, A12.
-BY_CONTINUE = {(STARTED, IN_PROGRESS): SIZE_PAGE, (IN_TRAINING, COMPLETE): WATCH_PAGE}
+BY_CONTINUE = {(STARTED, IN_PROGRESS): SEE_PAGE, (IN_TRAINING, COMPLETE): WATCH_PAGE}
 
 
 def reach(st):

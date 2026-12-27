@@ -181,7 +181,7 @@
       if (L) { await side('Pick a lesson'); await card('storyteller'); await yes(); }        // a TEST lesson left over: cancel it the normal way
       else { await side('Pick a lesson'); await card('storyteller'); }
       check('A1 a lesson name starts the lesson on Meet the data', isNow('Started', 'Meet the data') && L.lesson.name === 'TEST: Storyteller', L?.status);
-      check('B1 Choose the settings is off in the sidebar while Started', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose the settings')}"]`).disabled);
+      check('B1 Choose a size is off in the sidebar while Started', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose a size')}"]`).disabled);
       const off = name => document.querySelector(`#nav [data-step="${STEPS.indexOf(name)}"]`)?.disabled === true;
       check('Sidebar: pages not reached yet are off (Split the data, Choose a size); the page you\'re on is on', off('Split the data') && off('Choose a size') && !off('Meet the data'));
       await click('#main [data-go="-1"]');
@@ -207,8 +207,9 @@
       check('F2/F3 an untrained canceled lesson says why, and has no Open', gone && !gone.querySelector('[data-run]'), gone?.textContent);
       await click(`#main [data-run="${L.id}"]`, 1000);
       check('A9 opening it goes back to the last page you reached, Started again', isNow('Started', 'Meet the data') && !L.paused_from, L?.status);
-      for (let i = 0; i < 4; i++) await cont();
-      check('A2 Continue on Choose a size makes it In Progress', isNow('In Progress', 'Choose the settings'), L?.status);
+      for (let i = 0; i < 3; i++) await cont();
+      check('A2 Continue on See like a model makes it In Progress, on Choose a size (Jenn, 10:40)', isNow('In Progress', 'Choose a size'), L?.status);
+      await cont();
       check('Sidebar: every page reached is on, the next ones (Review your choices, Make a guess) are off', !off('Split the data') && !off('Choose a size') && off('Review your choices') && off('Make a guess'));
       await side('Welcome');
       check('A6 Welcome pauses an In Progress lesson', L.status === 'Paused' && L.paused_from === 'In Progress' && !!document.getElementById('goback'));
@@ -289,7 +290,7 @@
       door = true; nav(); await side('Pick a lesson'); await card('storyteller'); await cont(); id = L.id;
       await click('#nav [data-history]', 1000); await click(`#main [data-run="${trainId}"]`, 2500);
       check('G1 a past run opens without touching your lesson', V === trainId && L?.id === id && L.status === 'Paused' && $('#viewback')?.textContent === 'Back to your lesson');
-      check('B1/G3 with a past run open, Choose the settings stays off while your lesson is Started (Iso R3-1)', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose the settings')}"]`).disabled);
+      check('B1/G3 with a past run open, Choose a size stays off while your lesson is Started (Iso R3-1)', document.querySelector(`#nav [data-step="${STEPS.indexOf('Choose a size')}"]`).disabled);
       await side('Watch it learn', 1500);
       await cont(); await wait(500);
       check('G5 Continue on a past run only moves between pages (Watch it learn to What happened?)', step === STEPS.indexOf('What happened?') && L?.status === 'Paused' && (await srv(trainId)).status === 'Complete');

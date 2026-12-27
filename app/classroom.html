@@ -304,7 +304,7 @@ function saveChoices(){if(!L||V||!ON.includes(L.status))return;send({lesson:L.id
 function enterView(name,data,bar){if(name!==run){clearInterval(timer);timer=null}V=name;VB=!!bar;run=name;R=data||null;view=0;pick=null;cfg=null;if(bar)brokeOff=null}
 /* Moving between pages: first tell the classroom what the move means for the lesson (Jenn's table), then move.
    t is a page number, or 'history' for Run history; how is 'continue' when a Continue button made the move (Iso R3-1).
-   Only Continue moves a lesson on: Choose a size → Choose the settings is A2, Watch it learn → What happened? is A12
+   Only Continue moves a lesson on: See like a model → Choose a size is A2 (Jenn, 2026-12-27 10:40), Watch it learn → What happened? is A12
    (it makes the lesson Complete, note 61). Arriving at those pages any other way changes nothing, and the classroom
    checks the same thing. Moves happen one at a time, in the order you made them (Iso R3-4): a move waits for the one
    before it, and a move you've already overtaken with a newer one still tells the classroom what it meant but doesn't
@@ -317,11 +317,11 @@ async function move(t,how,stale){const H=typeof t==='string',cont=how==='continu
   if(trainedWaiting()&&t!==WATCH&&!(cont&&!V&&!out()&&step===WATCH&&t===PG('What happened?')))return;   /* the lock (note 61): Continue to What happened?, or Go see it */
   if(justFinished()&&(H||t<step)){clearVisit();if(!H){go(0);return}}   /* Jenn: leaving a just-finished lesson's What happened? (any earlier step, or Run history) ends the visit; earlier steps land on Welcome */
   const base=L?(L.status==='Paused'?L.paused_from:L.status):null;
-  if(!H&&base==='Started'&&t>PG('Choose a size')&&t<=PG('Make a guess')&&!(cont&&!V&&step===PG('Choose a size')))return;   /* B1: only Continue on Choose a size opens these */
+  if(!H&&base==='Started'&&t>PG('See like a model')&&t<=PG('Make a guess')&&!(cont&&!V&&step===PG('See like a model')))return;   /* B1: only Continue on See like a Model opens these (Jenn, 2026-12-27 10:40: the statuses follow the stages) */
   if(V&&(H||t<WATCH)){V=null;VB=false;brokeOff=null;useLesson(L)}   /* G3: going back before Watch it learn puts your lesson back */
   if(L&&!V){const s=L.status,inside=!H&&t>=PG('Meet the data')&&t<=PG('Make a guess'),done=!H&&t===PG('What happened?');let to=null;
     if(s==='In Training'&&done&&!cont)return;   /* the sidebar keeps it off too */
-    if(ON.includes(s)){if(s==='Started'&&cont&&step===PG('Choose a size')&&t===PG('Choose the settings'))to='In Progress';else if(!inside&&t!==PG('Pick a lesson')&&t!=='classroom')to='Paused'}   /* A2; A3, A6; Pick a lesson and the doors are the front door (B3, note 57) */
+    if(ON.includes(s)){if(s==='Started'&&cont&&step===PG('See like a model')&&t===PG('Choose a size'))to='In Progress';else if(!inside&&t!==PG('Pick a lesson')&&t!=='classroom')to='Paused'}   /* A2; A3, A6; Pick a lesson and the doors are the front door (B3, note 57) */
     else if(s==='Paused'){if(inside)to=L.paused_from}                                     /* A9, A10 */
     else if(s==='In Training'){if(done)to='Complete'}                          /* A12: the lesson ends at What happened? (note 61); leaving pauses nothing (B5) */
     const after=to||s;
@@ -346,7 +346,7 @@ const justFinished=()=>!!V&&!L&&!!R?.summary&&(xp==='meet'||!out()&&step===PG('W
 function navLock(i){const s=L?(L.status==='Paused'?L.paused_from:L.status):null;   /* the lesson's own status, even while a past run is open (Iso R3-1: that used to open Choose the settings while Started) */
   if(i===0||justFinished())return'';
   if(i===PG('Pick a lesson'))return'';   /* the ways in live there now (2026-12-25), so it's always open */
-  if(i<WATCH)return!L?'Pick a lesson first':i>=PG('Choose the settings')&&s==='Started'?'Continue from Choose the Size first':i>(L.page||0)?NOT_YET:'';   /* B1; and only pages you've reached (Jenn, MANUAL_TESTS 3) */
+  if(i<WATCH)return!L?'Pick a lesson first':i>=PG('Choose a size')&&s==='Started'?'Continue from See like a Model first':i>(L.page||0)?NOT_YET:'';   /* B1; and only pages you've reached (Jenn, MANUAL_TESTS 3) */
   if(i===WATCH)return run?'':'Start training first';
   if(V)return R?.summary?'':'Opens when training finishes';
   if(s==='In Training')return L.summary?'Press Continue on Watch it learn first':'Opens when training finishes';
@@ -377,7 +377,7 @@ function autoLesson(m,el){const p=S.profiles.find(x=>x.id==='first-look'),fail=m
     try{await saving;const r=await api('lesson_new',{profile:p.id,cancel,mode:m,test:TESTING||undefined});V=null;VB=false;brokeOff=null;useLesson(r.lesson)}
     catch(e){return fail(e.message)}
     if(m==='watch')return go(PG('Meet the data'));
-    for(const b of [{page:PG('Choose a size')},{to:'In Progress',action:'continue'},{page:PG('Make a guess')}]){const l=await lessonCall(b);if(!l)return;useLesson(l)}
+    for(const b of [{page:PG('See like a model')},{to:'In Progress',action:'continue'},{page:PG('Make a guess')}]){const l=await lessonCall(b);if(!l)return;useLesson(l)}
     beginRun(fail)};
   if(!L)return start();
   const ask=$('#jwask');$('#jwq').innerHTML=`<b>Start ${MODES[m]}?</b>`;$('#jwyes').textContent=`Yes, start ${MODES[m]}`;
@@ -986,7 +986,7 @@ const XP={aboard,files:filesPage,classroom:doors,meet};
 /* Pages outside the workflow open like Run history: through goTo, so a lesson going is paused the same way (A3, A6). */
 function openPage(k){hist=false;back=false;xp=k;nav();XP[k]();scrollTo(0,0);if(booted)focusHeading()}
 // A refresh keeps your place (2026-12-24): the classroom keeps the current lesson, so the page comes back to it (STATUS_MATRIX E1, E2).
-const NEEDS_SERVER=14; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const NEEDS_SERVER=15; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
 /* Iso V1 (2026-12-24): if one of the classroom's folders is a link to somewhere else, say so plainly. */
 const problemNotice=()=>{if(S.problems?.length&&!$('#problems'))document.body.insertAdjacentHTML('beforeend',`<div id="problems" class="stale" role="alert">${S.problems.map(esc).join('<br>')}</div>`)};
 const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};
