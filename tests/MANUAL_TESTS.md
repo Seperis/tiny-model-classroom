@@ -84,7 +84,7 @@ Just Watch, start to finish, with no lesson going:
 
 Quick Start:
 - [ ] The sidebar has a header above Welcome that names the workflow you're in (**Lesson Steps** with nothing going; **Just Watch**, **Quick Start**, **Train a Model** or **Broken on Purpose** once you've started one, including for a past run you open), and a **Tools** section under the workflow steps, above Run history: **Quick Start**, with "A First Look model in one click, straight to training." under it. Welcome has no Quick Start line.
-- [ ] Sidebar → **Quick Start**, from any page → Watch it learn, training, with no other page in between. Run history: **Quick Start: First Look**.
+- [ ] Sidebar → **Quick Start**, from any page → Watch it learn, training, with no other page in between. Run history: **Model Workshop: First Look** (runs made before 2026-12-27 keep **Quick Start: First Look**).
 - [ ] While it trains, the sidebar shows every page up to Make a guess as reached, each read-only. Quick Start is greyed out ("Finish your lesson first") and the Just Watch card is off on Welcome until the lesson is finished.
 
 Both:

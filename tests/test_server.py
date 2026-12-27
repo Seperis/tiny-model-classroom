@@ -734,9 +734,9 @@ class LessonStatuses(Sandbox):
         L = c.lesson_new(dict(profile="first-look", mode="watch", test=True))["lesson"]
         self.assertEqual(L["lesson"]["name"], "TEST: Just Watch: First Look")
 
-    def test_JW1c_quick_start_is_named_and_needs_no_guess(self):
+    def test_JW1c_model_workshop_is_named_and_needs_no_guess(self):
         L = c.lesson_new(dict(profile="first-look", mode="quick"))["lesson"]
-        self.assertEqual((L["lesson"]["name"], L["lesson"]["auto"]), ("Quick Start: First Look", "quick"))
+        self.assertEqual((L["lesson"]["name"], L["lesson"]["auto"]), ("Model Workshop: First Look", "quick"))
         L = self.save(self.save(self.save(L, page=5), to="In Progress", action="continue"), page=9)
         self.assertEqual(c.start_lesson(dict(lesson=L["id"], **self.choices(L, guess="")))["lesson"]["status"], "In Training")
 

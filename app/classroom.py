@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 11  # 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 12  # 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -196,7 +196,7 @@ PAGE_CHANGES = {STARTED: {IN_PROGRESS, PAUSED}, IN_PROGRESS: {PAUSED, CANCELED},
                 IN_TRAINING: {WRAPPING_UP}, WRAPPING_UP: {COMPLETE, NOT_COMPLETE}, NOT_COMPLETE: {COMPLETE}}
 STATUSES = set(PAGE_CHANGES) | FINISHED
 CHOICES_OPEN = {STARTED, IN_PROGRESS}                 # the Point of No Return: no choice changes from In Training on
-AUTO_MODES = {"watch": "Just Watch", "quick": "Quick Start"}   # lessons that make every choice for you (2026-12-25)
+AUTO_MODES = {"watch": "Just Watch", "quick": "Model Workshop"}   # lessons that make every choice for you (2026-12-25)
 NEW_LESSON_CANCELS = {STARTED, IN_PROGRESS, PAUSED}   # picking a lesson cancels these (after the page asks); nothing else
 FIRST_PAGE, WATCH_PAGE, LAST_PAGE = 2, 10, 12         # Meet the data, Watch it learn, Talk to it: the page's own numbering
 SIZE_PAGE, GUESS_PAGE = 5, 9                          # Choose a size, Make a guess
@@ -339,7 +339,7 @@ def lesson_new(q):
     p = profile_by_id(q.get("profile"))
     L = from_profile(p)
     mode = q.get("mode")                               # 2026-12-25. watch: Just Watch, every page with every choice made for you.
-    if mode is not None:                               # quick: Quick Start, one click straight to training. Neither asks for a guess.
+    if mode is not None:                               # quick: Model Workshop (was Quick Start), one click straight to training. Neither asks for a guess.
         if not isinstance(mode, str) or mode not in AUTO_MODES:   # a list or a dict would otherwise crash the lookup
             raise Oops("That mode isn't one the classroom knows.")
         if not L["locked"]:
@@ -469,7 +469,7 @@ def start_lesson(q):
         if running():
             raise Oops("A model is already training. Let it finish, or stop it first.")
         L = _choices(read_in(f, "lesson.json"), q)
-        if not L.get("guess") and not L.get("auto"):  # Just Watch and Quick Start make no decisions, the guess included
+        if not L.get("guess") and not L.get("auto"):  # Just Watch and Model Workshop make no decisions, the guess included
             raise Oops("Pick a guess first.")
         L["started"] = time.time()
         write_atomic(f / "lesson.json", json.dumps(L))
