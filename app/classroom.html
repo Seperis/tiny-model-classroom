@@ -735,11 +735,11 @@ function recap(){
   ${q.map(x=>`<div class="panel"><div class="story">${hi(x)}</div><p class="soft mt-4">Longest word-for-word match with its training text: ${x.run} words (highlighted).</p></div>`).join('')}
   ${why('Is it copying or composing?',['Short matches are normal. "Once upon a time there was a" is in thousands of stories. If the highlight covers a whole sentence or more, and it isn\'t a stock phrase, it may be reciting something it memorized. The highlight only shows that the words match, not why. It counts whole words, ignores punctuation, and never runs from one story into the next.'])}
   <h2>What this doesn't show</h2><p>One run is one roll of the dice. A different random start would give a slightly different score, so a small gap between two runs may just be luck. To claim that one setting beats another, run each several times. The <b>sealed exam</b> is also still sealed: nothing here has used it.</p>
-  <h2>Try next</h2><p>${tryNext()}</p>
+  ${R.lesson.auto==='watch'?'':`<h2>Try next</h2><p>${tryNext()}</p>
   <div class="row"><button class="btn go" data-step="0">Pick another lesson</button><button class="btn" id="pdf">Print or save as PDF</button></div>
-  <p class="soft">This opens your browser&rsquo;s print window with a report of this run: your choices, the results, the chart, every exam score and its writing as it grew up. To keep a PDF, choose <b>Save as PDF</b> as the printer, and you pick where it goes. Nothing is sent anywhere.</p>
+  <p class="soft">This opens your browser&rsquo;s print window with a report of this run: your choices, the results, the chart, every exam score and its writing as it grew up. To keep a PDF, choose <b>Save as PDF</b> as the printer, and you pick where it goes. Nothing is sent anywhere.</p>`}
   <div class="row row-center meet-row"><button class="btn go meet-go" id="meetgo">GO MEET YOUR MODEL!</button></div>`);   /* Jenn's words (notes 59, 62); its place at the end of the page is Claude's draft */
-  $('#pdf').onclick=printReport;$('#meetgo').onclick=()=>openMeet('grow');
+  if($('#pdf'))$('#pdf').onclick=printReport;$('#meetgo').onclick=()=>openMeet('grow');   /* Watch First has no Try next or Print: its way on is Meet Your Model (Jenn, 14:08) */
   $('#meetjump').onclick=()=>{const b=$('#meetgo');b.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});b.focus({preventScroll:true})};   /* the jump link (Jenn, 11:14): the big button sits at the end of a long page */
 }];
 const fx=v=>typeof v==='number'?v.toFixed(2):'not a number';

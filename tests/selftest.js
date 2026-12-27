@@ -119,6 +119,7 @@
       document.getElementById('meetjump')?.click(); await wait(800);
       check(L + 'the Meet Your Model link near the top jumps to the big button', document.activeElement?.id === 'meetgo', document.activeElement?.id);
       check(L + 'What happened? ends with GO MEET YOUR MODEL!', document.getElementById('meetgo')?.textContent === 'GO MEET YOUR MODEL!');
+      check(L + 'a lesson you made keeps Try next and Print or save as PDF (Watch First drops them: JW8, manual)', [...document.querySelectorAll('#main h2')].some(h => h.textContent === 'Try next') && !!document.getElementById('pdf'));
       document.getElementById('meetgo')?.click(); await wait(1500);
       const tabs = [...document.querySelectorAll('#main [role=tab]')].map(b => b.textContent).join(' | ');
       check(L + 'GO MEET YOUR MODEL! opens Meet Your Model, two tabs, on Watch It Grow Up (note 62)', xp === 'meet' && tabs === 'Watch It Grow Up | Talk to It' && document.getElementById('tab-grow')?.getAttribute('aria-selected') === 'true', tabs);
