@@ -658,7 +658,7 @@ function preview(){
 function guess(){  if(!need())return;
   const G=['Random noise','Real words in a jumble','Good sentences that don\'t add up','A story that makes sense','The same words, over and over',"No idea yet, and that's fine"];
   const W=watching();   /* Just Watch (2026-12-25): no guess to make, so this page just says what's about to happen */
-  main((W?`<h1>Here We Go</h1><p>Everything&rsquo;s ready. In Just Watch there&rsquo;s no guess to make. Press <b>Start training</b>, and the next page fills up live as the model learns.</p>`
+  main((W?`<h1>Here We Go</h1><p>Everything&rsquo;s ready. In Watch First there&rsquo;s no guess to make. Press <b>Start training</b>, and the next page fills up live as the model learns.</p>`
   :`<h1>Before you press go</h1><p>What will it sound like when it's done? There's no score. Writing a guess down first just keeps you honest, because once you've seen an answer it always feels like you knew it all along.</p>
   <div class="grid three">${G.map(g=>`<button class="card cc" data-g="${esc(g)}" aria-pressed="${cfg.guess===g}"><b>${g}</b></button>`).join('')}</div>`)+`
   <p class="gap-above">Over and over, ${num(full().steps)} times, the model will:</p>
@@ -947,7 +947,7 @@ function aboard(){
   <div class="grid doors">
   <button class="card" data-step="0"><span class="chead">${ci('map')}<b>New Here?</b></span><span class="sub">The Big Picture</span><span>One page on what pretraining is and how it goes. Start here if this is all new.</span></button>
   <button class="card" data-step="1"><span class="chead">${ci('board')}<b>Ready to Train?</b></span><span class="sub">Classroom</span><span>Pick a way in. Make every choice yourself, or just watch it happen.</span></button>
-  <button class="card" data-quick ${frozen()?'disabled aria-disabled="true" title="Finish your lesson first"':''}><span class="chead">${ci('wrench')}<b>Just Want a Model?</b></span><span class="sub">Model Workshop</span><span>One click makes a First Look model and goes straight to training.</span></button>
+  <button class="card" data-quick ${frozen()?'disabled aria-disabled="true" title="Finish your lesson first"':''}><span class="chead">${ci('wrench')}<b>Just Want a Model?</b></span><span class="sub">Model Workshop</span><span>One click makes a Hatchling model and goes straight to training.</span></button>
   </div><p class="err" id="we" hidden></p>`)}
 /* Where are my files stored? (Jenn, 2026-12-27, note 38): everything the sidebar's old "Where everything is kept" panel
    said, on a page of its own: don't scatter pieces of information around the app; each kind of thing lives in one place.

@@ -2,7 +2,7 @@
 
 These are the checks a person has to do by hand, because they involve the real world: Windows, File Explorer, the print window, a screen reader, or a human reading the pages. Run them before every release, after `tests\Run Tests.bat` passes.
 
-**Version covered: v0.1.0.** Add a section here whenever a feature is added.
+**Version covered: v0.2.0.** Add a section here whenever a feature is added.
 
 Each line is a test. Tick it when the **expected result** happens. If it doesn't, write down what happened instead.
 

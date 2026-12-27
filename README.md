@@ -1,11 +1,11 @@
 # Tiny Model Classroom
 Learn the basics of pretraining a Large Language Model (LLM), the vocabulary needed to understand what's going on, and in the process, actually pretrain one of your very own.
 
-![The Welcome page of Tiny Model Classroom: three choices (Just Watch, Create a Model, and Broken on Purpose), with the lesson steps listed down the left side](docs/images/welcome.png)
+![Welcome Aboard in Tiny Model Classroom: three cards (New Here?, Ready to Train? and Just Want a Model?), with the sidebar's sections down the left: Welcome, Learn by Doing, Explore a Model, More About AI and Tools](docs/images/welcome.png)
 <p align="center">
-  <a href="docs/images/teach-model-write.png"><img src="docs/images/teach-model-write.png" width="32%" alt="Pick a lesson: three ready lessons (First Look, Storyteller and Bard in Training) and three marked Coming soon"></a>
-  <a href="docs/images/model-practice.png"><img src="docs/images/model-practice.png" width="32%" alt="How does it practice? Four hyperparameter settings with plain explanations, and what they add up to"></a>
-  <a href="docs/images/model-what-you-see.png"><img src="docs/images/model-what-you-see.png" width="32%" alt="What You'll See While It Learns: a numbered picture of the training page, with an explanation for each number"></a>
+  <a href="docs/images/big-picture.png"><img src="docs/images/big-picture.png" width="32%" alt="The Big Picture: what pretraining is, and its eight steps in a line, from Gather text to Let it write"></a>
+  <a href="docs/images/see-like-a-model.png"><img src="docs/images/see-like-a-model.png" width="32%" alt="See like a Model, early in a Storyteller lesson: a typed sentence split into numbered tokens, with the lesson's five stages in the sidebar"></a>
+  <a href="docs/images/what-you-see.png"><img src="docs/images/what-you-see.png" width="32%" alt="What You'll See While It Learns: a numbered picture of the training page, with an explanation for each number"></a>
 </p>
 
 Please note: this is a public barely-beta release. I'm releasing it now in the hope that a least a few people will be willing to try it and report any bugs they find. 
@@ -33,35 +33,57 @@ Note: A terminal window will open when you start the program and will stay open.
 
 That's it. You don't need to write any code, build any packages, type a list of commands into a terminal window, or start anything separately.
 
-## Current status (v0.1.0)
-**Works now**
-- Support for Microsoft Windows
-- Train a Tiny Model workflow
+## Current status (v0.2.0)
+
+### What's New ###
+- UI Redesign: 
+	- top bar - displays progress during lessons
+	- sidebar reorganized into sections
+		- Welcome
+			- Welcome Aboard: welcome page
+			- The Big Picture: what pretraining is
+		- Learn by Doing: 
+			- Classroom: select your learning path/lesson
+			- Current Lesson: 
+				- displays current lesson 
+				- lesson workflow split into expanding sections
+				- track your progress: where you are in it, and how far you've got
+			- Run History: "Meet it" button added for interacting with your model
+		- Tools:
+			- Model Workshop: make a Hatchling model in one click, straight to training
+	- default file locations moved to new page (link below sidebar *Wait, where are my files stored?*)
+- Watch First workflow: go through every page of making a Hatchling model, with every choice already made for you and a line on why
+
+### Works now ### 
+
+- Train a Tiny Model lessons:
 	- Beginner lessons
 		- Hatchling
   		- Storyteller
   		- Bard in Training
+- Watch First/Train a Tiny Model workflow
 	- The full walkthrough
-	  	- Lesson Selection: Pick a lesson
-		- Data exploration: Meet the data, Split the data, See like a model
-		- Model and training settings: Choose the size, Choose the settings, Review your choices
-		- Preview training: What you'll see, Make a guess
-		- Watch training (live): Watch it learn
-		- Review training: Watch it grow up, Talk to it
-		- Review and understand results: What happened? (print a finished run's report, or save it as a PDF from your browser's print window)
+		- Explore Your Training Data
+		- Configure Your Model
+		- Get Ready to Train
+		- Train Your Model (live)
+		- Wrapping Up
+	- Meet Your Model: Watch It Grow Up and Talk to It, from the big button at the end of What happened?
 - Review your choices: Save your customized model training profiles from Storyteller or Bard in Training lessons
-- Run history: open or delete any past run, and print any finished one
+- Run history: open or delete any past run, meet any finished one again, and print it
 - Leave a lesson partway through and come back to it later, even after closing the classroom (except during training, which can't be paused yet)
 - Built to work with screen readers and the keyboard
+- Support for Microsoft Windows
 
-**Coming soon**
-- Watch First (auto mode) workflow: create a Hatchling model with one click
+### Coming soon ### 
 - Broken on Purpose workflow and lessons: get familiar with common types of failure in pretraining
+- Explore a Model: *Where It Looks* and *What It Learned*
+- More About AI: *2017: A Transformer Is Born*, *The Education of a Function* and *Algebra Can Remember Caesar*
 - Train a Tiny Model workflow
   - Add Intermediate lessons: *Bigger Brain* and *Longer Practice*
   - Add Advanced lesson: *Bigger Brain, Hard Book*
 
-**Currently planned**
+### Currently planned ###
 - Train a Tiny Model workflow
 	-  Additional Beginner, Intermediate, and Advanced lessons
 - Broken on Purpose workflow
@@ -77,7 +99,7 @@ That's it. You don't need to write any code, build any packages, type a list of 
 - Support for custom training settings (hyperparameter values)
 - Support for Mac and Linux
 
-**Good to know**
+### Good to know ###
 - Only one model trains at a time.
 - Without an NVIDIA graphics card it still works, just more slowly.
 - Setup takes about 5 GB of space (mostly PyTorch, plus about 1 GB of stories). Leave 10 GB free so there's room for the models you train.
@@ -137,14 +159,16 @@ That's it. You don't need to write any code, build any packages, type a list of 
 **Your first model**
 1. In the sidebar, open **Classroom** and choose **Train a Tiny Model**.
 2. Choose **Hatchling**. It's the smallest, fastest lesson, and it finishes in about a minute with an NVIDIA graphics card; longer without.
-3. Follow the pages in order. Each one explains one idea, and **Continue** takes you to the next. If you want more detail, open the questions with ••• in front of them.
+3. Follow the pages in order. Each one explains one idea, and **Continue** takes you to the next. The sidebar shows which of the five stages you're in. If you want more detail, open the questions with ••• in front of them.
 4. Make a guess about what the model will write, then press **Start training** and watch it learn.
-5. When it's finished, **Talk to it**, then see **What happened?** From there you can print its report, or save it as a PDF from your browser's print window.
+5. When it's finished, press **Continue** to see **What happened?** From there you can print its report, or save it as a PDF from your browser's print window.
+6. Press **GO MEET YOUR MODEL!** at the end of What happened? to watch it grow up and talk to it.
 
 **After that**
 - Try **Storyteller**: the same steps with a bigger model and more practice, where you can change the settings yourself.
-- **Run history** (in the sidebar) keeps every model you've trained. Open one to look at it again, print a finished one's report (or save it as a PDF), or delete it.
-- **Where everything is kept** (bottom of the sidebar) shows the folders for your models, datasets and saved profiles, with links that open them.
+- Want to see it done first? **Watch First** (under Classroom) goes through every page with the choices already made. **Model Workshop** (under Tools) makes a Hatchling in one click.
+- **Run history** (in the sidebar) keeps every model you've trained. Open one to look at it again, **Meet it** to watch a finished one grow up and talk to it, print a finished one's report (or save it as a PDF), or delete it.
+- **Wait, where are my files stored?** (bottom of the sidebar) shows the folders for your models, datasets and saved profiles, with links that open them.
 
 **Testing**
 - With the classroom open, double-click `tests\Run Tests.bat` to run the automated tests. They take several minutes and open a test page in your browser. **Keep that tab in front until they finish:** browsers slow down tabs you aren't looking at, and the tests will crawl. Runs named `TEST:` in your Run history come from the tests, and you can delete them. See [tests/README_TESTS.md](tests/README_TESTS.md) for what they check.
