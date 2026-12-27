@@ -261,6 +261,10 @@ function lockPage(){const m=$('#main');barNote('lessonbar',lessonBar());if($('#g
   $('#gobusy').onclick=()=>goTo(L.page)}
 /* The lock on any page but Watch it learn (note 61; D2 made stricter): everything on the page is off except Go see it, which goes
    back to Watch it learn. Slide-outs and tooltips still open, and folder links still open folders: none of them goes anywhere. */
+/* ISO-020-03: during the lock, a click anywhere in the page does nothing unless it's allowed, so controls drawn later (the trash list,
+   Talk to It's guesses) can't escape the freeze. Watch it learn itself (Continue) is the lock's own page. */
+document.addEventListener('click',e=>{if(!trainedWaiting()||(step===WATCH&&!out()&&!V))return;const m=$('#main');if(!m||!m.contains(e.target))return;
+  if(e.target.closest('.tip,[data-open],summary'))return;e.preventDefault();e.stopImmediatePropagation()},true);
 const seeIt=()=>{if(V){V=null;VB=false;brokeOff=null;useLesson(L)}goTo(WATCH)};
 function freezeAll(m){m.querySelectorAll('button,input,select,textarea').forEach(x=>{if(!x.matches('.tip,[data-open]')){x.disabled=true;x.setAttribute('aria-disabled','true')}});
   barNote('busy','Your model has finished training. <button class="link" id="gobusy">Go see it</button>, then finish your lesson.');$('#gobusy').onclick=seeIt}
@@ -288,7 +292,7 @@ function startOver(){clearVisit();go(0)}
 function useLesson(l){L=l&&!FIN(l.status)?l:null;if(V)return;
   if(!L){pick=null;cfg=null;if(run){clearInterval(timer);timer=null}run=null;R=null;view=0;return}
   const x=L.lesson,p=S.profiles.find(q=>q.id===x.profile);
-  pick=p?{...p}:{id:x.profile,name:x.name,watch:x.watch,kind:x.kind,locked:x.locked,limits:x.limits,size:x.size,data:x.data,set:x.set||{}};
+  pick=p?{...p,locked:!!x.locked,limits:x.limits||null}:{id:x.profile,name:x.name,watch:x.watch,kind:x.kind,locked:x.locked,limits:x.limits,size:x.size,data:x.data,set:x.set||{}};
   cfg={size:x.size,data:x.data,set:{...(x.set||{})},guess:x.guess||undefined};
   if(x.kind==='good'||x.kind==='broken')lessonKind=x.kind;
   const r=L.status==='In Training'||L.trained?L.id:null;if(r!==run){clearInterval(timer);timer=null;run=r;R=null;view=0}}
@@ -526,7 +530,7 @@ function settings(){
   // so nervous beginners can't change a value by accident. A value that isn't on the list counts as their own.
   cfg.custom=cfg.custom||{};
   // Locked lessons (2026-12-24): First Look keeps its settings fixed so a first run always works. Set "locked": true on a lesson in profiles.json.
-  const locked=!!(pick.locked||S.profiles.find(p=>p.id===pick.id)?.locked);
+  const locked=isLocked();   /* one rule for both pages (ISO-020-01): a Watch First lesson is locked even though Hatchling isn't */
   // In-page reset (2026-12-24): puts every hyperparameter back to the lesson's own values. Off until something has changed.
   const same=(a,b)=>{a=a||{};b=b||{};return [...new Set([...Object.keys(a),...Object.keys(b)])].every(x=>a[x]===b[x])};
   const listed=k=>CHOICES[k]&&CHOICES[k].common.concat(CHOICES[k].odd).some(([x])=>x===r[k]);
@@ -913,6 +917,7 @@ function runHistory(){
       await after(outcome(r,'moved','moved to the trash'))}catch(e){say(e.message)}}};
   const showTrash=async()=>{const box=$('#trashlist');if(!box)return;try{const {items}=await api('trash_list',{});const total=items.reduce((s,x)=>s+x.bytes,0);
     box.innerHTML=items.length?`<p>Runs here can be restored to Run history. Everything in the trash takes ${mb(total)}. It lives in the ${openLink('trash','trash folder','the trash folder')}.</p><ul class="p-0">${items.map(x=>`<li class="row m-0"><span class="grow">${esc(x.lesson.name)}, started ${when(x)} (${mb(x.bytes)})</span><button class="btn" data-restore="${esc(x.run)}" aria-label="Restore ${esc(x.lesson.name)}, ${when(x)}">Restore</button></li>`).join('')}</ul><div class="row"><button class="btn" id="emptytrash">Empty trash</button></div>`:'<p>The trash is empty.</p>';
+    if(trainedWaiting())box.querySelectorAll('button:not([data-open])').forEach(b=>{b.disabled=true;b.setAttribute('aria-disabled','true')});   /* drawn after the freeze: off too (ISO-020-03) */
     box.dataset.count=items.length;box.dataset.bytes=total}catch(e){box.textContent=e.message}};
   const tr=$('#trash');if(tr)tr.ontoggle=()=>{if(tr.open)showTrash()};
   $('#main').onclick=async e=>{const r=e.target.closest('[data-run]');if(r)openRun(r.dataset.run);
@@ -990,7 +995,7 @@ const XP={aboard,files:filesPage,classroom:doors,meet};
 /* Pages outside the workflow open like Run history: through goTo, so a lesson going is paused the same way (A3, A6). */
 function openPage(k){hist=false;back=false;xp=k;nav();XP[k]();scrollTo(0,0);if(booted)focusHeading()}
 // A refresh keeps your place (2026-12-24): the classroom keeps the current lesson, so the page comes back to it (STATUS_MATRIX E1, E2).
-const NEEDS_SERVER=15; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
+const NEEDS_SERVER=18; /* bump this together with SERVER_VERSION in classroom.py when the page needs something new from the server */
 /* Iso V1 (2026-12-24): if one of the classroom's folders is a link to somewhere else, say so plainly. */
 const problemNotice=()=>{if(S.problems?.length&&!$('#problems'))document.body.insertAdjacentHTML('beforeend',`<div id="problems" class="stale" role="alert">${S.problems.map(esc).join('<br>')}</div>`)};
 const staleNotice=()=>{if((S.server_version||0)<NEEDS_SERVER&&!$('#stale'))document.body.insertAdjacentHTML('beforeend','<p id="stale" class="stale" role="status">The classroom was updated while it was open. Close the black window, open <b>Open Classroom.bat</b> again, then refresh this page to finish.</p>')};

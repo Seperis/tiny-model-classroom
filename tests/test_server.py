@@ -830,6 +830,22 @@ class LessonStatuses(Sandbox):
         self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))
         self.assertEqual(self.status(L)["status"], "In Training")
 
+    def test_ISO_020_02_no_test_route_run_beside_a_lesson_in_training(self):   # Iso's report on c5e61bf
+        L = self.trained()                                                  # at the lock
+        q = dict(profile="first-look", size="tiny", data="storytime", set={}, name="NON-TEST bypass")
+        self.refused(lambda: c.start(dict(q)))
+        self.save(L, to="Complete", action="continue")
+        self.assertTrue(c.start(dict(q))["run"])                           # after Continue the test route works again
+
+    def test_ISO_020_04_a_damaged_old_watch_first_record_never_breaks_continue(self):
+        old = self.watch_done()["lesson"]
+        bad = tb.RUNS / "class-first-look-damaged"; bad.mkdir()
+        (bad / "lesson.json").write_text(json.dumps(dict(name="Watch First: Damaged", auto="watch", started=time.time())), encoding="utf-8")
+        (bad / "status.json").write_text("{", encoding="utf-8")
+        got = self.watch_done()                                                # Continue succeeds
+        self.assertEqual((got["lesson"]["status"], got["tidied"]), ("Complete", [old["id"]]))
+        self.assertTrue(bad.exists())                                          # the damaged record is kept, not trashed
+
     def test_SC2b_start_clean_refused_at_the_lock(self):              # Iso's review (Jenn, 2026-12-27 12:47): the lock holds on the server
         L = self.trained()
         self.refused(lambda: c.lesson_start_clean(dict(lesson=L["id"])))

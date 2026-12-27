@@ -26,7 +26,7 @@ import torch.nn.functional as F
 import tinybench as tb
 
 HERE, ROOT, PORT = tb.HERE, tb.ROOT, 8770     # HERE = app/ (the code), ROOT = the top folder (your things)
-SERVER_VERSION = 17  # 17: Start clean is refused at the lock, so only Continue ends a lesson whose model has finished (Iso's review, Jenn 2026-12-27 12:47). 16: only the newest finished Watch First run is kept; older ones go to the trash (Jenn, 2026-12-27 11:06). 15: In Progress starts with Continue on See like a model, so the statuses follow the stages (Jenn, 2026-12-27 10:40). 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
+SERVER_VERSION = 18  # 18: Iso's report on c5e61bf: no test-route run during a lesson's training or lock, and a damaged old Watch First record can't break Continue (2026-12-27). 17: Start clean is refused at the lock, so only Continue ends a lesson whose model has finished (Iso's review, Jenn 2026-12-27 12:47). 16: only the newest finished Watch First run is kept; older ones go to the trash (Jenn, 2026-12-27 11:06). 15: In Progress starts with Continue on See like a model, so the statuses follow the stages (Jenn, 2026-12-27 10:40). 14: the lesson ends at What happened? (In Training -> Complete with Continue); Wrapping Up and Not Complete are gone, and lessons saved in them read as Complete (Jenn, 2026-12-27, note 61). 13: Watch First (was Just Watch); lessons can have limits ("limits" in profiles.json), and "auto" lessons are the ones Watch First and Model Workshop may use (Hatchling, Jenn, 2026-12-27). 12: Model Workshop runs are named "Model Workshop: ..." (was Quick Start; Jenn, 2026-12-27). 11: Just Watch (every page) and Quick Start as named modes. 10: Start clean for a trained lesson (Welcome Back). 9: Just Watch (no guess) and Start clean (2026-12-25). 8: Continue is checked, saved places follow the status (Iso round 3). The page checks this; bump it with NEEDS_SERVER in classroom.html when the page needs something new
 MINE = ROOT / "profiles" / "my_profiles.json"   # your saved profiles, in a folder of their own (2026-12-24)
 TRASH = ROOT / "trash"                          # deleted runs wait here until "Empty trash" (Iso #1)
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,120}")
@@ -491,7 +491,7 @@ def lesson_save(q):
         if st["status"] == COMPLETE and status != COMPLETE and (L or {}).get("auto") == "watch":
             try:
                 tidied = _keep_newest_watch_first(f)
-            except (Oops, OSError):                    # tidying never stops a lesson from finishing
+            except (Oops, OSError, ValueError):        # tidying never stops a lesson from finishing (ISO-020-04)
                 pass
     return dict(lesson=lesson_view(f, st), tidied=tidied)
 
@@ -649,6 +649,9 @@ def start(q):
     with lock:
         if running():
             raise Oops("A model is already training. Let it finish, or stop it first.")
+        cur, cst = _current()                          # ISO-020-02: never beside a lesson that's training or at the lock
+        if cur is not None and cst["status"] == IN_TRAINING:
+            raise Oops("Your lesson's model has finished training. Press Continue on Watch it learn first.")
         pid = safe(q.get("profile", "custom"))
         base = f"class-{pid}-{time.strftime('%Y%m%d-%H%M%S')}"
         run, n = base, 2
@@ -846,13 +849,16 @@ def _keep_newest_watch_first(done):
     test = str(read_in(done, "lesson.json").get("name", "")).startswith("TEST: ")
     now, old = (running() or "").lower(), []
     for p in home(tb.RUNS).glob("*/lesson.json"):
-        try:
+        try:                                           # a damaged record is skipped and kept, never trashed (ISO-020-04)
             f = run_folder(p.parent.name)
             L = read_in(f, "lesson.json")
-        except (Oops, ValueError, OSError):
+            if not (isinstance(L, dict) and L.get("auto") == "watch" and f.name.lower() not in (done.name.lower(), now)
+                    and str(L.get("name", "")).startswith("TEST: ") == test):
+                continue
+            finished = status_of(f)["status"] in FINISHED
+        except (Oops, ValueError, OSError, KeyError, TypeError):
             continue
-        if (isinstance(L, dict) and L.get("auto") == "watch" and f.name.lower() not in (done.name.lower(), now)
-                and str(L.get("name", "")).startswith("TEST: ") == test and status_of(f)["status"] in FINISHED):
+        if finished:
             old.append(f)
     return _to_trash(old)[0] if old else []
 

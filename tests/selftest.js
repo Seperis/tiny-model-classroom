@@ -259,6 +259,11 @@
       check('D2 the lock: every sidebar link is off except Watch it learn', lockedNav());
       const spot = [step, hist, xp].join(); goTo(0); await wait(700); goTo('history'); await wait(700);
       check('D2 the lock: moving away is refused, to a step or to Run History', [step, hist, xp].join() === spot, `${spot} -> ${[step, hist, xp].join()}`);
+      runHistory(); await wait(500);                                                 // ISO-020-03: Run History drawn during the lock, then the trash list opened
+      const trashBox = document.getElementById('trash');
+      if (!trashBox) check('D2 the lock: trash controls stay off when the list opens later (ISO-020-03)', null, 'the trash is empty');
+      else { trashBox.open = true; await until(() => document.querySelector('#trashlist [data-restore], #trashlist button, #trashlist p:not(:first-child)') || /empty/i.test(document.getElementById('trashlist')?.textContent || ''), 5000); await wait(300);
+        check('D2 the lock: trash controls stay off when the list opens later (ISO-020-03)', [...document.querySelectorAll('#trashlist button:not([data-open])')].every(b => b.disabled), `${document.querySelectorAll('#trashlist button:not([data-open])').length} buttons`); }
       check('Reopening: a finished model waiting for Continue skips Welcome Back and opens Watch it learn', !leftOff() && L.page === WATCH);
       await click('#gobusy', 1500);
       check('Go see it opens Watch it learn', step === WATCH && !hist && !back && !xp);   // not out(): this block has its own const out
@@ -312,6 +317,15 @@
       for (let i = 0; i < 8 && step !== STEPS.indexOf('Review your choices'); i++) await cont();   // to Review your choices
       await click('#over', 500); await click('#overyes', 1200);
       check('cleanup: no TEST lesson is left going', !L && !(await api('state')).lesson);
+      /* ISO-020-01: a Watch First lesson is read-only on the page too, though Hatchling itself is unlocked within limits. */
+      autoLesson('watch', document.createElement('button')); await until(() => L && L.lesson.auto === 'watch' && step === STEPS.indexOf('Meet the data'));
+      for (let i = 0; i < 3; i++) await cont();
+      await wait(5000);                                                               // the pick-for-you animation (JW7b)
+      check('ISO-020-01 Watch First, Choose the Size: only the picked size is on, and the reason shows', step === STEPS.indexOf('Choose a size') && [...document.querySelectorAll('#main [data-size]')].filter(b => !b.disabled).map(b => b.dataset.size).join() === L.lesson.size && document.getElementById('pk') && !document.getElementById('pk').hidden, STEPS[step]);
+      await cont(); await wait(6000);
+      check('ISO-020-01 Watch First, Choose the Settings: every setting is off, and the reason shows', step === STEPS.indexOf('Choose the settings') && [...document.querySelectorAll('#main select[data-pick]')].length > 0 && [...document.querySelectorAll('#main select[data-pick]')].every(s => s.disabled) && document.getElementById('pk') && !document.getElementById('pk').hidden, STEPS[step]);
+      await api('lesson_start_clean', { lesson: L.id }); S = await api('state'); useLesson(S.lesson); go(0); await wait(500);
+      check('cleanup: the Watch First check left no lesson going', !L && !(await api('state')).lesson);
       S = await api('state');
       const made = S.runs.filter(r => r.lesson.name.startsWith('TEST: ') && r.when >= t0 - 1 && r.run !== S.running).map(r => r.run);
       const out = made.length ? await api('delete_runs', { runs: made }) : { moved: [], failed: [] };
